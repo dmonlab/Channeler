@@ -2,18 +2,17 @@ package com.dmonlab.channeler.ui.media
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,6 +24,9 @@ import androidx.compose.ui.unit.dp
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.media.BatchDownloadState
 import com.dmonlab.channeler.data.media.BatchDownloadStatus
+import com.dmonlab.channeler.ui.theme.ExpressiveCard
+import com.dmonlab.channeler.ui.theme.ExpressiveShapes
+import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 
 /**
  * Inline "Download all media in thread" action with live batch progress, cancel and
@@ -51,14 +53,19 @@ fun ThreadMediaDownloadBar(
     }
     val isRunning = state.isRunning
     val statusText = batchStatusText(state)
+    val scheme = MaterialTheme.colorScheme
+    val styles = LocalAppTextStyles.current
 
-    Surface(
+    ExpressiveCard(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        shape = ExpressiveShapes.card,
+        containerColor = scheme.surfaceContainerLow,
+        borderColor = scheme.outlineVariant.copy(alpha = 0.45f),
+        accentBorder = isRunning,
+        accentIntensity = 0.75f,
+        contentPadding = PaddingValues(12.dp),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -68,36 +75,51 @@ fun ThreadMediaDownloadBar(
                     Text(
                         text = stringResource(R.string.thread_media_summary, mediaCount),
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = scheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     if (statusText != null) {
                         Text(
                             text = statusText,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = styles.metadata,
+                            color = scheme.onSurfaceVariant,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
                 if (isRunning) {
-                    TextButton(onClick = onCancel) {
-                        Text(stringResource(R.string.thread_download_cancel))
+                    TextButton(
+                        onClick = onCancel,
+                        shape = ExpressiveShapes.pill,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.thread_download_cancel),
+                            maxLines = 1,
+                        )
                     }
                 } else {
-                    FilledTonalButton(onClick = onDownloadAll) {
+                    FilledTonalButton(
+                        onClick = onDownloadAll,
+                        shape = ExpressiveShapes.pill,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
                         Icon(
                             imageVector = MediaIcons.Download,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.thread_download_all, mediaCount))
+                        Text(
+                            text = stringResource(R.string.thread_download_all, mediaCount),
+                            maxLines = 1,
+                        )
                     }
                 }
             }
 
             if (state.status != BatchDownloadStatus.IDLE && state.total > 0) {
-                Spacer(Modifier.height(6.dp))
                 LinearProgressIndicator(
                     progress = { state.fraction.coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth(),
@@ -106,24 +128,27 @@ fun ThreadMediaDownloadBar(
 
             if (!isRunning && state.failed > 0) {
                 state.failures.lastOrNull()?.error?.message?.let { message ->
-                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = message,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
+                        color = scheme.error,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Spacer(Modifier.height(2.dp))
-                TextButton(onClick = onRetryFailed) {
-                    Text(stringResource(R.string.thread_download_retry_failed, state.failed))
+                TextButton(
+                    onClick = onRetryFailed,
+                    shape = ExpressiveShapes.pill,
+                ) {
+                    Text(
+                        text = stringResource(R.string.thread_download_retry_failed, state.failed),
+                        maxLines = 1,
+                    )
                 }
             }
 
             if (!isRunning && state.skippedItems.isNotEmpty()) {
                 val lastSkipped = state.skippedItems.last()
-                Spacer(Modifier.height(4.dp))
                 val reason = lastSkipped.reason
                 Text(
                     text = if (reason.isNullOrBlank()) {
@@ -138,8 +163,8 @@ fun ThreadMediaDownloadBar(
                             reason,
                         )
                     },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = styles.metadata,
+                    color = scheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )

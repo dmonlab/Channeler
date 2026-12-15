@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
@@ -65,6 +66,7 @@ fun MediaImagePage(
     item: ThreadMediaItem,
     isActive: Boolean,
     modifier: Modifier = Modifier,
+    onTap: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val source = item.playbackUrl
@@ -114,6 +116,7 @@ fun MediaImagePage(
                 }
                 .pointerInput(source) {
                     detectTapGestures(
+                        onTap = { onTap() },
                         onDoubleTap = { tap ->
                             if (scale > MinZoom) {
                                 scale = MinZoom
@@ -153,7 +156,9 @@ fun MediaImagePage(
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(
-                        modifier = Modifier.padding(24.dp),
+                        modifier = Modifier
+                            .windowInsetsPadding(mediaViewerSafeInsets())
+                            .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Icon(

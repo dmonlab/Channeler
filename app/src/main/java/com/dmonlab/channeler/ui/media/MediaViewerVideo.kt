@@ -1,19 +1,25 @@
 package com.dmonlab.channeler.ui.media
 
 import android.view.TextureView
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
@@ -32,10 +38,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -59,6 +65,10 @@ import coil.request.ImageRequest
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.media.ThreadMediaItem
 import com.dmonlab.channeler.ui.components.formatDuration
+import com.dmonlab.channeler.ui.theme.ExpressiveShapes
+import com.dmonlab.channeler.ui.theme.FrostedSurface
+import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
+import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import kotlinx.coroutines.delay
 
 /**
@@ -76,6 +86,8 @@ fun MediaVideoPage(
     modifier: Modifier = Modifier,
     isMuted: Boolean = true,
     onToggleMute: () -> Unit = {},
+    controlsVisible: Boolean = true,
+    onToggleControls: () -> Unit = {},
 ) {
     if (!isActive) {
         InactiveVideoPlaceholder(item = item, modifier = modifier)
@@ -86,6 +98,8 @@ fun MediaVideoPage(
         isSettled = isSettled,
         isMuted = isMuted,
         onToggleMute = onToggleMute,
+        controlsVisible = controlsVisible,
+        onToggleControls = onToggleControls,
         modifier = modifier,
     )
 }
@@ -153,11 +167,16 @@ private fun VideoPlayerContent(
     isSettled: Boolean,
     isMuted: Boolean,
     onToggleMute: () -> Unit,
+    controlsVisible: Boolean,
+    onToggleControls: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val source = item.playbackUrl
+    val motion = LocalMotionSpecs.current
+    val styles = LocalAppTextStyles.current
+    val currentOnToggleControls by rememberUpdatedState(onToggleControls)
 
     val exoPlayer = remember(source) {
         ExoPlayer.Builder(context).build().apply {
@@ -313,9 +332,13 @@ private fun VideoPlayerContent(
                 factory = { androidContext ->
                     TextureView(androidContext).also { textureView ->
                         exoPlayer.setVideoTextureView(textureView)
+                        textureView.setOnClickListener { currentOnToggleControls() }
                     }
                 },
-                update = { /* Player is bound in factory; item changes recreate the page. */ },
+                update = { textureView ->
+                    // Keep the tap handler current so taps toggle overlay visibility.
+                    textureView.setOnClickListener { currentOnToggleControls() }
+                },
                 modifier = Modifier.size(videoWidth, videoHeight),
             )
         }
@@ -325,7 +348,7 @@ private fun VideoPlayerContent(
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .displayCutoutPadding()
+                    .windowInsetsPadding(mediaViewerSafeInsets())
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -367,115 +390,164 @@ private fun VideoPlayerContent(
             )
         }
 
-        // Bottom control bar: play/pause, scrubber, mute toggle.
-        Column(
+        // Bottom control bar: play/pause, scrubber, mute toggle, floated over the video.
+        Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.78f),
-                        ),
+                .windowInsetsPadding(
+                    mediaViewerSafeInsets().only(
+                        WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
                     ),
                 )
-                .navigationBarsPadding()
-                .displayCutoutPadding()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
-            val displayedPosition = if (isScrubbing) scrubPositionMs else positionMs
-            // Two rows keep play/pause, time and mute readable and unclipped even at the
-            // largest UI scale / font-size settings.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+            AnimatedVisibility(
+                visible = controlsVisible,
+                enter = fadeIn(motion.fade()) + slideInVertically(
+                    initialOffsetY = { it / 3 },
+                    animationSpec = motion.emphasized(),
+                ),
+                exit = fadeOut(motion.fade()) + slideOutVertically(
+                    targetOffsetY = { it / 3 },
+                    animationSpec = motion.emphasized(),
+                ),
             ) {
-                IconButton(
-                    onClick = {
-                        if (playerError != null) {
-                            retryPlayback()
-                        } else if (isPlaying) {
-                            userPaused = true
-                            exoPlayer.pause()
-                        } else {
-                            userPaused = false
-                            if (playbackState == Player.STATE_IDLE ||
-                                playbackState == Player.STATE_ENDED
-                            ) {
-                                exoPlayer.prepare()
-                            }
-                            exoPlayer.play()
-                        }
-                    },
+                val barShape = ExpressiveShapes.floatingBar
+                val scheme = MaterialTheme.colorScheme
+                FrostedSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = barShape,
+                    containerColor = Color.Black.copy(alpha = 0.30f),
+                    solidContainerColor = Color.Black.copy(alpha = 0.74f),
+                    contentColor = Color.White,
+                    borderColor = null,
+                    showGlow = false,
+                    accentBorder = true,
+                    accentWidth = 1.dp,
+                    accentIntensity = 0.6f,
+                    accentColors = listOf(Color.White, scheme.primary, scheme.tertiary),
                 ) {
-                    Icon(
-                        imageVector = if (isPlaying) MediaIcons.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = stringResource(
-                            if (isPlaying) R.string.media_viewer_pause else R.string.media_viewer_play,
-                        ),
-                        tint = Color.White,
-                    )
-                }
-                Text(
-                    text = formatDuration(displayedPosition),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-                Text(
-                    text = " / ",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.7f),
-                    maxLines = 1,
-                    softWrap = false,
-                )
-                Text(
-                    text = formatDuration(durationMs),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = onToggleMute) {
-                    Icon(
-                        imageVector = if (isMuted) MediaIcons.VolumeOff else MediaIcons.VolumeUp,
-                        contentDescription = stringResource(
-                            if (isMuted) R.string.media_viewer_unmute else R.string.media_viewer_mute,
-                        ),
-                        tint = Color.White,
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                    ) {
+                        val displayedPosition = if (isScrubbing) scrubPositionMs else positionMs
+                        // Two rows keep play/pause, time and mute readable and unclipped even
+                        // at the largest UI scale / font-size settings.
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    if (playerError != null) {
+                                        retryPlayback()
+                                    } else if (isPlaying) {
+                                        userPaused = true
+                                        exoPlayer.pause()
+                                    } else {
+                                        userPaused = false
+                                        if (playbackState == Player.STATE_IDLE ||
+                                            playbackState == Player.STATE_ENDED
+                                        ) {
+                                            exoPlayer.prepare()
+                                        }
+                                        exoPlayer.play()
+                                    }
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = if (isPlaying) {
+                                        MediaIcons.Pause
+                                    } else {
+                                        Icons.Filled.PlayArrow
+                                    },
+                                    contentDescription = stringResource(
+                                        if (isPlaying) {
+                                            R.string.media_viewer_pause
+                                        } else {
+                                            R.string.media_viewer_play
+                                        },
+                                    ),
+                                    tint = Color.White,
+                                )
+                            }
+                            Text(
+                                text = formatDuration(displayedPosition),
+                                style = styles.metadata,
+                                color = Color.White,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                            Text(
+                                text = " / ",
+                                style = styles.metadata,
+                                color = Color.White.copy(alpha = 0.7f),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                            Text(
+                                text = formatDuration(durationMs),
+                                style = styles.metadata,
+                                color = Color.White,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                            Spacer(Modifier.weight(1f))
+                            IconButton(onClick = onToggleMute) {
+                                Icon(
+                                    imageVector = if (isMuted) {
+                                        MediaIcons.VolumeOff
+                                    } else {
+                                        MediaIcons.VolumeUp
+                                    },
+                                    contentDescription = stringResource(
+                                        if (isMuted) {
+                                            R.string.media_viewer_unmute
+                                        } else {
+                                            R.string.media_viewer_mute
+                                        },
+                                    ),
+                                    tint = Color.White,
+                                )
+                            }
+                        }
+                        Slider(
+                            value = displayedPosition.coerceIn(
+                                0L,
+                                durationMs.coerceAtLeast(0L),
+                            ).toFloat(),
+                            onValueChange = { value ->
+                                isScrubbing = true
+                                val target = value.toLong()
+                                    .coerceIn(0L, durationMs.coerceAtLeast(0L))
+                                scrubPositionMs = target
+                                positionMs = target
+                            },
+                            onValueChangeFinished = {
+                                exoPlayer.seekTo(scrubPositionMs)
+                                positionMs = scrubPositionMs
+                                isScrubbing = false
+                            },
+                            valueRange = 0f..durationMs.coerceAtLeast(1L).toFloat(),
+                            enabled = durationMs > 0L,
+                            colors = SliderDefaults.colors(
+                                thumbColor = Color.White,
+                                activeTrackColor = Color.White,
+                                inactiveTrackColor = Color.White.copy(alpha = 0.35f),
+                                disabledThumbColor = Color.White.copy(alpha = 0.5f),
+                                disabledActiveTrackColor = Color.White.copy(alpha = 0.35f),
+                                disabledInactiveTrackColor = Color.White.copy(alpha = 0.2f),
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
+                        )
+                    }
                 }
             }
-            Slider(
-                value = displayedPosition.coerceIn(0L, durationMs.coerceAtLeast(0L)).toFloat(),
-                onValueChange = { value ->
-                    isScrubbing = true
-                    val target = value.toLong().coerceIn(0L, durationMs.coerceAtLeast(0L))
-                    scrubPositionMs = target
-                    positionMs = target
-                },
-                onValueChangeFinished = {
-                    exoPlayer.seekTo(scrubPositionMs)
-                    positionMs = scrubPositionMs
-                    isScrubbing = false
-                },
-                valueRange = 0f..durationMs.coerceAtLeast(1L).toFloat(),
-                enabled = durationMs > 0L,
-                colors = SliderDefaults.colors(
-                    thumbColor = Color.White,
-                    activeTrackColor = Color.White,
-                    inactiveTrackColor = Color.White.copy(alpha = 0.35f),
-                    disabledThumbColor = Color.White.copy(alpha = 0.5f),
-                    disabledActiveTrackColor = Color.White.copy(alpha = 0.35f),
-                    disabledInactiveTrackColor = Color.White.copy(alpha = 0.2f),
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-            )
         }
     }
 }

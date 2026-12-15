@@ -1,20 +1,23 @@
 package com.dmonlab.channeler.ui.thread
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -27,6 +30,10 @@ import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.CommentText
 import com.dmonlab.channeler.ui.components.ThreadBadgeRow
 import com.dmonlab.channeler.ui.components.formatTimestamp
+import com.dmonlab.channeler.ui.theme.ExpressiveCard
+import com.dmonlab.channeler.ui.theme.ExpressiveShapes
+import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
+import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 
 /** One post card in the thread view (OP and replies share this layout). */
 @Composable
@@ -41,143 +48,178 @@ fun ThreadPostCard(
     isRevealed: Boolean = false,
     localMediaUri: String? = null,
 ) {
-    val borderColor = when {
-        isHighlighted -> MaterialTheme.colorScheme.primary
-        isFilterHighlighted -> MaterialTheme.colorScheme.tertiary
-        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-    }
+    val motion = LocalMotionSpecs.current
+    val scheme = MaterialTheme.colorScheme
     val emphasized = isHighlighted || isFilterHighlighted
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = when {
-                post.isOp -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.16f)
-                isFilterHighlighted -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.18f)
-                else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
+    val accentActive = post.isOp || emphasized
+
+    val containerTarget = when {
+        isHighlighted -> lerp(scheme.surfaceContainer, scheme.primaryContainer, 0.55f)
+        post.isOp && isFilterHighlighted ->
+            lerp(scheme.surfaceContainer, scheme.tertiaryContainer, 0.45f)
+
+        post.isOp -> scheme.surfaceContainer
+        isFilterHighlighted -> scheme.tertiaryContainer.copy(alpha = 0.35f)
+        else -> scheme.surfaceContainerLow
+    }
+    val containerColor by animateColorAsState(
+        targetValue = containerTarget,
+        animationSpec = motion.smooth(),
+        label = "postCardContainer",
+    )
+    val elevation by animateDpAsState(
+        targetValue = when {
+            isHighlighted -> 4.dp
+            post.isOp || isFilterHighlighted -> 2.dp
+            else -> 0.dp
+        },
+        animationSpec = motion.snappy(),
+        label = "postCardElevation",
+    )
+    val pulseScale by animateFloatAsState(
+        targetValue = if (isHighlighted) 1.008f else 1f,
+        animationSpec = motion.emphasized(),
+        label = "postCardQuotePulse",
+    )
+    val accentIntensity = when {
+        isHighlighted -> 1f
+        isFilterHighlighted -> 0.85f
+        post.isOp -> 0.6f
+        else -> 0f
+    }
+    val shape = ExpressiveShapes.card
+
+    ExpressiveCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = pulseScale
+                scaleY = pulseScale
             },
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-        border = BorderStroke(
-            width = if (emphasized) 2.dp else 1.dp,
-            color = borderColor,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (emphasized) 3.dp else 1.dp),
+        shape = shape,
+        containerColor = containerColor,
+        borderColor = scheme.outlineVariant.copy(alpha = 0.5f),
+        accentBorder = accentActive,
+        accentIntensity = accentIntensity,
+        shadowElevation = elevation,
+        tonalElevation = if (post.isOp) 1.dp else 0.dp,
+        contentPadding = PaddingValues(12.dp),
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            PostHeader(post = post)
+        PostHeader(post = post)
 
-            if (isRevealed || (isFilterHighlighted && filterRuleNames.isNotEmpty())) {
-                Spacer(Modifier.height(6.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (isRevealed) {
-                        BadgeChip(
-                            text = stringResource(R.string.thread_filter_revealed),
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                    }
-                    if (isFilterHighlighted && filterRuleNames.isNotEmpty()) {
-                        BadgeChip(
-                            text = stringResource(
-                                R.string.thread_filter_highlighted,
-                                filterRuleNames.joinToString(", "),
-                            ),
-                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                        )
-                    }
+        if (isRevealed || (isFilterHighlighted && filterRuleNames.isNotEmpty())) {
+            Spacer(Modifier.height(6.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (isRevealed) {
+                    BadgeChip(
+                        text = stringResource(R.string.thread_filter_revealed),
+                        containerColor = scheme.secondaryContainer,
+                        contentColor = scheme.onSecondaryContainer,
+                    )
                 }
-            }
-
-            val showSubjectRow = post.subject != null || post.isOp
-            if (showSubjectRow) {
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (post.isOp) {
-                        BadgeChip(text = stringResource(R.string.badge_op))
-                    }
-                    val subject = post.subject
-                    if (subject != null) {
-                        Text(
-                            text = subject,
-                            style = if (post.isOp) {
-                                MaterialTheme.typography.titleMedium
-                            } else {
-                                MaterialTheme.typography.titleSmall
-                            },
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
-
-            if (post.isSpoiler || post.isSticky || post.isClosed || post.isArchived) {
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    if (post.isSpoiler) {
-                        BadgeChip(
-                            text = stringResource(R.string.badge_spoiler),
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                    }
-                    ThreadBadgeRow(
-                        isSticky = post.isSticky,
-                        isClosed = post.isClosed,
-                        isArchived = post.isArchived,
+                if (isFilterHighlighted && filterRuleNames.isNotEmpty()) {
+                    BadgeChip(
+                        text = stringResource(
+                            R.string.thread_filter_highlighted,
+                            filterRuleNames.joinToString(", "),
+                        ),
+                        containerColor = scheme.tertiaryContainer,
+                        contentColor = scheme.onTertiaryContainer,
+                        maxLines = 2,
                     )
                 }
             }
+        }
 
-            val attachment = post.attachment
-            if (attachment != null) {
-                Spacer(Modifier.height(8.dp))
-                AttachmentPreview(
-                    boardCode = post.boardCode,
-                    attachment = attachment,
-                    isOp = post.isOp,
-                    onClick = { onMediaClick(attachment) },
-                    localUri = localMediaUri,
+        val showSubjectRow = post.subject != null || post.isOp
+        if (showSubjectRow) {
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (post.isOp) {
+                    BadgeChip(text = stringResource(R.string.badge_op))
+                }
+                val subject = post.subject
+                if (subject != null) {
+                    Text(
+                        text = subject,
+                        style = if (post.isOp) {
+                            MaterialTheme.typography.titleMedium
+                        } else {
+                            MaterialTheme.typography.titleSmall
+                        },
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+
+        if (post.isSpoiler || post.isSticky || post.isClosed || post.isArchived) {
+            Spacer(Modifier.height(6.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (post.isSpoiler) {
+                    BadgeChip(
+                        text = stringResource(R.string.badge_spoiler),
+                        containerColor = scheme.errorContainer,
+                        contentColor = scheme.onErrorContainer,
+                    )
+                }
+                ThreadBadgeRow(
+                    isSticky = post.isSticky,
+                    isClosed = post.isClosed,
+                    isArchived = post.isArchived,
                 )
             }
+        }
 
-            if (!post.parsedComment.isEmpty) {
-                Spacer(Modifier.height(8.dp))
-                CommentText(
-                    comment = post.parsedComment,
-                    onQuoteClick = onQuoteClick,
-                )
-            }
+        val attachment = post.attachment
+        if (attachment != null) {
+            Spacer(Modifier.height(8.dp))
+            AttachmentPreview(
+                boardCode = post.boardCode,
+                attachment = attachment,
+                isOp = post.isOp,
+                onClick = { onMediaClick(attachment) },
+                localUri = localMediaUri,
+            )
+        }
 
-            if (post.isOp && (post.replies != null || post.images != null)) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(
-                        R.string.thread_op_summary,
-                        post.replies ?: 0,
-                        post.images ?: 0,
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        if (!post.parsedComment.isEmpty) {
+            Spacer(Modifier.height(8.dp))
+            CommentText(
+                comment = post.parsedComment,
+                onQuoteClick = onQuoteClick,
+            )
+        }
+
+        if (post.isOp && (post.replies != null || post.images != null)) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = stringResource(
+                    R.string.thread_op_summary,
+                    post.replies ?: 0,
+                    post.images ?: 0,
+                ),
+                style = LocalAppTextStyles.current.numeric,
+                color = scheme.onSurfaceVariant,
+            )
         }
     }
 }
 
 @Composable
 private fun PostHeader(post: Post) {
+    val scheme = MaterialTheme.colorScheme
+    val styles = LocalAppTextStyles.current
     val author = post.authorName ?: stringResource(R.string.thread_anonymous)
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -190,41 +232,69 @@ private fun PostHeader(post: Post) {
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(1f),
         )
         val capcode = post.capcode
         if (!capcode.isNullOrBlank()) {
             BadgeChip(
                 text = stringResource(R.string.badge_capcode, capcode),
-                containerColor = MaterialTheme.colorScheme.errorContainer,
-                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-            )
-        }
-        val tripcode = post.tripcode
-        if (!tripcode.isNullOrBlank()) {
-            Text(
-                text = if (tripcode.startsWith("!")) tripcode else "!$tripcode",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-            )
-        }
-        val country = post.countryCode
-        if (!country.isNullOrBlank()) {
-            Text(
-                text = "[$country]",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                containerColor = scheme.errorContainer,
+                contentColor = scheme.onErrorContainer,
             )
         }
     }
-    Spacer(Modifier.height(2.dp))
+    val tripcode = post.tripcode
+    val country = post.countryCode
+    if (!tripcode.isNullOrBlank() || !country.isNullOrBlank()) {
+        Spacer(Modifier.height(2.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (!tripcode.isNullOrBlank()) {
+                Text(
+                    text = if (tripcode.startsWith("!")) tripcode else "!$tripcode",
+                    style = styles.metadataStrong,
+                    color = scheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+            if (!country.isNullOrBlank()) {
+                Text(
+                    text = "[$country]",
+                    style = styles.metadata,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+    Spacer(Modifier.height(6.dp))
     val postNumber = stringResource(R.string.thread_post_number, post.postId)
     val dateText = post.dateText ?: formatTimestamp(post.timestampSeconds)
-    Text(
-        text = if (dateText.isBlank()) postNumber else "$dateText · $postNumber",
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (dateText.isNotBlank()) {
+            Text(
+                text = dateText,
+                style = styles.metadata,
+                color = scheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        BadgeChip(
+            text = postNumber,
+            containerColor = scheme.surfaceContainerHigh,
+            contentColor = scheme.onSurfaceVariant,
+            textStyle = styles.postNumber,
+        )
+    }
 }

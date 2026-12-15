@@ -21,7 +21,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -48,10 +48,15 @@ import com.dmonlab.channeler.data.media.ThreadMediaList
 import com.dmonlab.channeler.data.media.toDownloadRequest
 import com.dmonlab.channeler.domain.filter.PostFilterState
 import com.dmonlab.channeler.domain.filter.ThreadFilterResolver
+import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.EmptyState
+import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.animateOrJumpToItem
 import com.dmonlab.channeler.ui.components.formatDateTime
+import com.dmonlab.channeler.ui.theme.ExpressiveCard
+import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.LocalAnimationSettings
+import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 import com.dmonlab.channeler.ui.media.MediaDownloadViewModel
 import com.dmonlab.channeler.ui.media.MediaViewerRequest
 import com.dmonlab.channeler.ui.media.ThreadMediaDownloadBar
@@ -367,8 +372,10 @@ fun ArchivedThreadScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(16.dp),
-        )
+                .padding(bottom = 8.dp),
+        ) { data ->
+            ExpressiveSnackbar(data = data)
+        }
     }
 }
 
@@ -378,58 +385,60 @@ private fun ArchivedThreadHeader(
     postCount: Int,
     savedMediaCount: Int,
 ) {
-    Surface(
+    val scheme = MaterialTheme.colorScheme
+    val styles = LocalAppTextStyles.current
+    ExpressiveCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 8.dp),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        shape = ExpressiveShapes.card,
+        containerColor = scheme.surfaceContainerLow,
+        borderColor = scheme.outlineVariant.copy(alpha = 0.45f),
+        accentBorder = thread.status == ArchivedThreadStatus.ACTIVE,
+        accentIntensity = 0.55f,
+        contentPadding = PaddingValues(12.dp),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val statusText = when (thread.status) {
-                    ArchivedThreadStatus.ACTIVE -> stringResource(R.string.archives_status_active)
-                    ArchivedThreadStatus.ARCHIVED_404 -> stringResource(R.string.archives_status_archived_404)
-                    ArchivedThreadStatus.PAUSED -> stringResource(R.string.archives_status_paused)
-                }
                 Text(
                     text = stringResource(
                         R.string.archives_thread_title,
                         thread.boardCode,
                         thread.threadId,
                     ),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = scheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                Text(
-                    text = statusText,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                ArchiveStatusChip(status = thread.status)
             }
-            Spacer(Modifier.height(2.dp))
             Text(
                 text = stringResource(
                     R.string.archives_thread_offline_header,
                     postCount,
                     savedMediaCount,
                 ),
-                style = MaterialTheme.typography.labelSmall,
+                style = styles.metadata,
+                color = scheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
             if (thread.lastActivityMillis > 0L) {
-                Spacer(Modifier.height(2.dp))
                 Text(
                     text = stringResource(
                         R.string.archives_last_sync,
                         formatDateTime(thread.lastActivityMillis),
                     ),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = styles.metadata,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -437,20 +446,50 @@ private fun ArchivedThreadHeader(
 }
 
 @Composable
+private fun ArchiveStatusChip(status: ArchivedThreadStatus) {
+    val scheme = MaterialTheme.colorScheme
+    val (textRes, container, content) = when (status) {
+        ArchivedThreadStatus.ACTIVE -> Triple(
+            R.string.archives_status_active,
+            scheme.primaryContainer,
+            scheme.onPrimaryContainer,
+        )
+
+        ArchivedThreadStatus.ARCHIVED_404 -> Triple(
+            R.string.archives_status_archived_404,
+            scheme.errorContainer,
+            scheme.onErrorContainer,
+        )
+
+        ArchivedThreadStatus.PAUSED -> Triple(
+            R.string.archives_status_paused,
+            scheme.secondaryContainer,
+            scheme.onSecondaryContainer,
+        )
+    }
+    BadgeChip(
+        text = stringResource(textRes),
+        containerColor = container,
+        contentColor = content,
+    )
+}
+
+@Composable
 private fun ArchivedThreadFooter(postCount: Int) {
-    Surface(
+    ExpressiveCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        shape = ExpressiveShapes.card,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        contentPadding = PaddingValues(16.dp),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 text = stringResource(R.string.archives_thread_footer, postCount),
-                style = MaterialTheme.typography.labelSmall,
+                style = LocalAppTextStyles.current.metadata,
             )
         }
     }

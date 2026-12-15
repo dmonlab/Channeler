@@ -89,10 +89,24 @@ fun AppTheme(
     val animationSettings = remember(animationsEnabled, animationSpeed) {
         AnimationSettings(enabled = animationsEnabled, speed = animationSpeed)
     }
+    val motionSpecs = remember(animationsEnabled, animationSpeed) {
+        MotionSpecs(enabled = animationsEnabled, speed = animationSpeed)
+    }
+    val surfaceEffects = remember(animationsEnabled) {
+        SurfaceEffects(
+            blurEnabled = SurfaceEffects.resolveBlurEnabled(
+                animationsEnabled = animationsEnabled,
+                sdkInt = Build.VERSION.SDK_INT,
+            ),
+        )
+    }
 
     CompositionLocalProvider(
         LocalDensity provides density,
         LocalAnimationSettings provides animationSettings,
+        LocalMotionSpecs provides motionSpecs,
+        LocalSurfaceEffects provides surfaceEffects,
+        LocalAppTextStyles provides AppTextStyles,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

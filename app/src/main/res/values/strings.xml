@@ -162,7 +162,10 @@
     <string name="archives_new_posts">+%1$d new</string>
     <string name="archives_wifi_only">Wi-Fi only</string>
     <string name="archives_sync_interval">Auto sync: %1$d min</string>
+    <string name="archives_sync_interval_label">Auto sync interval</string>
     <string name="archives_sync_interval_option">%1$d min</string>
+    <string name="archives_sync_interval_hours_compact">%1$dh</string>
+    <string name="archives_sync_interval_minutes_compact">%1$dm</string>
     <string name="archives_error_title">Couldn\'t load archives</string>
     <string name="archives_error_message">%1$s</string>
     <string name="archives_message_synced_new">Synced /%1$s/ No.%2$d · %3$d new posts</string>
@@ -262,6 +265,13 @@
     <string name="settings_section_boards">Boards</string>
     <string name="settings_section_downloads">Downloads</string>
     <string name="settings_section_archive">Archiving</string>
+    <!-- Grouped Material 3 Expressive settings sections -->
+    <string name="settings_section_appearance_palette">Appearance &amp; palette</string>
+    <string name="settings_section_typography_layout">Typography &amp; layout density</string>
+    <string name="settings_section_motion_effects">Motion &amp; effects</string>
+    <string name="settings_section_media_playback">Media &amp; playback</string>
+    <string name="settings_section_boards_nsfw">Boards &amp; NSFW visibility</string>
+    <string name="settings_section_downloads_archival">Downloads &amp; archival</string>
     <string name="settings_theme_mode">Theme</string>
     <string name="settings_palette">Colour palette</string>
     <string name="settings_palette_dynamic">Dynamic Material You</string>

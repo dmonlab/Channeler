@@ -1,5 +1,13 @@
 package com.dmonlab.channeler.ui.boards
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,42 +19,46 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.model.Board
+import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.EmptyState
+import com.dmonlab.channeler.ui.components.ExpressiveFilterChip
+import com.dmonlab.channeler.ui.components.ExpressiveSearchField
+import com.dmonlab.channeler.ui.components.ExpressiveSwitch
+import com.dmonlab.channeler.ui.theme.ExpressiveCard
+import com.dmonlab.channeler.ui.theme.ExpressiveShapes
+import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
+import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 
 @Composable
 fun BoardsRoute(
@@ -79,12 +91,17 @@ fun BoardsScreen(
     modifier: Modifier = Modifier,
     onShowNsfwBoardsChange: (Boolean) -> Unit = {},
 ) {
+    val motion = LocalMotionSpecs.current
     Column(modifier = modifier.fillMaxSize()) {
         BoardSearchBar(
             query = uiState.query,
             onQueryChange = onQueryChange,
         )
-        if (uiState.showNsfwToggleOnHome) {
+        AnimatedVisibility(
+            visible = uiState.showNsfwToggleOnHome,
+            enter = fadeIn(motion.fade()) + expandVertically(motion.snappy()),
+            exit = fadeOut(motion.fade()) + shrinkVertically(motion.snappy()),
+        ) {
             NsfwToggleRow(
                 showNsfwBoards = uiState.showNsfwBoards,
                 onShowNsfwBoardsChange = onShowNsfwBoardsChange,
@@ -130,19 +147,11 @@ private fun BoardSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
 ) {
-    OutlinedTextField(
+    ExpressiveSearchField(
         value = query,
         onValueChange = onQueryChange,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        placeholder = { Text(stringResource(R.string.boards_search_placeholder)) },
-        leadingIcon = {
-            Icon(
-                imageVector = Icons.Filled.Search,
-                contentDescription = null,
-            )
-        },
+        placeholder = stringResource(R.string.boards_search_placeholder),
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         trailingIcon = {
             if (query.isNotEmpty()) {
                 IconButton(onClick = { onQueryChange("") }) {
@@ -153,9 +162,6 @@ private fun BoardSearchBar(
                 }
             }
         },
-        singleLine = true,
-        shape = MaterialTheme.shapes.large,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
     )
 }
 
@@ -164,22 +170,45 @@ private fun NsfwToggleRow(
     showNsfwBoards: Boolean,
     onShowNsfwBoardsChange: (Boolean) -> Unit,
 ) {
-    Row(
+    val motion = LocalMotionSpecs.current
+    val containerColor by animateColorAsState(
+        targetValue = if (showNsfwBoards) {
+            MaterialTheme.colorScheme.surfaceContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        animationSpec = motion.smooth(),
+        label = "nsfwToggleContainer",
+    )
+    ExpressiveCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        shape = ExpressiveShapes.container,
+        containerColor = containerColor,
+        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+        accentBorder = showNsfwBoards,
+        accentIntensity = 0.55f,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
     ) {
-        Text(
-            text = stringResource(R.string.boards_show_nsfw),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        Switch(
-            checked = showNsfwBoards,
-            onCheckedChange = onShowNsfwBoardsChange,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.boards_show_nsfw),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            ExpressiveSwitch(
+                checked = showNsfwBoards,
+                onCheckedChange = onShowNsfwBoardsChange,
+            )
+        }
     }
 }
 
@@ -195,14 +224,14 @@ private fun CategoryChips(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item(key = "category_all") {
-            FilterChip(
+            ExpressiveFilterChip(
                 selected = selectedCategory == null,
                 onClick = { onCategorySelected(null) },
                 label = { Text(stringResource(R.string.boards_filter_all)) },
             )
         }
         items(categories, key = { it }) { category ->
-            FilterChip(
+            ExpressiveFilterChip(
                 selected = selectedCategory == category,
                 onClick = { onCategorySelected(category) },
                 label = { Text(category) },
@@ -223,11 +252,14 @@ private fun BoardsList(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (pinnedBoards.isNotEmpty()) {
             item(key = "header_pinned") {
-                SectionHeader(title = stringResource(R.string.boards_section_pinned))
+                SectionHeader(
+                    title = stringResource(R.string.boards_section_pinned),
+                    count = pinnedBoards.size,
+                )
             }
             items(
                 items = pinnedBoards,
@@ -246,6 +278,7 @@ private fun BoardsList(
                 SectionHeader(
                     title = uiState.selectedCategory
                         ?: stringResource(R.string.boards_section_all),
+                    count = unpinnedBoards.size,
                 )
             }
             items(
@@ -265,14 +298,38 @@ private fun BoardsList(
 @Composable
 private fun SectionHeader(
     title: String,
+    count: Int,
     modifier: Modifier = Modifier,
 ) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(top = 8.dp, bottom = 2.dp),
-    )
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(ExpressiveShapes.pill)
+                .background(MaterialTheme.colorScheme.primary),
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        BadgeChip(
+            text = count.toString(),
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            textStyle = LocalAppTextStyles.current.numeric,
+        )
+    }
 }
 
 @Composable
@@ -282,33 +339,63 @@ private fun BoardCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
+    val motion = LocalMotionSpecs.current
+    val shape = ExpressiveShapes.card
+    val containerColor by animateColorAsState(
+        targetValue = if (board.isPinned) {
+            MaterialTheme.colorScheme.surfaceContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        animationSpec = motion.smooth(),
+        label = "boardCardContainer",
+    )
+    val starTint by animateColorAsState(
+        targetValue = if (board.isPinned) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = motion.quick(),
+        label = "boardStarTint",
+    )
+    val starScale by animateFloatAsState(
+        targetValue = if (board.isPinned) 1.12f else 1f,
+        animationSpec = motion.snappy(),
+        label = "boardStarScale",
+    )
+    ExpressiveCard(
         modifier = modifier
             .fillMaxWidth()
+            .clip(shape)
             .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        shape = shape,
+        containerColor = containerColor,
+        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+        accentBorder = board.isPinned,
+        accentIntensity = 0.7f,
+        contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
     ) {
         Row(
-            modifier = Modifier.padding(start = 12.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BoardCodeBadge(code = board.code)
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Text(
                         text = board.name,
                         style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
+                        modifier = Modifier.weight(1f),
                     )
                     if (board.isNsfw) {
-                        Spacer(Modifier.width(8.dp))
                         NsfwBadge()
                     }
                 }
@@ -320,25 +407,27 @@ private fun BoardCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
+                Spacer(Modifier.height(6.dp))
+                BadgeChip(
                     text = board.category,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 )
             }
-            IconButton(onClick = onTogglePin) {
+            IconButton(
+                onClick = onTogglePin,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = starScale
+                    scaleY = starScale
+                },
+            ) {
                 Icon(
                     imageVector = if (board.isPinned) Icons.Filled.Star else Icons.Outlined.Star,
                     contentDescription = stringResource(
                         if (board.isPinned) R.string.action_unpin_board else R.string.action_pin_board,
                         board.code,
                     ),
-                    tint = if (board.isPinned) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    tint = starTint,
                 )
             }
         }
@@ -348,21 +437,21 @@ private fun BoardCard(
 @Composable
 private fun BoardCodeBadge(code: String) {
     Surface(
-        shape = MaterialTheme.shapes.small,
+        shape = ExpressiveShapes.pill,
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     ) {
         Box(
             modifier = Modifier
                 .widthIn(min = 56.dp)
-                .padding(horizontal = 8.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = "/$code/",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
+                style = LocalAppTextStyles.current.boardCode,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -371,14 +460,15 @@ private fun BoardCodeBadge(code: String) {
 @Composable
 private fun NsfwBadge() {
     Surface(
-        shape = MaterialTheme.shapes.extraSmall,
+        shape = ExpressiveShapes.pill,
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
     ) {
         Text(
             text = stringResource(R.string.label_nsfw),
             style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
         )
     }
 }

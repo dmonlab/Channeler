@@ -1,7 +1,8 @@
 package com.dmonlab.channeler.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -10,33 +11,40 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dmonlab.channeler.R
+import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 
-/** Compact pill used for sticky/closed/archived/media badges. */
+/** Compact full-pill badge used for sticky/closed/archived/media labels. */
 @Composable
 fun BadgeChip(
     text: String,
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
     contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    textStyle: TextStyle = MaterialTheme.typography.labelSmall,
+    maxLines: Int = 1,
 ) {
     Surface(
         modifier = modifier,
-        shape = MaterialTheme.shapes.extraSmall,
+        shape = ExpressiveShapes.pill,
         color = containerColor,
         contentColor = contentColor,
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            style = textStyle,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
         )
     }
 }
 
 /** Sticky/closed/archived indicators shared by catalog cards and thread posts. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ThreadBadgeRow(
     isSticky: Boolean,
@@ -45,9 +53,10 @@ fun ThreadBadgeRow(
     modifier: Modifier = Modifier,
 ) {
     if (!isSticky && !isClosed && !isArchived) return
-    Row(
+    FlowRow(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (isSticky) {
             BadgeChip(text = stringResource(R.string.badge_sticky))

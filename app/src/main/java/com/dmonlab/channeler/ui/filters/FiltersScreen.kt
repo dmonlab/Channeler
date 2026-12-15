@@ -1,9 +1,11 @@
 package com.dmonlab.channeler.ui.filters
 
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,9 +27,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -36,10 +37,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -62,9 +61,17 @@ import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.filter.FilterAction
 import com.dmonlab.channeler.data.filter.FilterField
 import com.dmonlab.channeler.data.filter.FilterRule
+import com.dmonlab.channeler.data.filter.FilterRuleValidator
 import com.dmonlab.channeler.data.filter.FilterValidationError
 import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.EmptyState
+import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
+import com.dmonlab.channeler.ui.components.ExpressiveSwitch
+import com.dmonlab.channeler.ui.components.PillSegmentedSelector
+import com.dmonlab.channeler.ui.theme.ExpressiveCard
+import com.dmonlab.channeler.ui.theme.ExpressiveShapes
+import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
+import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 
 @Composable
 fun FiltersRoute(
@@ -148,8 +155,13 @@ fun FiltersScreen(
                 FiltersHeader(uiState = uiState, onAddClick = onAddClick)
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = 4.dp,
+                        bottom = 24.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     items(
                         items = uiState.rules,
@@ -170,8 +182,10 @@ fun FiltersScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(16.dp),
-        )
+                .padding(bottom = 8.dp),
+        ) { data ->
+            ExpressiveSnackbar(data = data)
+        }
 
         uiState.editor?.let { editor ->
             FilterEditorDialog(
@@ -192,6 +206,8 @@ fun FiltersScreen(
         uiState.pendingDelete?.let { rule ->
             AlertDialog(
                 onDismissRequest = onDismissDelete,
+                shape = ExpressiveShapes.dialog,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 title = { Text(stringResource(R.string.filters_delete_title)) },
                 text = { Text(stringResource(R.string.filters_delete_message, rule.name)) },
                 confirmButton = {
@@ -232,20 +248,27 @@ private fun FiltersHeader(
             ),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        FilledTonalButton(onClick = onAddClick) {
+        FilledTonalButton(
+            onClick = onAddClick,
+            shape = ExpressiveShapes.pill,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+        ) {
             Icon(
                 imageVector = Icons.Filled.Add,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.filters_add))
+            Text(stringResource(R.string.filters_add), maxLines = 1)
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FilterRuleCard(
     rule: FilterRule,
@@ -253,20 +276,28 @@ private fun FilterRuleCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Card(
+    val motion = LocalMotionSpecs.current
+    val scheme = MaterialTheme.colorScheme
+    val styles = LocalAppTextStyles.current
+    val containerColor by animateColorAsState(
+        targetValue = if (rule.isEnabled) {
+            scheme.surfaceContainerLow
+        } else {
+            scheme.surfaceContainer
+        },
+        animationSpec = motion.smooth(),
+        label = "filterCardContainer",
+    )
+    ExpressiveCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = if (rule.isEnabled) {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.15f)
-            },
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        shape = ExpressiveShapes.card,
+        containerColor = containerColor,
+        borderColor = scheme.outlineVariant.copy(alpha = 0.45f),
+        accentBorder = rule.isEnabled,
+        accentIntensity = 0.5f,
+        contentPadding = PaddingValues(12.dp),
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -280,9 +311,9 @@ private fun FilterRuleCard(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         color = if (rule.isEnabled) {
-                            MaterialTheme.colorScheme.onSurface
+                            scheme.onSurface
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            scheme.onSurfaceVariant
                         },
                     )
                     Spacer(Modifier.height(2.dp))
@@ -290,26 +321,26 @@ private fun FilterRuleCard(
                         text = rule.pattern,
                         style = MaterialTheme.typography.bodySmall,
                         fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = scheme.onSurfaceVariant,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Switch(
+                ExpressiveSwitch(
                     checked = rule.isEnabled,
                     onCheckedChange = { onToggle() },
                 )
             }
-            Spacer(Modifier.height(6.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 val actionColors = actionColors(rule.action)
                 BadgeChip(
                     text = filterActionLabel(rule.action),
                     containerColor = actionColors.first,
                     contentColor = actionColors.second,
+                    maxLines = 2,
                 )
                 BadgeChip(
                     text = if (rule.isRegex) {
@@ -318,42 +349,65 @@ private fun FilterRuleCard(
                         stringResource(R.string.filters_rule_keyword)
                     },
                 )
+                BadgeChip(
+                    text = filterFieldLabel(rule.field),
+                    containerColor = scheme.surfaceContainerHigh,
+                    contentColor = scheme.onSurfaceVariant,
+                    maxLines = 2,
+                )
+                if (rule.appliesToAllBoards) {
+                    BadgeChip(
+                        text = stringResource(R.string.filters_rule_all_boards),
+                        containerColor = scheme.secondaryContainer,
+                        contentColor = scheme.onSecondaryContainer,
+                    )
+                } else {
+                    rule.boardCodes
+                        .map(FilterRuleValidator::normalizeBoardCode)
+                        .filter { it.isNotEmpty() }
+                        .distinct()
+                        .sorted()
+                        .forEach { code ->
+                            BadgeChip(
+                                text = "/$code/",
+                                containerColor = scheme.primaryContainer,
+                                contentColor = scheme.onPrimaryContainer,
+                                textStyle = styles.boardCode,
+                            )
+                        }
+                }
             }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = stringResource(
-                    R.string.filters_rule_target_summary,
-                    filterFieldLabel(rule.field),
-                    boardScopeLabel(rule),
-                ),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(2.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
             ) {
-                TextButton(onClick = onEdit) {
+                TextButton(
+                    onClick = onEdit,
+                    shape = ExpressiveShapes.pill,
+                ) {
                     Icon(
                         imageVector = Icons.Filled.Edit,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.filters_edit))
+                    Text(stringResource(R.string.filters_edit), maxLines = 1)
                 }
-                TextButton(onClick = onDelete) {
+                TextButton(
+                    onClick = onDelete,
+                    shape = ExpressiveShapes.pill,
+                ) {
                     Icon(
                         imageVector = Icons.Filled.Delete,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.error,
+                        tint = scheme.error,
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
                         text = stringResource(R.string.filters_delete),
-                        color = MaterialTheme.colorScheme.error,
+                        color = scheme.error,
+                        maxLines = 1,
                     )
                 }
             }
@@ -376,17 +430,21 @@ private fun FilterEditorDialog(
     onSave: () -> Unit,
 ) {
     val fieldOptions = FilterField.entries.map { field -> field to filterFieldLabel(field) }
+    val scheme = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
+        shape = ExpressiveShapes.dialog,
+        containerColor = scheme.surfaceContainerHigh,
         title = {
             Text(
-                stringResource(
+                text = stringResource(
                     if (editor.isEditing) {
                         R.string.filters_editor_edit_title
                     } else {
                         R.string.filters_editor_new_title
                     },
                 ),
+                style = MaterialTheme.typography.titleLarge,
             )
         },
         text = {
@@ -394,12 +452,13 @@ private fun FilterEditorDialog(
                 modifier = Modifier
                     .heightIn(max = 480.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 OutlinedTextField(
                     value = editor.name,
                     onValueChange = onNameChange,
                     modifier = Modifier.fillMaxWidth(),
+                    shape = ExpressiveShapes.container,
                     label = { Text(stringResource(R.string.filters_editor_name_label)) },
                     singleLine = true,
                     isError = editor.nameError != null,
@@ -413,13 +472,15 @@ private fun FilterEditorDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Switch(
+                    ExpressiveSwitch(
                         checked = editor.isRegex,
                         onCheckedChange = onRegexChange,
                     )
                     Text(
                         text = stringResource(R.string.filters_editor_regex_toggle),
                         style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -428,6 +489,7 @@ private fun FilterEditorDialog(
                     value = editor.pattern,
                     onValueChange = onPatternChange,
                     modifier = Modifier.fillMaxWidth(),
+                    shape = ExpressiveShapes.container,
                     label = { Text(stringResource(R.string.filters_editor_pattern_label)) },
                     placeholder = {
                         Text(
@@ -451,21 +513,21 @@ private fun FilterEditorDialog(
                 Text(
                     text = stringResource(R.string.filters_editor_regex_help),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = scheme.onSurfaceVariant,
                 )
 
                 if (editor.field == FilterField.FILE_SIZE) {
                     Text(
                         text = stringResource(R.string.filters_editor_file_size_help),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = scheme.onSurfaceVariant,
                     )
                 }
                 if (editor.field == FilterField.DIMENSIONS) {
                     Text(
                         text = stringResource(R.string.filters_editor_dimensions_help),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = scheme.onSurfaceVariant,
                     )
                 }
 
@@ -479,39 +541,29 @@ private fun FilterEditorDialog(
                 Text(
                     text = stringResource(R.string.filters_editor_action_label),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = scheme.onSurfaceVariant,
                 )
-                FilterAction.entries.forEach { action ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onActionSelected(action) },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        RadioButton(
-                            selected = editor.action == action,
-                            onClick = { onActionSelected(action) },
-                        )
-                        Text(
-                            text = filterActionLabel(action),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
+                PillSegmentedSelector(
+                    options = FilterAction.entries,
+                    selected = editor.action,
+                    label = { action -> filterActionLabel(action) },
+                    onSelect = onActionSelected,
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Switch(
+                    ExpressiveSwitch(
                         checked = editor.allBoards,
                         onCheckedChange = onAllBoardsChange,
                     )
                     Text(
                         text = stringResource(R.string.filters_editor_all_boards),
                         style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -521,6 +573,7 @@ private fun FilterEditorDialog(
                         value = editor.boardCodesInput,
                         onValueChange = onBoardCodesChange,
                         modifier = Modifier.fillMaxWidth(),
+                        shape = ExpressiveShapes.container,
                         label = { Text(stringResource(R.string.filters_editor_boards_label)) },
                         placeholder = { Text(stringResource(R.string.filters_editor_boards_placeholder)) },
                         singleLine = true,
@@ -536,6 +589,7 @@ private fun FilterEditorDialog(
             TextButton(
                 onClick = onSave,
                 enabled = !isSaving,
+                shape = ExpressiveShapes.pill,
             ) {
                 if (isSaving) {
                     CircularProgressIndicator(
@@ -551,6 +605,7 @@ private fun FilterEditorDialog(
             TextButton(
                 onClick = onDismiss,
                 enabled = !isSaving,
+                shape = ExpressiveShapes.pill,
             ) {
                 Text(stringResource(R.string.filters_action_cancel))
             }
@@ -577,6 +632,7 @@ private fun FilterFieldDropdown(
             OutlinedButton(
                 onClick = { expanded = true },
                 modifier = Modifier.fillMaxWidth(),
+                shape = ExpressiveShapes.pill,
             ) {
                 Text(
                     text = selectedLabel,
@@ -618,10 +674,22 @@ private fun FilterFieldDropdown(
 @Composable
 private fun ValidationErrorSupportingText(error: FilterValidationError?) {
     if (error == null) return
-    Text(
-        text = filterValidationErrorText(error),
-        color = MaterialTheme.colorScheme.error,
-    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Warning,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.error,
+            modifier = Modifier.size(14.dp),
+        )
+        Text(
+            text = filterValidationErrorText(error),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
 }
 
 @Composable
@@ -658,20 +726,11 @@ internal fun filterActionLabel(action: FilterAction): String = stringResource(
 )
 
 @Composable
-private fun boardScopeLabel(rule: FilterRule): String = if (rule.appliesToAllBoards) {
-    stringResource(R.string.filters_rule_all_boards)
-} else {
-    rule.boardCodes
-        .map { code -> code.trim().trim('/').lowercase() }
-        .filter { it.isNotEmpty() }
-        .distinct()
-        .sorted()
-        .joinToString(", ") { code -> "/$code/" }
-}
-
-@Composable
-private fun actionColors(action: FilterAction): Pair<Color, Color> = when (action) {
-    FilterAction.HIDE -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
-    FilterAction.COLLAPSE -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
-    FilterAction.HIGHLIGHT -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+private fun actionColors(action: FilterAction): Pair<Color, Color> {
+    val scheme = MaterialTheme.colorScheme
+    return when (action) {
+        FilterAction.HIDE -> scheme.errorContainer to scheme.onErrorContainer
+        FilterAction.COLLAPSE -> scheme.secondaryContainer to scheme.onSecondaryContainer
+        FilterAction.HIGHLIGHT -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+    }
 }

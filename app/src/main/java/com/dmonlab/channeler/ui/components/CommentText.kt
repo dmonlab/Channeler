@@ -1,6 +1,5 @@
 package com.dmonlab.channeler.ui.components
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -10,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -42,16 +42,21 @@ fun CommentText(
     if (comment.lines.isEmpty()) return
 
     val uriHandler = LocalUriHandler.current
-    val quoteColor = MaterialTheme.colorScheme.primary
-    val linkColor = MaterialTheme.colorScheme.tertiary
-    val greentextColor = if (isSystemInDarkTheme()) Color(0xFF9CCC65) else Color(0xFF5F7A1E)
-    val deadLinkColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val baseColor = MaterialTheme.colorScheme.onSurface
+    val colorScheme = MaterialTheme.colorScheme
+    val isDarkTheme = colorScheme.onSurface.luminance() > 0.5f
+    val quoteColor = colorScheme.primary
+    val quoteBackground = colorScheme.primary.copy(alpha = if (isDarkTheme) 0.18f else 0.10f)
+    val linkColor = colorScheme.tertiary
+    // High-contrast greentext tuned for the active light/dark surface.
+    val greentextColor = if (isDarkTheme) Color(0xFFA6D96A) else Color(0xFF3F6A12)
+    val deadLinkColor = colorScheme.onSurfaceVariant
+    val baseColor = colorScheme.onSurface
     var revealedSpoilers by remember(comment) { mutableStateOf(emptySet<String>()) }
 
     val annotatedText = remember(
         comment,
         quoteColor,
+        quoteBackground,
         linkColor,
         greentextColor,
         deadLinkColor,
@@ -73,7 +78,7 @@ fun CommentText(
                         CommentSpanKind.GREENTEXT -> color = greentextColor
                         CommentSpanKind.QUOTE_LINK -> {
                             color = quoteColor
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.SemiBold
                             decoration = TextDecoration.Underline
                         }
 
@@ -93,9 +98,14 @@ fun CommentText(
                     if (span.isItalic) fontStyle = FontStyle.Italic
                     if (span.isUnderline) decoration = TextDecoration.Underline
 
+                    val spanBackground = when {
+                        span.isSpoiler && !spoilerRevealed -> Color.Black
+                        span.kind == CommentSpanKind.QUOTE_LINK -> quoteBackground
+                        else -> Color.Unspecified
+                    }
                     val spanStyle = SpanStyle(
                         color = if (span.isSpoiler && !spoilerRevealed) Color.Transparent else color,
-                        background = if (span.isSpoiler && !spoilerRevealed) Color.Black else Color.Unspecified,
+                        background = spanBackground,
                         fontWeight = fontWeight,
                         fontStyle = fontStyle,
                         textDecoration = decoration,

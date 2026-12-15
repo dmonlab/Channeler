@@ -2,7 +2,6 @@ package com.dmonlab.channeler.ui.navigation
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
@@ -23,7 +22,7 @@ import com.dmonlab.channeler.ui.media.MediaDownloadViewModel
 import com.dmonlab.channeler.ui.media.MediaViewerRequest
 import com.dmonlab.channeler.ui.settings.SettingsRoute
 import com.dmonlab.channeler.ui.thread.ThreadDetailRoute
-import com.dmonlab.channeler.ui.theme.LocalAnimationSettings
+import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 
 @Composable
 fun AppNavHost(
@@ -32,8 +31,8 @@ fun AppNavHost(
     onMediaClick: (MediaViewerRequest) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val animationSettings = LocalAnimationSettings.current
-    val transitionMillis = animationSettings.durationMillis(220)
+    val motionSpecs = LocalMotionSpecs.current
+    val animationsEnabled = motionSpecs.enabled
 
     Box(modifier = modifier) {
         NavHost(
@@ -41,29 +40,29 @@ fun AppNavHost(
             startDestination = TopLevelDestination.BOARDS.route,
             modifier = Modifier.fillMaxSize(),
             enterTransition = {
-                if (animationSettings.enabled) {
-                    fadeIn(animationSpec = tween(transitionMillis))
+                if (animationsEnabled) {
+                    fadeIn(animationSpec = motionSpecs.fade())
                 } else {
                     EnterTransition.None
                 }
             },
             exitTransition = {
-                if (animationSettings.enabled) {
-                    fadeOut(animationSpec = tween(transitionMillis))
+                if (animationsEnabled) {
+                    fadeOut(animationSpec = motionSpecs.fade())
                 } else {
                     ExitTransition.None
                 }
             },
             popEnterTransition = {
-                if (animationSettings.enabled) {
-                    fadeIn(animationSpec = tween(transitionMillis))
+                if (animationsEnabled) {
+                    fadeIn(animationSpec = motionSpecs.fade())
                 } else {
                     EnterTransition.None
                 }
             },
             popExitTransition = {
-                if (animationSettings.enabled) {
-                    fadeOut(animationSpec = tween(transitionMillis))
+                if (animationsEnabled) {
+                    fadeOut(animationSpec = motionSpecs.fade())
                 } else {
                     ExitTransition.None
                 }

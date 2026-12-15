@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -23,6 +22,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -30,7 +30,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -49,15 +48,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.settings.LayoutType
+import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.EmptyState
+import com.dmonlab.channeler.ui.components.ExpressiveSearchField
+import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.UiNotice
+import com.dmonlab.channeler.ui.theme.ExpressiveShapes
+import com.dmonlab.channeler.ui.theme.FrostedSurface
 import com.dmonlab.channeler.ui.theme.LocalAppSettings
+import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 import kotlinx.coroutines.flow.first
 
 @Composable
@@ -119,8 +124,11 @@ fun CatalogScreen(
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             if (!uiState.isLoading && uiState.error == null) {
-                CatalogSearchBar(query = uiState.query, onQueryChange = onQueryChange)
-                CatalogSortRow(uiState = uiState, onSortSelected = onSortSelected)
+                CatalogHeader(
+                    uiState = uiState,
+                    onQueryChange = onQueryChange,
+                    onSortSelected = onSortSelected,
+                )
             }
             Box(
                 modifier = Modifier
@@ -200,43 +208,52 @@ fun CatalogScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(16.dp),
-        )
+                .padding(bottom = 8.dp),
+        ) { data ->
+            ExpressiveSnackbar(data = data)
+        }
     }
 }
 
 @Composable
-private fun CatalogSearchBar(
-    query: String,
+private fun CatalogHeader(
+    uiState: CatalogUiState,
     onQueryChange: (String) -> Unit,
+    onSortSelected: (CatalogSort) -> Unit,
 ) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
+    FrostedSurface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        placeholder = { Text(stringResource(R.string.catalog_search_placeholder)) },
-        leadingIcon = {
-            Icon(
-                imageVector = Icons.Filled.Search,
-                contentDescription = null,
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        shape = ExpressiveShapes.card,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        solidContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ExpressiveSearchField(
+                value = uiState.query,
+                onValueChange = onQueryChange,
+                placeholder = stringResource(R.string.catalog_search_placeholder),
+                trailingIcon = {
+                    if (uiState.query.isNotEmpty()) {
+                        IconButton(onClick = { onQueryChange("") }) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = stringResource(R.string.action_clear_search),
+                            )
+                        }
+                    }
+                },
             )
-        },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = stringResource(R.string.action_clear_search),
-                    )
-                }
-            }
-        },
-        singleLine = true,
-        shape = MaterialTheme.shapes.large,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-    )
+            CatalogSortRow(uiState = uiState, onSortSelected = onSortSelected)
+        }
+    }
 }
 
 @Composable
@@ -248,18 +265,27 @@ private fun CatalogSortRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box {
             AssistChip(
                 onClick = { expanded = true },
+                shape = ExpressiveShapes.pill,
+                colors = AssistChipDefaults.assistChipColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    labelColor = MaterialTheme.colorScheme.onSurface,
+                    leadingIconContentColor = MaterialTheme.colorScheme.primary,
+                ),
                 label = {
                     Text(
                         text = stringResource(
                             R.string.catalog_sort_label,
                             stringResource(uiState.sort.labelRes),
                         ),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 leadingIcon = {
@@ -293,20 +319,26 @@ private fun CatalogSortRow(
             }
         }
         Spacer(Modifier.weight(1f))
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            BadgeChip(
                 text = stringResource(R.string.catalog_thread_count, uiState.items.size),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                textStyle = LocalAppTextStyles.current.numeric,
             )
             if (uiState.hiddenThreadCount > 0) {
-                Text(
+                BadgeChip(
                     text = stringResource(
                         R.string.catalog_hidden_by_filters,
                         uiState.hiddenThreadCount,
                     ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    textStyle = LocalAppTextStyles.current.numeric,
+                    maxLines = 2,
                 )
             }
         }
@@ -384,6 +416,9 @@ private fun CatalogGrid(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(16.dp),
+            shape = ExpressiveShapes.pill,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ) {
             Icon(
                 imageVector = Icons.Filled.Refresh,

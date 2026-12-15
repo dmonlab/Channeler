@@ -5,7 +5,9 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -25,19 +27,26 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -48,8 +57,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,6 +74,13 @@ import com.dmonlab.channeler.data.settings.AppSettings
 import com.dmonlab.channeler.data.settings.LayoutType
 import com.dmonlab.channeler.data.settings.ThemeMode
 import com.dmonlab.channeler.data.settings.ThemePalette
+import com.dmonlab.channeler.ui.components.ExpressiveFilterChip
+import com.dmonlab.channeler.ui.components.ExpressiveSectionCard
+import com.dmonlab.channeler.ui.components.ExpressiveSwitch
+import com.dmonlab.channeler.ui.components.PillSegmentedSelector
+import com.dmonlab.channeler.ui.theme.ExpressiveCard
+import com.dmonlab.channeler.ui.theme.ExpressiveShapes
+import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import com.dmonlab.channeler.ui.theme.staticColorSchemeFor
 import kotlin.math.roundToInt
 
@@ -163,265 +183,276 @@ fun SettingsScreen(
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 32.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 40.dp),
         ) {
             item(key = "section_appearance") {
-                SettingsSectionHeader(stringResource(R.string.settings_section_appearance))
-            }
-            item(key = "theme_mode") {
-                SettingsChoiceGroup(
-                    title = stringResource(R.string.settings_theme_mode),
-                    options = ThemeMode.entries,
-                    selected = uiState.settings.themeMode,
-                    label = { mode -> stringResource(themeModeLabelRes(mode)) },
-                    onSelect = onThemeModeChange,
-                )
-            }
-            item(key = "theme_palette") {
-                PaletteChoiceGroup(
-                    selected = uiState.settings.themePalette,
-                    onSelect = onThemePaletteChange,
-                )
-            }
-            item(key = "ui_scale") {
-                SettingsSlider(
-                    title = stringResource(
-                        R.string.settings_ui_scale_value,
-                        (uiState.settings.uiScale * 100).roundToInt(),
-                    ),
-                    value = uiState.settings.uiScale,
-                    valueRange = AppSettings.MIN_UI_SCALE..AppSettings.MAX_UI_SCALE,
-                    steps = 9,
-                    onChange = { value ->
-                        onUiScaleChange((value * 20).roundToInt() / 20f)
-                    },
-                )
-            }
-            item(key = "layout_type") {
-                SettingsChoiceGroup(
-                    title = stringResource(R.string.settings_layout_type),
-                    options = LayoutType.entries,
-                    selected = uiState.settings.layoutType,
-                    label = { type ->
-                        stringResource(
-                            when (type) {
-                                LayoutType.GRID -> R.string.settings_layout_grid
-                                LayoutType.LIST -> R.string.settings_layout_list
-                            },
-                        )
-                    },
-                    onSelect = onLayoutTypeChange,
-                )
-            }
-            item(key = "font_scale") {
-                SettingsSlider(
-                    title = stringResource(
-                        R.string.settings_font_size_value,
-                        (uiState.settings.fontSizeScale * 100).roundToInt(),
-                    ),
-                    value = uiState.settings.fontSizeScale,
-                    valueRange = AppSettings.MIN_FONT_SCALE..AppSettings.MAX_FONT_SCALE,
-                    steps = 12,
-                    onChange = { value ->
-                        onFontScaleChange((value * 20).roundToInt() / 20f)
-                    },
-                )
-            }
-            item(key = "animations") {
-                SettingsSwitchRow(
-                    title = stringResource(R.string.settings_animations_enable),
-                    subtitle = stringResource(R.string.settings_animations_help),
-                    checked = uiState.settings.animationsEnabled,
-                    onCheckedChange = onAnimationsEnabledChange,
-                )
-            }
-            item(key = "animation_speed") {
-                SettingsSlider(
-                    title = stringResource(
-                        R.string.settings_animation_speed_value,
-                        uiState.settings.animationSpeed,
-                    ),
-                    value = uiState.settings.animationSpeed,
-                    valueRange = AppSettings.MIN_ANIMATION_SPEED..AppSettings.MAX_ANIMATION_SPEED,
-                    steps = 5,
-                    enabled = uiState.settings.animationsEnabled,
-                    onChange = { value ->
-                        onAnimationSpeedChange((value * 4).roundToInt() / 4f)
-                    },
-                )
-            }
-            item(key = "divider_media") { SettingsDivider() }
-            item(key = "section_media") {
-                SettingsSectionHeader(stringResource(R.string.settings_section_media))
-            }
-            item(key = "video_audio") {
-                SettingsChoiceGroup(
-                    title = stringResource(R.string.settings_video_audio),
-                    options = listOf(true, false),
-                    selected = uiState.settings.videoMutedByDefault,
-                    label = { muted ->
-                        stringResource(
-                            if (muted) {
-                                R.string.settings_video_audio_muted
-                            } else {
-                                R.string.settings_video_audio_unmuted
-                            },
-                        )
-                    },
-                    description = { muted ->
-                        if (muted) stringResource(R.string.settings_video_audio_muted_help)
-                        else stringResource(R.string.settings_video_audio_unmuted_help)
-                    },
-                    onSelect = onVideoMutedByDefaultChange,
-                )
-            }
-            item(key = "divider_boards") { SettingsDivider() }
-            item(key = "section_boards") {
-                SettingsSectionHeader(stringResource(R.string.settings_section_boards))
-            }
-            item(key = "nsfw_toggle_home") {
-                SettingsSwitchRow(
-                    title = stringResource(R.string.settings_show_nsfw_toggle_on_home),
-                    subtitle = stringResource(R.string.settings_show_nsfw_toggle_on_home_help),
-                    checked = uiState.settings.showNsfwToggleOnHome,
-                    onCheckedChange = onShowNsfwToggleOnHomeChange,
-                )
-            }
-            item(key = "nsfw_boards") {
-                SettingsSwitchRow(
-                    title = stringResource(R.string.settings_show_nsfw_boards),
-                    subtitle = stringResource(R.string.settings_show_nsfw_boards_help),
-                    checked = uiState.settings.showNsfwBoards,
-                    onCheckedChange = onShowNsfwBoardsChange,
-                )
-            }
-            item(key = "manage_boards") {
-                SettingsActionRow(
-                    title = stringResource(R.string.settings_manage_boards),
-                    subtitle = stringResource(
-                        R.string.settings_manage_boards_summary,
-                        uiState.visibleBoardCount,
-                        uiState.boards.size,
-                    ),
-                    actionLabel = stringResource(R.string.settings_manage_boards_action),
-                    onAction = { showBoardsDialog = true },
-                )
-            }
-            item(key = "divider_downloads") { SettingsDivider() }
-            item(key = "section_downloads") {
-                SettingsSectionHeader(stringResource(R.string.settings_section_downloads))
-            }
-            item(key = "download_folder") {
-                DownloadFolderSection(
-                    settings = uiState.settings,
-                    onChooseFolder = { treePicker.launch(null) },
-                    onClearFolder = { onDownloadTreeUriChange(null) },
-                    onSubfolderChange = onDownloadSubfolderChange,
-                )
-            }
-            item(key = "divider_archive") { SettingsDivider() }
-            item(key = "section_archive") {
-                SettingsSectionHeader(stringResource(R.string.settings_section_archive))
-            }
-            item(key = "archive_background_sync") {
-                SettingsSwitchRow(
-                    title = stringResource(R.string.settings_archive_background_sync),
-                    subtitle = stringResource(R.string.settings_archive_background_sync_help),
-                    checked = uiState.backgroundSyncEnabled,
-                    onCheckedChange = onBackgroundSyncEnabledChange,
-                )
-            }
-            item(key = "archive_wifi_only") {
-                SettingsSwitchRow(
-                    title = stringResource(R.string.settings_archive_wifi_only),
-                    subtitle = stringResource(R.string.settings_archive_wifi_only_help),
-                    checked = uiState.wifiOnly,
-                    onCheckedChange = onWifiOnlyChange,
-                )
-            }
-            item(key = "archive_interval") {
-                SettingsChipRow(
-                    title = stringResource(
-                        R.string.settings_archive_interval_value,
-                        uiState.syncIntervalMinutes,
-                    ),
-                    options = SyncIntervalOptions,
-                    selected = uiState.syncIntervalMinutes,
-                    label = { minutes -> stringResource(R.string.archives_sync_interval_option, minutes) },
-                    onSelect = onSyncIntervalChange,
-                )
-            }
-            item(key = "archive_max_threads") {
-                SettingsChipRow(
-                    title = stringResource(
-                        if (uiState.maxArchivedThreads == 0) {
-                            R.string.settings_archive_max_threads_unlimited
-                        } else {
-                            R.string.settings_archive_max_threads_value
-                        },
-                        uiState.maxArchivedThreads,
-                    ),
-                    options = MaxArchivedThreadOptions,
-                    selected = uiState.maxArchivedThreads,
-                    label = { value ->
-                        if (value == 0) {
-                            stringResource(R.string.settings_archive_unlimited)
-                        } else {
-                            stringResource(R.string.settings_archive_thread_limit_option, value)
-                        }
-                    },
-                    onSelect = onMaxArchivedThreadsChange,
-                )
-            }
-            item(key = "archive_media_mode") {
-                SettingsChoiceGroup(
-                    title = stringResource(R.string.settings_archive_media_mode),
-                    options = listOf(true, false),
-                    selected = uiState.saveAttachmentMedia,
-                    label = { saveMedia ->
-                        stringResource(
-                            if (saveMedia) {
-                                R.string.settings_archive_media_full
-                            } else {
-                                R.string.settings_archive_media_text_only
-                            },
-                        )
-                    },
-                    description = { saveMedia ->
-                        if (saveMedia) stringResource(R.string.settings_archive_media_full_help)
-                        else stringResource(R.string.settings_archive_media_text_only_help)
-                    },
-                    onSelect = onSaveAttachmentMediaChange,
-                )
-            }
-            item(key = "archive_prune") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                ExpressiveSectionCard(
+                    title = stringResource(R.string.settings_section_appearance_palette),
+                    icon = Icons.Filled.Star,
                 ) {
-                    Text(
-                        text = stringResource(R.string.settings_archive_prune_help),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
+                    SegmentedField(
+                        label = stringResource(R.string.settings_theme_mode),
+                        options = ThemeMode.entries,
+                        selected = uiState.settings.themeMode,
+                        optionLabel = { mode -> stringResource(themeModeLabelRes(mode)) },
+                        onSelect = onThemeModeChange,
                     )
-                    Spacer(Modifier.width(8.dp))
-                    TextButton(onClick = onPruneArchivedThreads) {
-                        Text(stringResource(R.string.settings_archive_prune_now))
+                    SettingsDivider()
+                    PaletteChoiceGrid(
+                        selected = uiState.settings.themePalette,
+                        onSelect = onThemePaletteChange,
+                    )
+                }
+            }
+
+            item(key = "section_typography") {
+                ExpressiveSectionCard(
+                    title = stringResource(R.string.settings_section_typography_layout),
+                    icon = Icons.AutoMirrored.Filled.List,
+                ) {
+                    SettingsSlider(
+                        title = stringResource(
+                            R.string.settings_font_size_value,
+                            (uiState.settings.fontSizeScale * 100).roundToInt(),
+                        ),
+                        value = uiState.settings.fontSizeScale,
+                        valueRange = AppSettings.MIN_FONT_SCALE..AppSettings.MAX_FONT_SCALE,
+                        steps = 12,
+                        onChange = { value ->
+                            onFontScaleChange((value * 20).roundToInt() / 20f)
+                        },
+                    )
+                    SettingsSlider(
+                        title = stringResource(
+                            R.string.settings_ui_scale_value,
+                            (uiState.settings.uiScale * 100).roundToInt(),
+                        ),
+                        value = uiState.settings.uiScale,
+                        valueRange = AppSettings.MIN_UI_SCALE..AppSettings.MAX_UI_SCALE,
+                        steps = 9,
+                        onChange = { value ->
+                            onUiScaleChange((value * 20).roundToInt() / 20f)
+                        },
+                    )
+                    SettingsDivider()
+                    SegmentedField(
+                        label = stringResource(R.string.settings_layout_type),
+                        options = LayoutType.entries,
+                        selected = uiState.settings.layoutType,
+                        optionLabel = { type ->
+                            stringResource(
+                                when (type) {
+                                    LayoutType.GRID -> R.string.settings_layout_grid
+                                    LayoutType.LIST -> R.string.settings_layout_list
+                                },
+                            )
+                        },
+                        onSelect = onLayoutTypeChange,
+                    )
+                }
+            }
+
+            item(key = "section_motion") {
+                ExpressiveSectionCard(
+                    title = stringResource(R.string.settings_section_motion_effects),
+                    icon = Icons.Filled.Refresh,
+                ) {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_animations_enable),
+                        subtitle = stringResource(R.string.settings_animations_help),
+                        checked = uiState.settings.animationsEnabled,
+                        onCheckedChange = onAnimationsEnabledChange,
+                    )
+                    SettingsSlider(
+                        title = stringResource(
+                            R.string.settings_animation_speed_value,
+                            uiState.settings.animationSpeed,
+                        ),
+                        value = uiState.settings.animationSpeed,
+                        valueRange = AppSettings.MIN_ANIMATION_SPEED..AppSettings.MAX_ANIMATION_SPEED,
+                        steps = 5,
+                        enabled = uiState.settings.animationsEnabled,
+                        onChange = { value ->
+                            onAnimationSpeedChange((value * 4).roundToInt() / 4f)
+                        },
+                    )
+                }
+            }
+
+            item(key = "section_media") {
+                ExpressiveSectionCard(
+                    title = stringResource(R.string.settings_section_media_playback),
+                    icon = Icons.Filled.PlayArrow,
+                ) {
+                    SegmentedField(
+                        label = stringResource(R.string.settings_video_audio),
+                        options = listOf(true, false),
+                        selected = uiState.settings.videoMutedByDefault,
+                        optionLabel = { muted ->
+                            stringResource(
+                                if (muted) {
+                                    R.string.settings_video_audio_muted
+                                } else {
+                                    R.string.settings_video_audio_unmuted
+                                },
+                            )
+                        },
+                        description = { muted ->
+                            if (muted) {
+                                stringResource(R.string.settings_video_audio_muted_help)
+                            } else {
+                                stringResource(R.string.settings_video_audio_unmuted_help)
+                            }
+                        },
+                        onSelect = onVideoMutedByDefaultChange,
+                    )
+                }
+            }
+
+            item(key = "section_boards") {
+                ExpressiveSectionCard(
+                    title = stringResource(R.string.settings_section_boards_nsfw),
+                    icon = Icons.Filled.Home,
+                ) {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_show_nsfw_toggle_on_home),
+                        subtitle = stringResource(R.string.settings_show_nsfw_toggle_on_home_help),
+                        checked = uiState.settings.showNsfwToggleOnHome,
+                        onCheckedChange = onShowNsfwToggleOnHomeChange,
+                    )
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_show_nsfw_boards),
+                        subtitle = stringResource(R.string.settings_show_nsfw_boards_help),
+                        checked = uiState.settings.showNsfwBoards,
+                        onCheckedChange = onShowNsfwBoardsChange,
+                    )
+                    SettingsDivider()
+                    SettingsActionRow(
+                        title = stringResource(R.string.settings_manage_boards),
+                        subtitle = stringResource(
+                            R.string.settings_manage_boards_summary,
+                            uiState.visibleBoardCount,
+                            uiState.boards.size,
+                        ),
+                        actionLabel = stringResource(R.string.settings_manage_boards_action),
+                        onAction = { showBoardsDialog = true },
+                    )
+                }
+            }
+
+            item(key = "section_downloads_archive") {
+                ExpressiveSectionCard(
+                    title = stringResource(R.string.settings_section_downloads_archival),
+                    icon = Icons.Filled.DateRange,
+                ) {
+                    DownloadFolderSection(
+                        settings = uiState.settings,
+                        onChooseFolder = { treePicker.launch(null) },
+                        onClearFolder = { onDownloadTreeUriChange(null) },
+                        onSubfolderChange = onDownloadSubfolderChange,
+                    )
+                    SettingsDivider()
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_archive_background_sync),
+                        subtitle = stringResource(R.string.settings_archive_background_sync_help),
+                        checked = uiState.backgroundSyncEnabled,
+                        onCheckedChange = onBackgroundSyncEnabledChange,
+                    )
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_archive_wifi_only),
+                        subtitle = stringResource(R.string.settings_archive_wifi_only_help),
+                        checked = uiState.wifiOnly,
+                        onCheckedChange = onWifiOnlyChange,
+                    )
+                    SettingsDivider()
+                    SettingsChipRow(
+                        title = stringResource(
+                            R.string.settings_archive_interval_value,
+                            uiState.syncIntervalMinutes,
+                        ),
+                        options = SyncIntervalOptions,
+                        selected = uiState.syncIntervalMinutes,
+                        label = { minutes ->
+                            stringResource(R.string.archives_sync_interval_option, minutes)
+                        },
+                        onSelect = onSyncIntervalChange,
+                    )
+                    SettingsChipRow(
+                        title = stringResource(
+                            if (uiState.maxArchivedThreads == 0) {
+                                R.string.settings_archive_max_threads_unlimited
+                            } else {
+                                R.string.settings_archive_max_threads_value
+                            },
+                            uiState.maxArchivedThreads,
+                        ),
+                        options = MaxArchivedThreadOptions,
+                        selected = uiState.maxArchivedThreads,
+                        label = { value ->
+                            if (value == 0) {
+                                stringResource(R.string.settings_archive_unlimited)
+                            } else {
+                                stringResource(R.string.settings_archive_thread_limit_option, value)
+                            }
+                        },
+                        onSelect = onMaxArchivedThreadsChange,
+                    )
+                    SettingsDivider()
+                    SegmentedField(
+                        label = stringResource(R.string.settings_archive_media_mode),
+                        options = listOf(true, false),
+                        selected = uiState.saveAttachmentMedia,
+                        optionLabel = { saveMedia ->
+                            stringResource(
+                                if (saveMedia) {
+                                    R.string.settings_archive_media_full
+                                } else {
+                                    R.string.settings_archive_media_text_only
+                                },
+                            )
+                        },
+                        description = { saveMedia ->
+                            if (saveMedia) {
+                                stringResource(R.string.settings_archive_media_full_help)
+                            } else {
+                                stringResource(R.string.settings_archive_media_text_only_help)
+                            }
+                        },
+                        onSelect = onSaveAttachmentMediaChange,
+                    )
+                    SettingsDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_archive_prune_help),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(onClick = onPruneArchivedThreads) {
+                            Text(stringResource(R.string.settings_archive_prune_now))
+                        }
                     }
                 }
             }
+
             item(key = "about") {
-                Column(
+                ExpressiveCard(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 20.dp),
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    shape = ExpressiveShapes.card,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    contentPadding = PaddingValues(16.dp),
                 ) {
                     Text(
                         text = stringResource(R.string.settings_about_version),
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
                     Spacer(Modifier.height(4.dp))
@@ -469,23 +500,55 @@ private fun paletteLabelRes(palette: ThemePalette): Int = when (palette) {
 }
 
 @Composable
-private fun SettingsSectionHeader(title: String) {
-    Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-    }
+private fun SettingsGroupLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+    )
 }
 
 @Composable
 private fun SettingsDivider() {
     HorizontalDivider(
-        modifier = Modifier.padding(top = 12.dp),
-        color = MaterialTheme.colorScheme.outlineVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
     )
+}
+
+@Composable
+private fun <T> SegmentedField(
+    label: String,
+    options: List<T>,
+    selected: T,
+    optionLabel: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    description: (@Composable (T) -> String?)? = null,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        SettingsGroupLabel(text = label)
+        PillSegmentedSelector(
+            options = options,
+            selected = selected,
+            label = optionLabel,
+            onSelect = onSelect,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+        )
+        val descriptionText = description?.invoke(selected)
+        if (!descriptionText.isNullOrBlank()) {
+            Text(
+                text = descriptionText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+        }
+    }
 }
 
 @Composable
@@ -500,13 +563,14 @@ private fun SettingsSwitchRow(
         modifier = modifier
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             if (!subtitle.isNullOrBlank()) {
@@ -519,7 +583,7 @@ private fun SettingsSwitchRow(
             }
         }
         Spacer(Modifier.width(12.dp))
-        Switch(
+        ExpressiveSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
         )
@@ -538,13 +602,14 @@ private fun SettingsActionRow(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onAction)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             if (!subtitle.isNullOrBlank()) {
@@ -564,107 +629,106 @@ private fun SettingsActionRow(
 }
 
 @Composable
-private fun <T> SettingsChoiceGroup(
-    title: String,
-    options: List<T>,
-    selected: T,
-    label: @Composable (T) -> String,
-    onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier,
-    description: (@Composable (T) -> String?)? = null,
-) {
-    Column(modifier = modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        )
-        options.forEach { option ->
-            val isSelected = option == selected
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onSelect(option) }
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(
-                    selected = isSelected,
-                    onClick = { onSelect(option) },
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = label(option),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    val subtitle = description?.invoke(option)
-                    if (!subtitle.isNullOrBlank()) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PaletteChoiceGroup(
+private fun PaletteChoiceGrid(
     selected: ThemePalette,
     onSelect: (ThemePalette) -> Unit,
 ) {
     val darkTheme = isSystemInDarkTheme()
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 2.dp)
+            .selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        SettingsGroupLabel(
             text = stringResource(R.string.settings_palette),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 4.dp),
         )
-        ThemePalette.entries.forEach { palette ->
-            val isSelected = palette == selected
-            val swatch = staticColorSchemeFor(
-                if (palette == ThemePalette.DYNAMIC) ThemePalette.FOREST else palette,
-                darkTheme,
-            ).primary
+        ThemePalette.entries.chunked(2).forEach { rowPalettes ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onSelect(palette) }
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(horizontal = 0.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                RadioButton(
-                    selected = isSelected,
-                    onClick = { onSelect(palette) },
-                )
-                Box(
-                    modifier = Modifier
-                        .size(20.dp)
-                        .background(swatch, CircleShape),
-                )
-                Spacer(Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(paletteLabelRes(palette)),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                rowPalettes.forEach { palette ->
+                    val isSelected = palette == selected
+                    val swatch = staticColorSchemeFor(
+                        if (palette == ThemePalette.DYNAMIC) ThemePalette.FOREST else palette,
+                        darkTheme,
+                    ).primary
+                    val motion = LocalMotionSpecs.current
+                    val containerColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                        animationSpec = motion.smooth(),
+                        label = "palettePillContainer",
                     )
-                    if (palette == ThemePalette.DYNAMIC) {
+                    val contentColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        animationSpec = motion.smooth(),
+                        label = "palettePillContent",
+                    )
+                    val borderColor by animateColorAsState(
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                        },
+                        animationSpec = motion.smooth(),
+                        label = "palettePillBorder",
+                    )
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(ExpressiveShapes.pill)
+                            .background(containerColor)
+                            .border(1.dp, borderColor, ExpressiveShapes.pill)
+                            .selectable(
+                                selected = isSelected,
+                                role = Role.RadioButton,
+                                onClick = { onSelect(palette) },
+                            )
+                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(18.dp)
+                                .background(swatch, CircleShape)
+                                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+                        )
+                        Spacer(Modifier.width(8.dp))
                         Text(
-                            text = stringResource(R.string.settings_palette_dynamic_help),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = stringResource(paletteLabelRes(palette)),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = contentColor,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
+                if (rowPalettes.size == 1) {
+                    Spacer(Modifier.weight(1f))
+                }
             }
+        }
+        if (selected == ThemePalette.DYNAMIC) {
+            Text(
+                text = stringResource(R.string.settings_palette_dynamic_help),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+            )
         }
     }
 }
@@ -682,7 +746,7 @@ private fun SettingsSlider(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
         Text(
             text = title,
@@ -699,6 +763,11 @@ private fun SettingsSlider(
             valueRange = valueRange,
             steps = steps,
             enabled = enabled,
+            colors = SliderDefaults.colors(
+                thumbColor = MaterialTheme.colorScheme.primary,
+                activeTrackColor = MaterialTheme.colorScheme.primary,
+                inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            ),
         )
     }
 }
@@ -712,13 +781,8 @@ private fun SettingsChipRow(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        )
+    Column(modifier = modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        SettingsGroupLabel(text = title)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -727,7 +791,7 @@ private fun SettingsChipRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             options.forEach { option ->
-                FilterChip(
+                ExpressiveFilterChip(
                     selected = option == selected,
                     onClick = { onSelect(option) },
                     label = { Text(label(option)) },
@@ -744,13 +808,8 @@ private fun DownloadFolderSection(
     onClearFolder: () -> Unit,
     onSubfolderChange: (String) -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-        Text(
-            text = stringResource(R.string.settings_download_folder),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(4.dp))
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        SettingsGroupLabel(text = stringResource(R.string.settings_download_folder))
         Text(
             text = if (settings.hasCustomDownloadFolder) {
                 stringResource(
@@ -767,10 +826,13 @@ private fun DownloadFolderSection(
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
         )
         Spacer(Modifier.height(8.dp))
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -787,7 +849,10 @@ private fun DownloadFolderSection(
         OutlinedTextField(
             value = settings.downloadSubfolder,
             onValueChange = onSubfolderChange,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            shape = ExpressiveShapes.container,
             label = { Text(stringResource(R.string.settings_download_subfolder)) },
             supportingText = {
                 Text(stringResource(R.string.settings_download_subfolder_help))
@@ -808,7 +873,14 @@ private fun BoardsVisibilityDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_boards_dialog_title)) },
+        shape = ExpressiveShapes.dialog,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = {
+            Text(
+                text = stringResource(R.string.settings_boards_dialog_title),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+        },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -828,7 +900,7 @@ private fun BoardsVisibilityDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onBoardVisibleChange(board.code, !visible) }
-                                .padding(vertical = 4.dp),
+                                .padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
@@ -846,7 +918,7 @@ private fun BoardsVisibilityDialog(
                                     )
                                 }
                             }
-                            Switch(
+                            ExpressiveSwitch(
                                 checked = visible,
                                 onCheckedChange = { checked ->
                                     onBoardVisibleChange(board.code, checked)

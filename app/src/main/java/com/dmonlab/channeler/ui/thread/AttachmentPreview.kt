@@ -15,10 +15,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -37,6 +37,8 @@ import com.dmonlab.channeler.data.model.AttachmentMetadata
 import com.dmonlab.channeler.data.remote.FourChanUrls
 import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.formatFileSize
+import com.dmonlab.channeler.ui.theme.ExpressiveShapes
+import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 import java.util.Locale
 
 /**
@@ -64,12 +66,14 @@ fun AttachmentPreview(
     val previewWidth = if (isOp) 240.dp else 140.dp
 
     Column(modifier = modifier) {
-        Card(
+        Surface(
             modifier = Modifier
                 .width(previewWidth)
                 .aspectRatio(aspectRatio)
                 .clickable(onClick = onClick),
-            shape = MaterialTheme.shapes.small,
+            shape = ExpressiveShapes.mediaThumbSmall,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 0.dp,
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 val previewModel = if (localUri != null && !attachment.isVideo) {
@@ -158,7 +162,7 @@ fun AttachmentPreview(
             }
         }
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         val sizeText = formatFileSize(attachment.fileSizeBytes)
         val dimensionText = if (attachment.width != null && attachment.height != null) {
             "${attachment.width}×${attachment.height}"
@@ -166,12 +170,18 @@ fun AttachmentPreview(
             null
         }
         val meta = listOfNotNull(attachment.fileName, dimensionText, sizeText).joinToString(" · ")
-        Text(
-            text = meta,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Surface(
+            shape = ExpressiveShapes.pill,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ) {
+            Text(
+                text = meta,
+                style = LocalAppTextStyles.current.metadata,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
     }
 }
