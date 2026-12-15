@@ -1,0 +1,14 @@
+.gradle/
+local.properties
+**/build/
+*.iml
+.idea/
+.pocketdev/
+
+# Release signing secrets (never commit)
+keystore.properties
+*.jks
+*.keystore
+
+# Local design/source assets (generated launcher resources are committed)
+channeler_appicon_source.png

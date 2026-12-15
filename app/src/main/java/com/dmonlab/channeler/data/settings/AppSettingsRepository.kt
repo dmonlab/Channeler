@@ -1,0 +1,54 @@
+package com.dmonlab.channeler.data.settings
+
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * Persisted settings boundary used by the app shell, Settings screen, Boards screen and
+ * media downloader. [settings] is a hot [StateFlow] so every screen reacts immediately.
+ */
+interface AppSettingsRepository {
+
+    val settings: StateFlow<AppSettings>
+
+    fun setThemeMode(mode: ThemeMode)
+
+    fun setThemePalette(palette: ThemePalette)
+
+    fun setUiScale(scale: Float)
+
+    fun setLayoutType(layoutType: LayoutType)
+
+    fun setFontScale(scale: Float)
+
+    fun setAnimationsEnabled(enabled: Boolean)
+
+    fun setAnimationSpeed(speed: Float)
+
+    fun setVideoMutedByDefault(muted: Boolean)
+
+    fun setShowNsfwToggleOnHome(show: Boolean)
+
+    fun setShowNsfwBoards(show: Boolean)
+
+    /** Shows or hides a single board on the Boards / Home screen and throughout the app. */
+    fun setBoardVisible(boardCode: String, visible: Boolean)
+
+    /** Replaces the hidden-board set (for example "Show all boards"). */
+    fun setHiddenBoardCodes(boardCodes: Set<String>)
+
+    fun setDownloadSubfolder(subfolder: String)
+
+    /** Sets or clears the SAF tree URI for custom download folders. */
+    fun setDownloadTreeUri(treeUri: String?)
+
+    // Convenience bulk helpers used by the Settings screen.
+    fun resetAppearance() {
+        setThemeMode(ThemeMode.SYSTEM)
+        setThemePalette(ThemePalette.DYNAMIC)
+        setUiScale(AppSettings.DEFAULT_UI_SCALE)
+        setLayoutType(LayoutType.GRID)
+        setFontScale(AppSettings.DEFAULT_FONT_SCALE)
+        setAnimationsEnabled(true)
+        setAnimationSpeed(AppSettings.DEFAULT_ANIMATION_SPEED)
+    }
+}

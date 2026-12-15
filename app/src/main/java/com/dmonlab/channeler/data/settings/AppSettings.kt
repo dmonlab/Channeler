@@ -1,0 +1,128 @@
+package com.dmonlab.channeler.data.settings
+
+import java.util.Locale
+
+/** App-wide theme mode (independent of the selected palette). */
+enum class ThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK,
+}
+
+/** Colour palette selection, including Android 12+ dynamic Material You colours. */
+enum class ThemePalette {
+    /** Dynamic Material You colours on Android 12+, falling back to Forest below that. */
+    DYNAMIC,
+    FOREST,
+    BLUE,
+    PURPLE,
+    ORANGE,
+    MONOCHROME,
+}
+
+/** Catalog presentation style. */
+enum class LayoutType {
+    /** Multi-column adaptive grid. */
+    GRID,
+
+    /** Single-column list-style grid for larger thumbnails and text. */
+    LIST,
+}
+
+/**
+ * Persisted user preferences for Channeler.
+ *
+ * Every value has a safe default and is passed through [sanitize] before it is used, so
+ * a corrupted or hand-edited preference file can never put the UI into an unusable
+ * state (for example a 0x font scale or an empty download subfolder).
+ */
+data class AppSettings(
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val themePalette: ThemePalette = ThemePalette.DYNAMIC,
+    val uiScale: Float = DEFAULT_UI_SCALE,
+    val layoutType: LayoutType = LayoutType.GRID,
+    val fontSizeScale: Float = DEFAULT_FONT_SCALE,
+    val animationsEnabled: Boolean = true,
+    val animationSpeed: Float = DEFAULT_ANIMATION_SPEED,
+    val videoMutedByDefault: Boolean = true,
+    val showNsfwToggleOnHome: Boolean = true,
+    val showNsfwBoards: Boolean = true,
+    val hiddenBoardCodes: Set<String> = emptySet(),
+    val downloadSubfolder: String = DEFAULT_DOWNLOAD_SUBFOLDER,
+    val downloadTreeUri: String? = null,
+) {
+    /** Subfolder that is actually used for downloads (falls back to `4Chan` when blank). */
+    val effectiveDownloadSubfolder: String get() = sanitizeSubfolder(downloadSubfolder)
+
+    /** True when the user has picked a custom SAF download folder. */
+    val hasCustomDownloadFolder: Boolean get() = !downloadTreeUri.isNullOrBlank()
+
+    fun normalized(): AppSettings = sanitize()
+
+    companion object {
+        const val DEFAULT_UI_SCALE = 1f
+        const val MIN_UI_SCALE = 0.8f
+        const val MAX_UI_SCALE = 1.3f
+        const val DEFAULT_FONT_SCALE = 1f
+        const val MIN_FONT_SCALE = 0.85f
+        const val MAX_FONT_SCALE = 1.5f
+        const val DEFAULT_ANIMATION_SPEED = 1f
+        const val MIN_ANIMATION_SPEED = 0.5f
+        const val MAX_ANIMATION_SPEED = 2f
+        const val DEFAULT_DOWNLOAD_SUBFOLDER = "4Chan"
+        const val MAX_SUBFOLDER_LENGTH = 40
+
+        fun sanitizeScale(value: Float, min: Float, max: Float, fallback: Float): Float =
+            if (value.isNaN() || value.isInfinite()) fallback else value.coerceIn(min, max)
+
+        /** Strips path separators and characters that are invalid in folder names. */
+        fun sanitizeSubfolder(raw: String): String {
+            val cleaned = raw.trim()
+                .replace(Regex("""[\\/:*?"<>|\u0000-\u001F]"""), "")
+                .replace(Regex("_+"), "_")
+                .trim('.', ' ')
+                .take(MAX_SUBFOLDER_LENGTH)
+            return cleaned.ifBlank { DEFAULT_DOWNLOAD_SUBFOLDER }
+        }
+
+        /** Normalizes board codes (lowercase, trimmed, slash-free) and drops blanks. */
+        fun sanitizeBoardCodes(codes: Set<String>): Set<String> =
+            codes.mapNotNull { raw ->
+                raw.trim().trim('/').lowercase(Locale.US).takeIf { it.isNotEmpty() }
+            }.toSet()
+    }
+}
+
+/** Applies all range/format guards to persisted settings. */
+fun AppSettings.sanitize(): AppSettings = copy(
+    uiScale = AppSettings.sanitizeScale(
+        uiScale,
+        AppSettings.MIN_UI_SCALE,
+        AppSettings.MAX_UI_SCALE,
+        AppSettings.DEFAULT_UI_SCALE,
+    ),
+    fontSizeScale = AppSettings.sanitizeScale(
+        fontSizeScale,
+        AppSettings.MIN_FONT_SCALE,
+        AppSettings.MAX_FONT_SCALE,
+        AppSettings.DEFAULT_FONT_SCALE,
+    ),
+    animationSpeed = AppSettings.sanitizeScale(
+        animationSpeed,
+        AppSettings.MIN_ANIMATION_SPEED,
+        AppSettings.MAX_ANIMATION_SPEED,
+        AppSettings.DEFAULT_ANIMATION_SPEED,
+    ),
+    hiddenBoardCodes = AppSettings.sanitizeBoardCodes(hiddenBoardCodes),
+    downloadSubfolder = sanitizeStoredSubfolder(downloadSubfolder),
+    downloadTreeUri = downloadTreeUri?.trim()?.takeIf { it.isNotEmpty() },
+)
+
+/**
+ * Keeps the stored subfolder value editable (including temporarily empty text while the
+ * user types) while stripping unsafe characters; [AppSettings.effectiveDownloadSubfolder]
+ * applies the `4Chan` fallback at use time.
+ */
+internal fun sanitizeStoredSubfolder(raw: String): String = raw.trim()
+    .replace(Regex("""[\\/:*?"<>|\u0000-\u001F]"""), "")
+    .take(AppSettings.MAX_SUBFOLDER_LENGTH)

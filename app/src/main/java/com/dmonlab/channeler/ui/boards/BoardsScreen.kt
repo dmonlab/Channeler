@@ -1,0 +1,406 @@
+package com.dmonlab.channeler.ui.boards
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.dmonlab.channeler.R
+import com.dmonlab.channeler.data.model.Board
+import com.dmonlab.channeler.ui.components.EmptyState
+
+@Composable
+fun BoardsRoute(
+    onBoardClick: (boardCode: String) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: BoardsViewModel = viewModel(factory = BoardsViewModel.Factory),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    BoardsScreen(
+        uiState = uiState,
+        onQueryChange = viewModel::onQueryChange,
+        onCategorySelected = viewModel::onCategorySelected,
+        onTogglePin = viewModel::onTogglePin,
+        onBoardClick = onBoardClick,
+        onClearFilters = viewModel::clearFilters,
+        onShowNsfwBoardsChange = viewModel::setShowNsfwBoards,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun BoardsScreen(
+    uiState: BoardsUiState,
+    onQueryChange: (String) -> Unit,
+    onCategorySelected: (String?) -> Unit,
+    onTogglePin: (String) -> Unit,
+    onBoardClick: (String) -> Unit,
+    onClearFilters: () -> Unit,
+    modifier: Modifier = Modifier,
+    onShowNsfwBoardsChange: (Boolean) -> Unit = {},
+) {
+    Column(modifier = modifier.fillMaxSize()) {
+        BoardSearchBar(
+            query = uiState.query,
+            onQueryChange = onQueryChange,
+        )
+        if (uiState.showNsfwToggleOnHome) {
+            NsfwToggleRow(
+                showNsfwBoards = uiState.showNsfwBoards,
+                onShowNsfwBoardsChange = onShowNsfwBoardsChange,
+            )
+        }
+        CategoryChips(
+            categories = uiState.categories,
+            selectedCategory = uiState.selectedCategory,
+            onCategorySelected = onCategorySelected,
+        )
+        Spacer(Modifier.height(4.dp))
+
+        when {
+            uiState.isLoading -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+
+            uiState.boards.isEmpty() -> {
+                EmptyBoardsState(
+                    hasActiveFilters = uiState.hasActiveFilters,
+                    onClearFilters = onClearFilters,
+                )
+            }
+
+            else -> {
+                BoardsList(
+                    uiState = uiState,
+                    onTogglePin = onTogglePin,
+                    onBoardClick = onBoardClick,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoardSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        placeholder = { Text(stringResource(R.string.boards_search_placeholder)) },
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Filled.Search,
+                contentDescription = null,
+            )
+        },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.action_clear_search),
+                    )
+                }
+            }
+        },
+        singleLine = true,
+        shape = MaterialTheme.shapes.large,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+    )
+}
+
+@Composable
+private fun NsfwToggleRow(
+    showNsfwBoards: Boolean,
+    onShowNsfwBoardsChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.boards_show_nsfw),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Switch(
+            checked = showNsfwBoards,
+            onCheckedChange = onShowNsfwBoardsChange,
+        )
+    }
+}
+
+@Composable
+private fun CategoryChips(
+    categories: List<String>,
+    selectedCategory: String?,
+    onCategorySelected: (String?) -> Unit,
+) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item(key = "category_all") {
+            FilterChip(
+                selected = selectedCategory == null,
+                onClick = { onCategorySelected(null) },
+                label = { Text(stringResource(R.string.boards_filter_all)) },
+            )
+        }
+        items(categories, key = { it }) { category ->
+            FilterChip(
+                selected = selectedCategory == category,
+                onClick = { onCategorySelected(category) },
+                label = { Text(category) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun BoardsList(
+    uiState: BoardsUiState,
+    onTogglePin: (String) -> Unit,
+    onBoardClick: (String) -> Unit,
+) {
+    val pinnedBoards = uiState.pinnedBoards
+    val unpinnedBoards = uiState.unpinnedBoards
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (pinnedBoards.isNotEmpty()) {
+            item(key = "header_pinned") {
+                SectionHeader(title = stringResource(R.string.boards_section_pinned))
+            }
+            items(
+                items = pinnedBoards,
+                key = { board -> "pinned_${board.code}" },
+            ) { board ->
+                BoardCard(
+                    board = board,
+                    onTogglePin = { onTogglePin(board.code) },
+                    onClick = { onBoardClick(board.code) },
+                )
+            }
+        }
+
+        if (unpinnedBoards.isNotEmpty()) {
+            item(key = "header_all") {
+                SectionHeader(
+                    title = uiState.selectedCategory
+                        ?: stringResource(R.string.boards_section_all),
+                )
+            }
+            items(
+                items = unpinnedBoards,
+                key = { board -> "board_${board.code}" },
+            ) { board ->
+                BoardCard(
+                    board = board,
+                    onTogglePin = { onTogglePin(board.code) },
+                    onClick = { onBoardClick(board.code) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.padding(top = 8.dp, bottom = 2.dp),
+    )
+}
+
+@Composable
+private fun BoardCard(
+    board: Board,
+    onTogglePin: () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 12.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BoardCodeBadge(code = board.code)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = board.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (board.isNsfw) {
+                        Spacer(Modifier.width(8.dp))
+                        NsfwBadge()
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = board.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = board.category,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            IconButton(onClick = onTogglePin) {
+                Icon(
+                    imageVector = if (board.isPinned) Icons.Filled.Star else Icons.Outlined.Star,
+                    contentDescription = stringResource(
+                        if (board.isPinned) R.string.action_unpin_board else R.string.action_pin_board,
+                        board.code,
+                    ),
+                    tint = if (board.isPinned) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoardCodeBadge(code: String) {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    ) {
+        Box(
+            modifier = Modifier
+                .widthIn(min = 56.dp)
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "/$code/",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NsfwBadge() {
+    Surface(
+        shape = MaterialTheme.shapes.extraSmall,
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+    ) {
+        Text(
+            text = stringResource(R.string.label_nsfw),
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+        )
+    }
+}
+
+@Composable
+private fun EmptyBoardsState(
+    hasActiveFilters: Boolean,
+    onClearFilters: () -> Unit,
+) {
+    if (hasActiveFilters) {
+        EmptyState(
+            icon = Icons.Filled.Search,
+            title = stringResource(R.string.boards_empty_title),
+            message = stringResource(R.string.boards_empty_message),
+            actionLabel = stringResource(R.string.boards_clear_filters),
+            onAction = onClearFilters,
+        )
+    } else {
+        EmptyState(
+            icon = Icons.Filled.Search,
+            title = stringResource(R.string.boards_empty_title),
+            message = stringResource(R.string.boards_empty_message),
+        )
+    }
+}

@@ -1,0 +1,149 @@
+package com.dmonlab.channeler.data.settings
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SharedPreferencesAppSettingsRepositoryTest {
+
+    @Test
+    fun loadsDefaultsWhenStoreIsEmpty() {
+        val repository = SharedPreferencesAppSettingsRepository(InMemorySettingsKeyValueStore())
+        assertEquals(AppSettings(), repository.settings.value)
+    }
+
+    @Test
+    fun settingsUpdatesAreEmittedAndPersistedAcrossRestarts() {
+        val store = InMemorySettingsKeyValueStore()
+        val repository = SharedPreferencesAppSettingsRepository(store)
+
+        repository.setThemeMode(ThemeMode.DARK)
+        repository.setThemePalette(ThemePalette.PURPLE)
+        repository.setUiScale(1.15f)
+        repository.setLayoutType(LayoutType.LIST)
+        repository.setFontScale(1.2f)
+        repository.setAnimationsEnabled(false)
+        repository.setAnimationSpeed(2f)
+        repository.setVideoMutedByDefault(false)
+        repository.setShowNsfwToggleOnHome(false)
+        repository.setShowNsfwBoards(false)
+        repository.setHiddenBoardCodes(setOf(" /G/ ", "pol"))
+        repository.setDownloadSubfolder("My Folder")
+        repository.setDownloadTreeUri("content://com.android.externalstorage.documents/tree/primary%3ADownload")
+
+        val live = repository.settings.value
+        assertEquals(ThemeMode.DARK, live.themeMode)
+        assertEquals(ThemePalette.PURPLE, live.themePalette)
+        assertEquals(1.15f, live.uiScale, 0.0001f)
+        assertEquals(LayoutType.LIST, live.layoutType)
+        assertEquals(1.2f, live.fontSizeScale, 0.0001f)
+        assertFalse(live.animationsEnabled)
+        assertEquals(2f, live.animationSpeed, 0.0001f)
+        assertFalse(live.videoMutedByDefault)
+        assertFalse(live.showNsfwToggleOnHome)
+        assertFalse(live.showNsfwBoards)
+        assertEquals(setOf("g", "pol"), live.hiddenBoardCodes)
+        assertEquals("My Folder", live.downloadSubfolder)
+        assertTrue(live.hasCustomDownloadFolder)
+
+        // A second repository over the same store simulates an app restart.
+        val restarted = SharedPreferencesAppSettingsRepository(store).settings.value
+        assertEquals(live, restarted)
+    }
+
+    @Test
+    fun invalidPersistedValuesAreSanitizedOnLoad() {
+        val store = InMemorySettingsKeyValueStore()
+        store.putString("theme_mode", "NOT_A_MODE")
+        store.putString("theme_palette", "NOT_A_PALETTE")
+        store.putString("layout_type", "BOGUS")
+        store.putFloat("ui_scale", 0f)
+        store.putFloat("font_scale", 99f)
+        store.putFloat("animation_speed", -5f)
+        store.putStringSet("hidden_board_codes", setOf(" /G/ ", "", "Pol"))
+        store.putString("download_subfolder", "bad/name:*")
+        store.putString("download_tree_uri", "   ")
+
+        val settings = SharedPreferencesAppSettingsRepository(store).settings.value
+
+        assertEquals(ThemeMode.SYSTEM, settings.themeMode)
+        assertEquals(ThemePalette.DYNAMIC, settings.themePalette)
+        assertEquals(LayoutType.GRID, settings.layoutType)
+        assertEquals(AppSettings.MIN_UI_SCALE, settings.uiScale, 0.0001f)
+        assertEquals(AppSettings.MAX_FONT_SCALE, settings.fontSizeScale, 0.0001f)
+        assertEquals(AppSettings.MIN_ANIMATION_SPEED, settings.animationSpeed, 0.0001f)
+        assertEquals(setOf("g", "pol"), settings.hiddenBoardCodes)
+        assertEquals("badname", settings.downloadSubfolder)
+        assertNull(settings.downloadTreeUri)
+    }
+
+    @Test
+    fun boardVisibilityTogglesUpdateHiddenSet() {
+        val repository = SharedPreferencesAppSettingsRepository(InMemorySettingsKeyValueStore())
+
+        repository.setBoardVisible("/G/", false)
+        assertEquals(setOf("g"), repository.settings.value.hiddenBoardCodes)
+
+        repository.setBoardVisible("g", true)
+        assertTrue(repository.settings.value.hiddenBoardCodes.isEmpty())
+
+        repository.setBoardVisible("pol", false)
+        repository.setBoardVisible("b", false)
+        assertEquals(setOf("pol", "b"), repository.settings.value.hiddenBoardCodes)
+
+        repository.setHiddenBoardCodes(emptySet())
+        assertTrue(repository.settings.value.hiddenBoardCodes.isEmpty())
+
+        // Blank codes are ignored.
+        repository.setBoardVisible(" ", false)
+        assertTrue(repository.settings.value.hiddenBoardCodes.isEmpty())
+    }
+
+    @Test
+    fun downloadSubfolderAndTreeUriCanBeUpdatedAndCleared() {
+        val store = InMemorySettingsKeyValueStore()
+        val repository = SharedPreferencesAppSettingsRepository(store)
+
+        repository.setDownloadSubfolder("Pics")
+        assertEquals("Pics", repository.settings.value.effectiveDownloadSubfolder)
+
+        repository.setDownloadTreeUri("content://tree/abc")
+        assertNotNull(repository.settings.value.downloadTreeUri)
+
+        repository.setDownloadTreeUri(null)
+        assertNull(repository.settings.value.downloadTreeUri)
+        assertFalse(repository.settings.value.hasCustomDownloadFolder)
+        assertNull(store.getString("download_tree_uri"))
+    }
+
+    @Test
+    fun resetAppearanceRestoresAppearanceDefaultsOnly() {
+        val repository = SharedPreferencesAppSettingsRepository(InMemorySettingsKeyValueStore())
+        repository.setThemeMode(ThemeMode.DARK)
+        repository.setThemePalette(ThemePalette.ORANGE)
+        repository.setUiScale(1.25f)
+        repository.setLayoutType(LayoutType.LIST)
+        repository.setFontScale(1.4f)
+        repository.setAnimationsEnabled(false)
+        repository.setAnimationSpeed(0.5f)
+        repository.setVideoMutedByDefault(false)
+        repository.setDownloadSubfolder("Pics")
+
+        repository.resetAppearance()
+
+        val settings = repository.settings.value
+        assertEquals(ThemeMode.SYSTEM, settings.themeMode)
+        assertEquals(ThemePalette.DYNAMIC, settings.themePalette)
+        assertEquals(AppSettings.DEFAULT_UI_SCALE, settings.uiScale, 0.0001f)
+        assertEquals(LayoutType.GRID, settings.layoutType)
+        assertEquals(AppSettings.DEFAULT_FONT_SCALE, settings.fontSizeScale, 0.0001f)
+        assertTrue(settings.animationsEnabled)
+        assertEquals(AppSettings.DEFAULT_ANIMATION_SPEED, settings.animationSpeed, 0.0001f)
+        // Non-appearance preferences stay untouched.
+        assertFalse(settings.videoMutedByDefault)
+        assertEquals("Pics", settings.downloadSubfolder)
+    }
+}

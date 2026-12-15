@@ -1,0 +1,147 @@
+package com.dmonlab.channeler.di
+
+import android.content.Context
+import com.dmonlab.channeler.data.archive.ArchiveDatabase
+import com.dmonlab.channeler.data.archive.ArchiveDownloadedMediaObserver
+import com.dmonlab.channeler.data.archive.ArchiveSyncPreferences
+import com.dmonlab.channeler.data.archive.RoomArchiveRepository
+import com.dmonlab.channeler.data.archive.SharedPreferencesArchiveSyncPreferences
+import com.dmonlab.channeler.data.filter.ArchivePolicyDownloadFilter
+import com.dmonlab.channeler.data.filter.FilterBackedDownloadFilter
+import com.dmonlab.channeler.data.filter.FilterDatabase
+import com.dmonlab.channeler.data.filter.RoomFilterRuleRepository
+import com.dmonlab.channeler.data.media.AndroidMediaStoreStorage
+import com.dmonlab.channeler.data.media.BatchMediaDownloader
+import com.dmonlab.channeler.data.media.DownloadFilterHook
+import com.dmonlab.channeler.data.media.DownloadFolderConfig
+import com.dmonlab.channeler.data.media.DownloadFolderProvider
+import com.dmonlab.channeler.data.media.DownloadedMediaObserver
+import com.dmonlab.channeler.data.media.MediaDownloader
+import com.dmonlab.channeler.data.media.NetworkMediaDownloader
+import com.dmonlab.channeler.data.remote.ApiRateLimiter
+import com.dmonlab.channeler.data.remote.ConditionalResponseCache
+import com.dmonlab.channeler.data.remote.FourChanClientFactory
+import com.dmonlab.channeler.data.repository.ArchiveRepository
+import com.dmonlab.channeler.data.repository.BoardRepository
+import com.dmonlab.channeler.data.repository.CatalogRepository
+import com.dmonlab.channeler.data.repository.FilterRuleRepository
+import com.dmonlab.channeler.data.repository.NetworkBoardRepository
+import com.dmonlab.channeler.data.repository.NetworkCatalogRepository
+import com.dmonlab.channeler.data.repository.NetworkThreadRepository
+import com.dmonlab.channeler.data.repository.ThreadRepository
+import com.dmonlab.channeler.data.settings.AppSettingsRepository
+import com.dmonlab.channeler.data.settings.SharedPreferencesAppSettingsRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+
+/**
+ * Simple manual dependency container.
+ *
+ * Milestone 2 wires a single read-only 4chan API stack shared by all repositories:
+ * one OkHttp client with the centralized rate limiter, one conditional-response
+ * cache, and the Retrofit service.
+ *
+ * Milestone 3 adds a separate, unthrottled media client for `i.4cdn.org`, MediaStore
+ * storage, and the single/batch downloaders.
+ *
+ * Milestone 4 adds Room persistence for content filter rules and replaces the
+ * [downloadFilterHook] seam with [FilterBackedDownloadFilter].
+ *
+ * Milestone 5 adds Room thread archival ([ArchiveDatabase] / [ArchiveRepository]),
+ * global sync preferences for WorkManager, and replaces the
+ * [downloadedMediaObserver] seam with [ArchiveDownloadedMediaObserver] so successfully
+ * downloaded media is recorded and linked to archived threads.
+ *
+ * V1 adds persisted app settings ([AppSettingsRepository]), a configurable download
+ * folder provider (SAF tree or MediaStore subfolder), archive limits and text-only
+ * archive media policy wrapped around the filter-backed download hook.
+ */
+class AppContainer(context: Context) {
+
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val appContext = context.applicationContext
+    private val responseCache = ConditionalResponseCache()
+    private val rateLimiter = ApiRateLimiter()
+    private val fourChanApi = FourChanClientFactory.createApi(rateLimiter)
+    private val mediaClient = FourChanClientFactory.createMediaClient()
+    private val filterDatabase = FilterDatabase.getInstance(appContext)
+    private val archiveDatabase = ArchiveDatabase.getInstance(appContext)
+
+    // V1: persisted general settings (theme, scaling, animations, mute default, boards,
+    // download folder).
+    val settingsRepository: AppSettingsRepository =
+        SharedPreferencesAppSettingsRepository.create(appContext)
+
+    private val downloadFolderProvider = DownloadFolderProvider {
+        DownloadFolderConfig.from(settingsRepository.settings.value)
+    }
+
+    private val mediaStorage = AndroidMediaStoreStorage(appContext, downloadFolderProvider)
+
+    val boardRepository: BoardRepository = NetworkBoardRepository(
+        api = fourChanApi,
+        cache = responseCache,
+        scope = applicationScope,
+    )
+
+    val catalogRepository: CatalogRepository = NetworkCatalogRepository(
+        api = fourChanApi,
+        cache = responseCache,
+    )
+
+    val threadRepository: ThreadRepository = NetworkThreadRepository(
+        api = fourChanApi,
+        cache = responseCache,
+    )
+
+    // Milestone 4: persisted content filter rules shared by catalog, thread and downloads.
+    val filterRuleRepository: FilterRuleRepository = RoomFilterRuleRepository(
+        dao = filterDatabase.filterRuleDao(),
+    )
+
+    // Global WorkManager sync preferences (Wi-Fi-only, interval, limits, media policy).
+    val archiveSyncPreferences: ArchiveSyncPreferences =
+        SharedPreferencesArchiveSyncPreferences(appContext)
+
+    // Milestone 5: Room-backed thread archive repository using the same rate-limited
+    // threadRepository/cache stack as interactive loads. Applies the configured thread
+    // limit after each snapshot write.
+    val archiveRepository: ArchiveRepository = RoomArchiveRepository(
+        threadDao = archiveDatabase.archiveThreadDao(),
+        postDao = archiveDatabase.archivePostDao(),
+        mediaDao = archiveDatabase.archiveMediaDao(),
+        threadRepository = threadRepository,
+        maxArchivedThreads = { archiveSyncPreferences.maxArchivedThreads.value },
+    )
+
+    // Filter rules run first; text-only archive mode then skips attachment downloads for
+    // watched/archived threads while keeping their thread/post records intact.
+    private val ruleBackedDownloadFilter: DownloadFilterHook = FilterBackedDownloadFilter(
+        ruleRepository = filterRuleRepository,
+    )
+
+    val downloadFilterHook: DownloadFilterHook = ArchivePolicyDownloadFilter(
+        delegate = ruleBackedDownloadFilter,
+        isTextOnlyArchiveMode = { !archiveSyncPreferences.saveAttachmentMedia.value },
+        isThreadArchived = { boardCode, threadId ->
+            archiveRepository.getThread(boardCode, threadId) != null
+        },
+    )
+
+    // Milestone 5: downloaded media is recorded/linked to archived threads.
+    val downloadedMediaObserver: DownloadedMediaObserver = ArchiveDownloadedMediaObserver(
+        archiveRepository = archiveRepository,
+    )
+
+    val mediaDownloader: MediaDownloader = NetworkMediaDownloader(
+        client = mediaClient,
+        storage = mediaStorage,
+        filterHook = downloadFilterHook,
+        downloadedMediaObserver = downloadedMediaObserver,
+    )
+
+    val batchMediaDownloader: BatchMediaDownloader = BatchMediaDownloader(mediaDownloader)
+
+    // Milestone 4: expose a PostRepository implementation here once posting is added.
+}

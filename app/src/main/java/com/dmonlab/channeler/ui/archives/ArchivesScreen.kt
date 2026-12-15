@@ -1,0 +1,542 @@
+package com.dmonlab.channeler.ui.archives
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.dmonlab.channeler.R
+import com.dmonlab.channeler.data.archive.ArchivedThread
+import com.dmonlab.channeler.data.archive.ArchivedThreadStatus
+import com.dmonlab.channeler.ui.components.BadgeChip
+import com.dmonlab.channeler.ui.components.EmptyState
+
+private val SyncIntervalOptions = listOf(15, 30, 60, 120, 240)
+
+@Composable
+fun ArchivesRoute(
+    onThreadClick: (boardCode: String, threadId: Long) -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: ArchivesViewModel = viewModel(factory = ArchivesViewModel.factory()),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    ArchivesScreen(
+        uiState = uiState,
+        onThreadClick = onThreadClick,
+        onSyncThread = viewModel::syncNow,
+        onSyncAll = viewModel::syncAllNow,
+        onTogglePaused = viewModel::togglePaused,
+        onDeleteRequest = viewModel::requestDelete,
+        onDeleteConfirm = viewModel::confirmDelete,
+        onDeleteDismiss = viewModel::dismissDelete,
+        onMessageShown = viewModel::onMessageShown,
+        onRetry = viewModel::retry,
+        onWifiOnlyChange = viewModel::setWifiOnly,
+        onSyncIntervalChange = viewModel::setSyncInterval,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun ArchivesScreen(
+    uiState: ArchivesUiState,
+    onThreadClick: (boardCode: String, threadId: Long) -> Unit,
+    onSyncThread: (ArchivedThread) -> Unit,
+    onSyncAll: () -> Unit,
+    onTogglePaused: (ArchivedThread) -> Unit,
+    onDeleteRequest: (ArchivedThread) -> Unit,
+    onDeleteConfirm: () -> Unit,
+    onDeleteDismiss: () -> Unit,
+    onMessageShown: () -> Unit,
+    onRetry: () -> Unit,
+    onWifiOnlyChange: (Boolean) -> Unit,
+    onSyncIntervalChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val messageText = uiState.message?.let { message ->
+        context.getString(message.messageRes, *message.formatArgs.toTypedArray())
+    }
+    LaunchedEffect(uiState.message) {
+        if (messageText != null) {
+            snackbarHostState.showSnackbar(messageText)
+            onMessageShown()
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        when {
+            uiState.isLoading -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+
+            uiState.error != null -> EmptyState(
+                icon = Icons.Filled.Warning,
+                title = stringResource(R.string.archives_error_title),
+                message = stringResource(R.string.archives_error_message, uiState.error),
+                actionLabel = stringResource(R.string.action_retry),
+                onAction = onRetry,
+            )
+
+            uiState.isEmpty -> Column(modifier = Modifier.fillMaxSize()) {
+                ArchivesHeader(
+                    uiState = uiState,
+                    onSyncAll = onSyncAll,
+                    onWifiOnlyChange = onWifiOnlyChange,
+                    onSyncIntervalChange = onSyncIntervalChange,
+                )
+                EmptyState(
+                    icon = Icons.Filled.DateRange,
+                    title = stringResource(R.string.archives_empty_title),
+                    message = stringResource(R.string.archives_empty_message),
+                )
+            }
+
+            else -> Column(modifier = Modifier.fillMaxSize()) {
+                ArchivesHeader(
+                    uiState = uiState,
+                    onSyncAll = onSyncAll,
+                    onWifiOnlyChange = onWifiOnlyChange,
+                    onSyncIntervalChange = onSyncIntervalChange,
+                )
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(
+                        items = uiState.threads,
+                        key = { thread -> thread.threadKey },
+                    ) { thread ->
+                        ArchivedThreadCard(
+                            thread = thread,
+                            isSyncing = uiState.isSyncing(thread),
+                            actionsEnabled = !uiState.isSyncingAny,
+                            onOpen = { onThreadClick(thread.boardCode, thread.threadId) },
+                            onSyncNow = { onSyncThread(thread) },
+                            onTogglePaused = { onTogglePaused(thread) },
+                            onDelete = { onDeleteRequest(thread) },
+                        )
+                    }
+                }
+            }
+        }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(16.dp),
+        )
+
+        uiState.pendingDelete?.let { thread ->
+            AlertDialog(
+                onDismissRequest = onDeleteDismiss,
+                title = { Text(stringResource(R.string.archives_delete_title)) },
+                text = {
+                    Text(
+                        stringResource(
+                            R.string.archives_delete_message,
+                            thread.boardCode,
+                            thread.threadId,
+                        ),
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = onDeleteConfirm) {
+                        Text(
+                            text = stringResource(R.string.archives_action_delete),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = onDeleteDismiss) {
+                        Text(stringResource(R.string.archives_action_cancel))
+                    }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ArchivesHeader(
+    uiState: ArchivesUiState,
+    onSyncAll: () -> Unit,
+    onWifiOnlyChange: (Boolean) -> Unit,
+    onSyncIntervalChange: (Int) -> Unit,
+) {
+    var intervalExpanded by remember { mutableStateOf(false) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(
+                    R.string.archives_summary,
+                    uiState.activeCount,
+                    uiState.threads.size,
+                ),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            FilledTonalButton(
+                onClick = onSyncAll,
+                enabled = !uiState.isSyncingAny && uiState.threads.isNotEmpty(),
+            ) {
+                if (uiState.isSyncingAll) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Filled.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    stringResource(
+                        if (uiState.isSyncingAll) {
+                            R.string.archives_syncing
+                        } else {
+                            R.string.archives_sync_all
+                        },
+                    ),
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Switch(
+                    checked = uiState.wifiOnly,
+                    onCheckedChange = onWifiOnlyChange,
+                )
+                Text(
+                    text = stringResource(R.string.archives_wifi_only),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Box {
+                TextButton(onClick = { intervalExpanded = true }) {
+                    Text(
+                        stringResource(
+                            R.string.archives_sync_interval,
+                            uiState.syncIntervalMinutes,
+                        ),
+                    )
+                }
+                DropdownMenu(
+                    expanded = intervalExpanded,
+                    onDismissRequest = { intervalExpanded = false },
+                ) {
+                    SyncIntervalOptions.forEach { minutes ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(
+                                        R.string.archives_sync_interval_option,
+                                        minutes,
+                                    ),
+                                )
+                            },
+                            onClick = {
+                                intervalExpanded = false
+                                onSyncIntervalChange(minutes)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (uiState.isSyncingAll) {
+            val progress = uiState.syncProgress
+            if (progress != null) {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            if (uiState.syncProgressTotal > 0) {
+                Text(
+                    text = stringResource(
+                        R.string.archives_sync_all_progress,
+                        uiState.syncProgressCompleted,
+                        uiState.syncProgressTotal,
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArchivedThreadCard(
+    thread: ArchivedThread,
+    isSyncing: Boolean,
+    actionsEnabled: Boolean,
+    onOpen: () -> Unit,
+    onSyncNow: () -> Unit,
+    onTogglePaused: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "/${thread.boardCode}/ · No.${thread.threadId}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val subject = thread.subject ?: stringResource(R.string.archives_no_subject)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = subject,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (thread.excerpt.isNotBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = thread.excerpt,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                StatusBadge(status = thread.status)
+            }
+
+            if (thread.newPostCount > 0) {
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    BadgeChip(
+                        text = stringResource(R.string.archives_new_posts, thread.newPostCount),
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+            val lastSync = if (thread.lastActivityMillis > 0L) {
+                stringResource(
+                    R.string.archives_last_sync,
+                    com.dmonlab.channeler.ui.components.formatDateTime(thread.lastActivityMillis),
+                )
+            } else {
+                stringResource(R.string.archives_never_synced)
+            }
+            val counts = if (thread.savedMediaCount > 0) {
+                stringResource(
+                    R.string.archives_counts_saved,
+                    thread.postCount,
+                    thread.mediaCount,
+                    thread.savedMediaCount,
+                )
+            } else {
+                stringResource(
+                    R.string.archives_counts,
+                    thread.postCount,
+                    thread.mediaCount,
+                )
+            }
+            Text(
+                text = "$lastSync · $counts",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Spacer(Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End,
+            ) {
+                if (thread.status != ArchivedThreadStatus.ARCHIVED_404) {
+                    TextButton(
+                        onClick = onTogglePaused,
+                        enabled = actionsEnabled,
+                    ) {
+                        Text(
+                            stringResource(
+                                if (thread.status == ArchivedThreadStatus.PAUSED) {
+                                    R.string.archives_resume
+                                } else {
+                                    R.string.archives_pause
+                                },
+                            ),
+                        )
+                    }
+                }
+                TextButton(
+                    onClick = onSyncNow,
+                    enabled = actionsEnabled && !isSyncing,
+                ) {
+                    if (isSyncing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                        )
+                        Spacer(Modifier.width(6.dp))
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Text(
+                        stringResource(
+                            if (isSyncing) R.string.archives_syncing else R.string.archives_sync_now,
+                        ),
+                    )
+                }
+                TextButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Filled.Delete,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = stringResource(R.string.archives_delete),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusBadge(status: ArchivedThreadStatus) {
+    val (textRes, container, content) = when (status) {
+        ArchivedThreadStatus.ACTIVE -> Triple(
+            R.string.archives_status_active,
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+
+        ArchivedThreadStatus.ARCHIVED_404 -> Triple(
+            R.string.archives_status_archived_404,
+            MaterialTheme.colorScheme.errorContainer,
+            MaterialTheme.colorScheme.onErrorContainer,
+        )
+
+        ArchivedThreadStatus.PAUSED -> Triple(
+            R.string.archives_status_paused,
+            MaterialTheme.colorScheme.secondaryContainer,
+            MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+    }
+    BadgeChip(
+        text = stringResource(textRes),
+        containerColor = container,
+        contentColor = content,
+    )
+}
