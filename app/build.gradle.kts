@@ -51,6 +51,13 @@ android {
         }
     }
 
+    // Keep Google's encrypted dependency metadata blob out of release artifacts
+    // (required for reproducible, F-Droid-friendly builds).
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

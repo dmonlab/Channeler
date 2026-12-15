@@ -1,0 +1,14 @@
+Channeler is an open-source, read-only 4chan reader for Android, built with Kotlin, Jetpack Compose and Material 3.
+
+Browse boards, catalogs and threads from a.4cdn.org and view images and videos served by i.4cdn.org. Channeler only performs read-only GET requests and never posts, replies or votes. Requests go through a client-side rate limiter with conditional caching (If-Modified-Since / HTTP 304), so repeat visits and offline fallbacks stay light on the network and battery.
+
+Features:
+• Material 3 interface with dynamic colour (Material You) on Android 12+, light, dark and system themes, plus several built-in colour palettes.
+• Board picker with search, categories, pins, board visibility controls and an optional NSFW filter.
+• Catalog and thread viewer with search, sorting, greentext, quote links with jump-to-post highlighting, and archived/closed thread notices.
+• Full-screen Media3 (ExoPlayer) image and WebM/MP4 viewer with swipe navigation, pinch-to-zoom, mute controls and safe-area-aware overlays.
+• Single and batch media downloads to device storage via MediaStore, with progress, cancellation, retry and a configurable download folder.
+• Room-backed content filters that hide, collapse or highlight threads, posts and media by keyword or regular expression across comment, subject, author, filename, extension, dimensions and file size fields.
+• WorkManager background thread archival with a Room archive database: watch threads to save posts and downloaded media, sync periodically (optionally Wi-Fi only), view archived threads offline and mark pruned threads as archived (404).
+
+Channeler stores filters, settings and optional archived threads locally on your device. There are no accounts, ads, analytics or tracking libraries.

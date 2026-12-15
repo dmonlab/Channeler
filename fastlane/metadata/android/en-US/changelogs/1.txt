@@ -1,0 +1,8 @@
+Channeler 1.0 initial release.
+
+• Read-only 4chan browsing via a.4cdn.org with rate-limited caching.
+• Material 3 UI with dynamic colours and full Settings screen.
+• Media3 image/WebM viewer with swipe, zoom, playback and mute.
+• Single and batch media downloads via MediaStore.
+• Room-backed keyword and regex content filters.
+• WorkManager background thread archival with offline viewer.

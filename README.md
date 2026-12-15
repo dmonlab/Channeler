@@ -390,3 +390,13 @@ app/src/main/java/com/dmonlab/channeler/
 17. **Navigation/theme regression** — Top-level bottom bar/nav rail, back navigation,
     light/dark/system theme switching, board picker search/pins, catalog 304/404,
     media viewer/downloader and filter CRUD remain intact.
+
+## License & F-Droid
+
+Channeler is free software licensed under the **GNU General Public License v3.0 or later
+(GPL-3.0-or-later)**. See the [`LICENSE`](LICENSE) file for the full license text.
+
+The app is prepared for [F-Droid](https://f-droid.org/) submission: it builds from source
+with the system Gradle toolchain, configures `dependenciesInfo` so Google's encrypted
+dependency metadata is omitted from release APKs, and ships Fastlane listing metadata
+under `fastlane/metadata/android/en-US/` (title, short/full description and changelog).
