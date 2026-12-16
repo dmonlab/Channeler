@@ -68,6 +68,7 @@ import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.ExpressiveSwitch
 import com.dmonlab.channeler.ui.components.PillSegmentedSelector
+import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
@@ -124,6 +125,7 @@ fun FiltersScreen(
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
+    val chrome = LocalShellChromeInsets.current
     val messageText = uiState.message?.let { stringResource(it.messageRes) }
     LaunchedEffect(uiState.message) {
         if (messageText != null) {
@@ -136,7 +138,9 @@ fun FiltersScreen(
         when {
             uiState.isLoading -> {
                 Box(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = chrome.top, bottom = chrome.bottom),
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator()
@@ -149,31 +153,36 @@ fun FiltersScreen(
                 message = stringResource(R.string.filters_empty_message),
                 actionLabel = stringResource(R.string.filters_empty_action),
                 onAction = onAddClick,
+                modifier = Modifier.padding(top = chrome.top, bottom = chrome.bottom),
             )
 
-            else -> Column(modifier = Modifier.fillMaxSize()) {
-                FiltersHeader(uiState = uiState, onAddClick = onAddClick)
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 12.dp,
-                        end = 12.dp,
-                        top = 4.dp,
-                        bottom = 24.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(
-                        items = uiState.rules,
-                        key = { rule -> rule.id },
-                    ) { rule ->
-                        FilterRuleCard(
-                            rule = rule,
-                            onToggle = { onToggleRule(rule) },
-                            onEdit = { onEditClick(rule) },
-                            onDelete = { onDeleteClick(rule) },
-                        )
-                    }
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = chrome.top + 4.dp,
+                    bottom = chrome.bottom + 24.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item(key = "filters_header") {
+                    FiltersHeader(
+                        uiState = uiState,
+                        onAddClick = onAddClick,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
+                items(
+                    items = uiState.rules,
+                    key = { rule -> rule.id },
+                ) { rule ->
+                    FilterRuleCard(
+                        rule = rule,
+                        onToggle = { onToggleRule(rule) },
+                        onEdit = { onEditClick(rule) },
+                        onDelete = { onDeleteClick(rule) },
+                    )
                 }
             }
         }
@@ -182,7 +191,7 @@ fun FiltersScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 8.dp),
+                .padding(bottom = chrome.bottom + 8.dp),
         ) { data ->
             ExpressiveSnackbar(data = data)
         }
@@ -230,11 +239,12 @@ fun FiltersScreen(
 private fun FiltersHeader(
     uiState: FiltersUiState,
     onAddClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -244,7 +254,9 @@ private fun FiltersHeader(
                 uiState.enabledRuleCount,
                 uiState.rules.size,
             ),
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontFeatureSettings = "tnum",
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -375,9 +387,10 @@ private fun FilterRuleCard(
                         }
                 }
             }
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 TextButton(
                     onClick = onEdit,

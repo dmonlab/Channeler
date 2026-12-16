@@ -1,5 +1,6 @@
 package com.dmonlab.channeler.ui.navigation
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -8,6 +9,8 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -21,11 +24,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailDefaults
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
@@ -33,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +59,7 @@ import com.dmonlab.channeler.ui.media.MediaViewerRequest
 import com.dmonlab.channeler.ui.media.MediaViewerScreen
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.FrostedSurface
+import com.dmonlab.channeler.ui.theme.platformBlur
 
 /** Width at which the shell switches from a bottom bar to a navigation rail. */
 private val MediumWidthBreakpoint = 600.dp
@@ -104,55 +108,86 @@ fun AppShell(
             WindowInsets.safeDrawing
         }
 
-        Row(Modifier.fillMaxSize()) {
-            if (useNavigationRail) {
-                AppNavigationRail(
-                    destinations = TopLevelDestination.entries,
-                    selectedDestination = currentTopLevel,
-                    onDestinationSelected = { destination ->
-                        navController.navigateToTopLevel(destination)
-                    },
-                )
-            }
+        val topBarWindowInsets = if (useNavigationRail) {
+            WindowInsets.safeDrawing.only(
+                WindowInsetsSides.Top + WindowInsetsSides.End,
+            )
+        } else {
+            WindowInsets.safeDrawing.only(
+                WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+            )
+        }
 
-            Scaffold(
-                modifier = Modifier.weight(1f),
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentWindowInsets = contentWindowInsets,
-                topBar = {
-                    AppTopBar(
-                        title = title,
-                        canNavigateBack = currentRoute != null && !isTopLevel,
-                        onNavigateBack = { navController.popBackStack() },
-                        onOpenSettings = {
-                            if (currentRoute != AppRoutes.SETTINGS) {
-                                navController.navigate(AppRoutes.SETTINGS) {
-                                    launchSingleTop = true
-                                }
-                            }
+        // While the full-screen media viewer is open, blur the entire shell content
+        // behind it so its translucent backdrop reads as genuine frosted glass rather
+        // than a plain dark scrim. Below Android 12 this is a no-op (crisp fallback).
+        val shellBlurModifier = if (mediaViewerRequest != null) {
+            Modifier.platformBlur()
+        } else {
+            Modifier
+        }
+
+        Box(modifier = shellBlurModifier.fillMaxSize()) {
+            Row(Modifier.fillMaxSize()) {
+                if (useNavigationRail) {
+                    AppNavigationRail(
+                        destinations = TopLevelDestination.entries,
+                        selectedDestination = currentTopLevel,
+                        onDestinationSelected = { destination ->
+                            navController.navigateToTopLevel(destination)
                         },
                     )
-                },
-                bottomBar = {
-                    if (!useNavigationRail && isTopLevel) {
-                        AppNavigationBar(
-                            destinations = TopLevelDestination.entries,
-                            selectedDestination = currentTopLevel,
-                            onDestinationSelected = { destination ->
-                                navController.navigateToTopLevel(destination)
+                }
+
+                Scaffold(
+                    modifier = Modifier.weight(1f),
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentWindowInsets = contentWindowInsets,
+                    topBar = {
+                        AppTopBar(
+                            title = title,
+                            canNavigateBack = currentRoute != null && !isTopLevel,
+                            onNavigateBack = { navController.popBackStack() },
+                            onOpenSettings = {
+                                if (currentRoute != AppRoutes.SETTINGS) {
+                                    navController.navigate(AppRoutes.SETTINGS) {
+                                        launchSingleTop = true
+                                    }
+                                }
                             },
+                            windowInsets = topBarWindowInsets,
+                        )
+                    },
+                    bottomBar = {
+                        if (!useNavigationRail && isTopLevel) {
+                            AppNavigationBar(
+                                destinations = TopLevelDestination.entries,
+                                selectedDestination = currentTopLevel,
+                                onDestinationSelected = { destination ->
+                                    navController.navigateToTopLevel(destination)
+                                },
+                            )
+                        }
+                    },
+                ) { innerPadding ->
+                    val layoutDirection = LocalLayoutDirection.current
+                    val chromeInsets = ShellChromeInsets(
+                        top = innerPadding.calculateTopPadding(),
+                        bottom = innerPadding.calculateBottomPadding(),
+                        start = innerPadding.calculateStartPadding(layoutDirection),
+                        end = innerPadding.calculateEndPadding(layoutDirection),
+                    )
+                    CompositionLocalProvider(LocalShellChromeInsets provides chromeInsets) {
+                        AppNavHost(
+                            navController = navController,
+                            downloadViewModel = downloadViewModel,
+                            onMediaClick = { request -> mediaViewerRequest = request },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(start = chromeInsets.start, end = chromeInsets.end),
                         )
                     }
-                },
-            ) { innerPadding ->
-                AppNavHost(
-                    navController = navController,
-                    downloadViewModel = downloadViewModel,
-                    onMediaClick = { request -> mediaViewerRequest = request },
-                    modifier = Modifier
-                        .padding(innerPadding)
-                        .fillMaxSize(),
-                )
+                }
             }
         }
 
@@ -177,6 +212,7 @@ private fun AppTopBar(
     canNavigateBack: Boolean,
     onNavigateBack: () -> Unit,
     onOpenSettings: () -> Unit,
+    windowInsets: WindowInsets,
 ) {
     val titleContent: @Composable () -> Unit = {
         Text(
@@ -214,7 +250,7 @@ private fun AppTopBar(
         shape = RectangleShape,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         solidContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
     ) {
         if (canNavigateBack) {
             TopAppBar(
@@ -228,7 +264,7 @@ private fun AppTopBar(
                     navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
                     actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 ),
-                windowInsets = TopAppBarDefaults.windowInsets,
+                windowInsets = windowInsets,
             )
         } else {
             CenterAlignedTopAppBar(
@@ -240,7 +276,7 @@ private fun AppTopBar(
                     titleContentColor = MaterialTheme.colorScheme.onSurface,
                     actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 ),
-                windowInsets = TopAppBarDefaults.windowInsets,
+                windowInsets = windowInsets,
             )
         }
     }
@@ -257,12 +293,14 @@ private fun AppNavigationBar(
         shape = RectangleShape,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         solidContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
     ) {
         NavigationBar(
             containerColor = Color.Transparent,
             tonalElevation = 0.dp,
-            windowInsets = NavigationBarDefaults.windowInsets,
+            windowInsets = WindowInsets.safeDrawing.only(
+                WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
+            ),
         ) {
             destinations.forEach { destination ->
                 val selected = destination == selectedDestination
@@ -309,12 +347,14 @@ private fun AppNavigationRail(
         shape = ExpressiveShapes.rail,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         solidContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
     ) {
         NavigationRail(
             modifier = Modifier.fillMaxHeight(),
             containerColor = Color.Transparent,
-            windowInsets = NavigationRailDefaults.windowInsets,
+            windowInsets = WindowInsets.safeDrawing.only(
+                WindowInsetsSides.Vertical + WindowInsetsSides.Start,
+            ),
         ) {
             destinations.forEach { destination ->
                 val selected = destination == selectedDestination

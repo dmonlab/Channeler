@@ -62,6 +62,8 @@ class SettingsViewModel(
 
     fun setAnimationSpeed(speed: Float) = settingsRepository.setAnimationSpeed(speed)
 
+    fun setWindowBlurEnabled(enabled: Boolean) = settingsRepository.setWindowBlurEnabled(enabled)
+
     // ----- Media -----
 
     fun setVideoMutedByDefault(muted: Boolean) = settingsRepository.setVideoMutedByDefault(muted)

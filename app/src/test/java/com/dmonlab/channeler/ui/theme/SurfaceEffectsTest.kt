@@ -31,6 +31,52 @@ class SurfaceEffectsTest {
     }
 
     @Test
+    fun windowBlurSettingGatesRuntimeBlurResolution() {
+        // The user setting is the final opt-in; without it blur never activates.
+        assertFalse(
+            SurfaceEffects.resolveBlurEnabled(
+                animationsEnabled = true,
+                sdkInt = 36,
+                crossWindowBlurEnabled = true,
+                windowBlurEnabled = false,
+            ),
+        )
+        assertTrue(
+            SurfaceEffects.resolveBlurEnabled(
+                animationsEnabled = true,
+                sdkInt = 36,
+                crossWindowBlurEnabled = true,
+                windowBlurEnabled = true,
+            ),
+        )
+        // No setting can overcome a missing compositor, animations off or pre-12 SDK.
+        assertFalse(
+            SurfaceEffects.resolveBlurEnabled(
+                animationsEnabled = true,
+                sdkInt = 36,
+                crossWindowBlurEnabled = false,
+                windowBlurEnabled = true,
+            ),
+        )
+        assertFalse(
+            SurfaceEffects.resolveBlurEnabled(
+                animationsEnabled = false,
+                sdkInt = 36,
+                crossWindowBlurEnabled = true,
+                windowBlurEnabled = true,
+            ),
+        )
+        assertFalse(
+            SurfaceEffects.resolveBlurEnabled(
+                animationsEnabled = true,
+                sdkInt = 30,
+                crossWindowBlurEnabled = true,
+                windowBlurEnabled = true,
+            ),
+        )
+    }
+
+    @Test
     fun translucentAlphaIsStrictlyBelowOneForEveryThemeAndBlurMode() {
         val samples = listOf(false, true).flatMap { dark ->
             listOf(false, true).map { blur -> dark to blur }
@@ -86,6 +132,13 @@ class SurfaceEffectsTest {
     }
 
     @Test
+    fun defaultSurfaceEffectsDoNotForceBackdropBlur() {
+        assertFalse(SurfaceEffects.Default.hasRealBackdropBlur)
+        assertFalse(SurfaceEffects().windowBackdropBlurEnabled)
+        assertFalse(SurfaceEffects().blurEnabled)
+    }
+
+    @Test
     fun cardAndDialogSurfacesUseTranslucentAlphas() {
         for (dark in listOf(false, true)) {
             val cardAlpha = SurfaceEffects.cardAlpha(dark)
@@ -94,6 +147,41 @@ class SurfaceEffectsTest {
             assertTrue(dialogAlpha > 0f && dialogAlpha < 1f)
             assertTrue(dialogAlpha > cardAlpha)
         }
+    }
+
+    @Test
+    fun dialogSurfaceIsMoreTranslucentWhenBlurIsActive() {
+        for (dark in listOf(false, true)) {
+            val fallback = SurfaceEffects.dialogAlpha(dark, blurActive = false)
+            val blurred = SurfaceEffects.dialogAlpha(dark, blurActive = true)
+            assertTrue(blurred > 0f && blurred < 1f)
+            assertTrue(fallback > 0f && fallback < 1f)
+            assertTrue("blurred dialog must be more see-through: $blurred", blurred < fallback)
+        }
+    }
+
+    @Test
+    fun borderAlphaIsStrengthenedInFallbackAndStaysTranslucent() {
+        val base = SurfaceEffects.BORDER_BLUR_ALPHA
+        val blurred = SurfaceEffects.resolveBorderAlpha(base, blurActive = true)
+        val fallback = SurfaceEffects.resolveBorderAlpha(base, blurActive = false)
+        assertEquals(base, blurred, 0.001f)
+        assertTrue("fallback border must be stronger: $fallback", fallback > blurred)
+        assertTrue(fallback > 0f && fallback < 1f)
+
+        // An explicit light hairline (e.g. media viewer white border) is still
+        // strengthened in fallback but remains subtle rather than jumping to opaque.
+        val lightBlur = SurfaceEffects.resolveBorderAlpha(0.18f, blurActive = true)
+        val lightFallback = SurfaceEffects.resolveBorderAlpha(0.18f, blurActive = false)
+        assertEquals(0.18f, lightBlur, 0.001f)
+        assertTrue(lightFallback > lightBlur)
+        assertTrue(lightFallback < base)
+
+        // Non-finite bases fall back to the blur border alpha and stay within range.
+        assertTrue(SurfaceEffects.resolveBorderAlpha(Float.NaN, blurActive = false) > 0f)
+        assertTrue(
+            SurfaceEffects.resolveBorderAlpha(Float.POSITIVE_INFINITY, blurActive = true) <= 1f,
+        )
     }
 
     @Test

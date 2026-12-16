@@ -1,0 +1,7 @@
+Channeler 1.1.0-beta.2 pre-release.
+
+• Refined Material 3 Expressive UI with crisp tonal surfaces, pills and cleaner cards.
+• Removed forced blur and gradient glow effects for sharp, high-contrast readability.
+• Fixed status bar, camera cutout, navigation bar and floating refresh button clearances.
+• Kept media viewer controls, snackbars and video playback inside safe areas.
+• Preserved filters, archives, downloads and read-only board browsing.

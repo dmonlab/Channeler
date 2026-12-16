@@ -54,6 +54,7 @@ import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.ExpressiveSwitch
 import com.dmonlab.channeler.ui.components.PillSegmentedSelector
+import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.FrostedSurface
@@ -105,6 +106,7 @@ fun ArchivesScreen(
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val chrome = LocalShellChromeInsets.current
     val messageText = uiState.message?.let { message ->
         context.getString(message.messageRes, *message.formatArgs.toTypedArray())
     }
@@ -119,7 +121,9 @@ fun ArchivesScreen(
         when {
             uiState.isLoading -> {
                 Box(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = chrome.top, bottom = chrome.bottom),
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator()
@@ -132,14 +136,20 @@ fun ArchivesScreen(
                 message = stringResource(R.string.archives_error_message, uiState.error),
                 actionLabel = stringResource(R.string.action_retry),
                 onAction = onRetry,
+                modifier = Modifier.padding(top = chrome.top, bottom = chrome.bottom),
             )
 
-            uiState.isEmpty -> Column(modifier = Modifier.fillMaxSize()) {
+            uiState.isEmpty -> Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = chrome.top, bottom = chrome.bottom),
+            ) {
                 ArchivesHeader(
                     uiState = uiState,
                     onSyncAll = onSyncAll,
                     onWifiOnlyChange = onWifiOnlyChange,
                     onSyncIntervalChange = onSyncIntervalChange,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                 )
                 EmptyState(
                     icon = Icons.Filled.DateRange,
@@ -148,37 +158,38 @@ fun ArchivesScreen(
                 )
             }
 
-            else -> Column(modifier = Modifier.fillMaxSize()) {
-                ArchivesHeader(
-                    uiState = uiState,
-                    onSyncAll = onSyncAll,
-                    onWifiOnlyChange = onWifiOnlyChange,
-                    onSyncIntervalChange = onSyncIntervalChange,
-                )
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 12.dp,
-                        end = 12.dp,
-                        top = 4.dp,
-                        bottom = 24.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(
-                        items = uiState.threads,
-                        key = { thread -> thread.threadKey },
-                    ) { thread ->
-                        ArchivedThreadCard(
-                            thread = thread,
-                            isSyncing = uiState.isSyncing(thread),
-                            actionsEnabled = !uiState.isSyncingAny,
-                            onOpen = { onThreadClick(thread.boardCode, thread.threadId) },
-                            onSyncNow = { onSyncThread(thread) },
-                            onTogglePaused = { onTogglePaused(thread) },
-                            onDelete = { onDeleteRequest(thread) },
-                        )
-                    }
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = chrome.top + 4.dp,
+                    bottom = chrome.bottom + 24.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item(key = "archives_header") {
+                    ArchivesHeader(
+                        uiState = uiState,
+                        onSyncAll = onSyncAll,
+                        onWifiOnlyChange = onWifiOnlyChange,
+                        onSyncIntervalChange = onSyncIntervalChange,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                }
+                items(
+                    items = uiState.threads,
+                    key = { thread -> thread.threadKey },
+                ) { thread ->
+                    ArchivedThreadCard(
+                        thread = thread,
+                        isSyncing = uiState.isSyncing(thread),
+                        actionsEnabled = !uiState.isSyncingAny,
+                        onOpen = { onThreadClick(thread.boardCode, thread.threadId) },
+                        onSyncNow = { onSyncThread(thread) },
+                        onTogglePaused = { onTogglePaused(thread) },
+                        onDelete = { onDeleteRequest(thread) },
+                    )
                 }
             }
         }
@@ -187,7 +198,7 @@ fun ArchivesScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 8.dp),
+                .padding(bottom = chrome.bottom + 8.dp),
         ) { data ->
             ExpressiveSnackbar(data = data)
         }
@@ -229,16 +240,15 @@ private fun ArchivesHeader(
     onSyncAll: () -> Unit,
     onWifiOnlyChange: (Boolean) -> Unit,
     onSyncIntervalChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val styles = LocalAppTextStyles.current
     FrostedSurface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = modifier.fillMaxWidth(),
         shape = ExpressiveShapes.card,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         solidContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
     ) {
         Column(
             modifier = Modifier
@@ -257,7 +267,9 @@ private fun ArchivesHeader(
                         uiState.activeCount,
                         uiState.threads.size,
                     ),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontFeatureSettings = "tnum",
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

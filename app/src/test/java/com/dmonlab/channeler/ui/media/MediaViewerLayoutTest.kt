@@ -16,6 +16,17 @@ class MediaViewerLayoutTest {
     }
 
     @Test
+    fun viewerBackdropIsTranslucentInBlurAndFallbackModes() {
+        val blurred = MediaViewerLayout.viewerBackdropAlpha(blurActive = true)
+        val fallback = MediaViewerLayout.viewerBackdropAlpha(blurActive = false)
+        assertTrue(blurred > 0f && blurred < 1f)
+        assertTrue(fallback > 0f && fallback < 1f)
+        assertTrue(blurred < fallback)
+        // Fallback stays substantial enough to keep media legible over the shell.
+        assertTrue(fallback > 0.8f)
+    }
+
+    @Test
     fun snackbarPaddingClearsBottomControlsAndCutouts() {
         assertEquals(
             MediaViewerLayout.SnackbarBottomClearanceDp,

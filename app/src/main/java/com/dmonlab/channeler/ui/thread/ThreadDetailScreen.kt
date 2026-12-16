@@ -68,6 +68,7 @@ import com.dmonlab.channeler.ui.theme.LocalAnimationSettings
 import com.dmonlab.channeler.ui.media.MediaDownloadViewModel
 import com.dmonlab.channeler.ui.media.MediaViewerRequest
 import com.dmonlab.channeler.ui.media.ThreadMediaDownloadBar
+import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -133,6 +134,7 @@ fun ThreadDetailScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val animationSettings = LocalAnimationSettings.current
+    val chrome = LocalShellChromeInsets.current
     var highlightedPostId by remember { mutableStateOf<Long?>(null) }
     var pendingScrollPostId by remember { mutableStateOf<Long?>(null) }
 
@@ -278,7 +280,9 @@ fun ThreadDetailScreen(
         when {
             uiState.isLoading -> {
                 Box(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = chrome.top, bottom = chrome.bottom),
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator()
@@ -293,6 +297,7 @@ fun ThreadDetailScreen(
                 onAction = onRetry,
                 secondaryActionLabel = stringResource(R.string.action_back),
                 onSecondaryAction = onBack,
+                modifier = Modifier.padding(top = chrome.top, bottom = chrome.bottom),
             )
 
             error != null -> EmptyState(
@@ -303,6 +308,7 @@ fun ThreadDetailScreen(
                 onAction = onRetry,
                 secondaryActionLabel = stringResource(R.string.action_back),
                 onSecondaryAction = onBack,
+                modifier = Modifier.padding(top = chrome.top, bottom = chrome.bottom),
             )
 
             thread != null -> ThreadContent(
@@ -336,13 +342,14 @@ fun ThreadDetailScreen(
                 onAction = onRetry,
                 secondaryActionLabel = stringResource(R.string.action_back),
                 onSecondaryAction = onBack,
+                modifier = Modifier.padding(top = chrome.top, bottom = chrome.bottom),
             )
         }
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = FloatingRefreshLayout.SnackbarBottomPadding),
+                .padding(bottom = chrome.bottom + FloatingRefreshLayout.SnackbarBottomPadding),
         ) { data ->
             ExpressiveSnackbar(data = data)
         }
@@ -389,8 +396,9 @@ private fun ThreadContent(
 
     val hiddenCount = filteredPosts.count { it.isHidden }
     val collapsedCount = filteredPosts.count { it.isCollapsed }
+    val chrome = LocalShellChromeInsets.current
 
-    val bottomPadding = refreshContentBottomPadding()
+    val bottomPadding = refreshContentBottomPadding(chrome.bottom)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -402,7 +410,7 @@ private fun ThreadContent(
             contentPadding = PaddingValues(
                 start = 12.dp,
                 end = 12.dp,
-                top = 8.dp,
+                top = chrome.top + 8.dp,
                 bottom = bottomPadding,
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -487,14 +495,19 @@ private fun ThreadContent(
         }
         PullToRefreshContainer(
             state = pullState,
-            modifier = Modifier.align(Alignment.TopCenter),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = chrome.top),
         )
         FloatingRefreshButton(
             onClick = onRefresh,
             contentDescription = stringResource(R.string.thread_refresh),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(FloatingRefreshLayout.EdgeMargin),
+                .padding(
+                    end = FloatingRefreshLayout.EdgeMargin,
+                    bottom = chrome.bottom + FloatingRefreshLayout.EdgeMargin,
+                ),
         )
     }
 }

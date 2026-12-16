@@ -397,11 +397,11 @@ fun ExpressiveSnackbar(
 
 
 /**
- * Translucent, blurred floating refresh control used by Catalog and Thread screens.
+ * Translucent tonal floating refresh control used by Catalog and Thread screens.
  *
- * It uses the shared [FrostedSurface] pipeline so it gets real blur on Android 12+ (when
- * available) and a high-contrast translucent tonal fallback everywhere else, and reserves
- * a 52 dp touch target that matches [FloatingRefreshLayout.ButtonSize].
+ * It uses the shared [FrostedSurface] pipeline for a crisp, high-contrast translucent
+ * surface (no forced blur) and reserves a 52 dp touch target that matches
+ * [FloatingRefreshLayout.ButtonSize].
  */
 @Composable
 fun FloatingRefreshButton(
@@ -425,7 +425,6 @@ fun FloatingRefreshButton(
             solidContainerColor = scheme.primaryContainer,
             contentColor = scheme.onPrimaryContainer,
             borderColor = scheme.onPrimaryContainer.copy(alpha = 0.18f),
-            showGlow = true,
             accentBorder = true,
             accentIntensity = 0.7f,
         ) {

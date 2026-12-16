@@ -79,6 +79,7 @@ class SettingsViewModelTest {
         harness.viewModel.setFontScale(1.2f)
         harness.viewModel.setAnimationsEnabled(false)
         harness.viewModel.setAnimationSpeed(1.5f)
+        harness.viewModel.setWindowBlurEnabled(false)
         harness.viewModel.setVideoMutedByDefault(false)
 
         val settings = harness.viewModel.uiState.value.settings
@@ -89,6 +90,7 @@ class SettingsViewModelTest {
         assertEquals(1.2f, settings.fontSizeScale, 0.0001f)
         assertFalse(settings.animationsEnabled)
         assertEquals(1.5f, settings.animationSpeed, 0.0001f)
+        assertFalse(settings.windowBlurEnabled)
         assertFalse(settings.videoMutedByDefault)
     }
 

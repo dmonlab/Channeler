@@ -60,6 +60,7 @@ import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 import com.dmonlab.channeler.ui.media.MediaDownloadViewModel
 import com.dmonlab.channeler.ui.media.MediaViewerRequest
 import com.dmonlab.channeler.ui.media.ThreadMediaDownloadBar
+import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.thread.FilteredPostPlaceholder
 import com.dmonlab.channeler.ui.thread.ThreadFilterBanner
 import com.dmonlab.channeler.ui.thread.ThreadPostCard
@@ -115,6 +116,7 @@ fun ArchivedThreadScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val animationSettings = LocalAnimationSettings.current
+    val chrome = LocalShellChromeInsets.current
     var highlightedPostId by remember { mutableStateOf<Long?>(null) }
     var pendingScrollPostId by remember { mutableStateOf<Long?>(null) }
 
@@ -236,7 +238,9 @@ fun ArchivedThreadScreen(
         when {
             uiState.isLoading -> {
                 Box(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = chrome.top, bottom = chrome.bottom),
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator()
@@ -249,39 +253,51 @@ fun ArchivedThreadScreen(
                 message = stringResource(R.string.archives_thread_not_found_message),
                 actionLabel = stringResource(R.string.action_back),
                 onAction = onBack,
+                modifier = Modifier.padding(top = chrome.top, bottom = chrome.bottom),
             )
 
+            thread == null -> Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = chrome.top, bottom = chrome.bottom),
+            ) {
+                ArchivedThreadHeader(
+                    thread = archivedThread,
+                    postCount = uiState.posts.size,
+                    savedMediaCount = uiState.media.size,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+                EmptyState(
+                    icon = Icons.Filled.Info,
+                    title = stringResource(R.string.archives_thread_not_found_title),
+                    message = stringResource(R.string.archives_thread_no_posts),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
             else -> {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    ArchivedThreadHeader(
-                        thread = archivedThread,
-                        postCount = uiState.posts.size,
-                        savedMediaCount = uiState.media.size,
-                    )
-                    if (thread == null) {
-                        EmptyState(
-                            icon = Icons.Filled.Info,
-                            title = stringResource(R.string.archives_thread_not_found_title),
-                            message = stringResource(R.string.archives_thread_no_posts),
-                            modifier = Modifier.weight(1f),
+                val hiddenCount = filteredPosts.count { it.isHidden }
+                val collapsedCount = filteredPosts.count { it.isCollapsed }
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = chrome.top + 8.dp,
+                        bottom = chrome.bottom + 96.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    item(key = "archive_header") {
+                        ArchivedThreadHeader(
+                            thread = archivedThread,
+                            postCount = uiState.posts.size,
+                            savedMediaCount = uiState.media.size,
+                            modifier = Modifier.padding(vertical = 8.dp),
                         )
-                    } else {
-                        val hiddenCount = filteredPosts.count { it.isHidden }
-                        val collapsedCount = filteredPosts.count { it.isCollapsed }
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
-                            contentPadding = PaddingValues(
-                                start = 12.dp,
-                                end = 12.dp,
-                                top = 8.dp,
-                                bottom = 96.dp,
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            if (mediaItems.isNotEmpty()) {
+                    }
+                    if (mediaItems.isNotEmpty()) {
                                 item(key = "archive_media_actions") {
                                     ThreadMediaDownloadBar(
                                         mediaCount = mediaItems.size,
@@ -360,10 +376,8 @@ fun ArchivedThreadScreen(
                                         )
                                 }
                             }
-                            item(key = "archive_footer") {
-                                ArchivedThreadFooter(postCount = uiState.posts.size)
-                            }
-                        }
+                    item(key = "archive_footer") {
+                        ArchivedThreadFooter(postCount = uiState.posts.size)
                     }
                 }
             }
@@ -372,7 +386,7 @@ fun ArchivedThreadScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 8.dp),
+                .padding(bottom = chrome.bottom + 8.dp),
         ) { data ->
             ExpressiveSnackbar(data = data)
         }
@@ -384,13 +398,12 @@ private fun ArchivedThreadHeader(
     thread: ArchivedThread,
     postCount: Int,
     savedMediaCount: Int,
+    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val styles = LocalAppTextStyles.current
     ExpressiveCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = modifier.fillMaxWidth(),
         shape = ExpressiveShapes.card,
         containerColor = scheme.surfaceContainerLow,
         borderColor = scheme.outlineVariant.copy(alpha = 0.45f),

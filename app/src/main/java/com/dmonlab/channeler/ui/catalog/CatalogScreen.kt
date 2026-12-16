@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
@@ -63,6 +64,7 @@ import com.dmonlab.channeler.ui.components.FloatingRefreshButton
 import com.dmonlab.channeler.ui.components.FloatingRefreshLayout
 import com.dmonlab.channeler.ui.components.UiNotice
 import com.dmonlab.channeler.ui.components.refreshContentBottomPadding
+import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.FrostedSurface
 import com.dmonlab.channeler.ui.theme.LocalAppSettings
@@ -112,6 +114,7 @@ fun CatalogScreen(
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
+    val chrome = LocalShellChromeInsets.current
     val noticeText = when (val notice = uiState.notice) {
         null -> null
         UiNotice.UpToDate -> stringResource(R.string.notice_up_to_date)
@@ -125,86 +128,104 @@ fun CatalogScreen(
         }
     }
 
+    val error = uiState.error
+    val showGrid = !uiState.isLoading &&
+        error == null &&
+        !uiState.isNotFound &&
+        uiState.threads.isNotEmpty() &&
+        !uiState.isSearchEmpty &&
+        !uiState.isFilterHiddenEmpty
     Box(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            if (!uiState.isLoading && uiState.error == null) {
-                CatalogHeader(
-                    uiState = uiState,
-                    onQueryChange = onQueryChange,
-                    onSortSelected = onSortSelected,
-                )
-            }
-            Box(
+        if (showGrid) {
+            CatalogGrid(
+                uiState = uiState,
+                onRefresh = onRefresh,
+                onRevealThread = onRevealThread,
+                onThreadClick = onThreadClick,
+                onQueryChange = onQueryChange,
+                onSortSelected = onSortSelected,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxSize()
+                    .padding(top = chrome.top, bottom = chrome.bottom),
             ) {
-                val error = uiState.error
-                when {
-                    uiState.isLoading -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator()
-                        }
-                    }
-
-                    uiState.isNotFound -> EmptyState(
-                        icon = Icons.Filled.Info,
-                        title = stringResource(R.string.catalog_not_found_title),
-                        message = stringResource(R.string.catalog_not_found_message, uiState.boardCode),
-                        actionLabel = stringResource(R.string.action_retry),
-                        onAction = onRetry,
-                        secondaryActionLabel = stringResource(R.string.action_back),
-                        onSecondaryAction = onBack,
-                    )
-
-                    error != null -> EmptyState(
-                        icon = Icons.Filled.Warning,
-                        title = stringResource(R.string.catalog_error_title),
-                        message = error.message,
-                        actionLabel = stringResource(R.string.action_retry),
-                        onAction = onRetry,
-                        secondaryActionLabel = stringResource(R.string.action_back),
-                        onSecondaryAction = onBack,
-                    )
-
-                    uiState.threads.isEmpty() -> EmptyState(
-                        icon = Icons.AutoMirrored.Filled.List,
-                        title = stringResource(R.string.catalog_empty_title),
-                        message = stringResource(R.string.catalog_empty_message),
-                        actionLabel = stringResource(R.string.catalog_refresh),
-                        onAction = onRefresh,
-                        secondaryActionLabel = stringResource(R.string.action_back),
-                        onSecondaryAction = onBack,
-                    )
-
-                    uiState.isSearchEmpty -> EmptyState(
-                        icon = Icons.Filled.Search,
-                        title = stringResource(R.string.catalog_search_empty_title),
-                        message = stringResource(R.string.catalog_search_empty_message),
-                        actionLabel = stringResource(R.string.catalog_clear_search),
-                        onAction = onClearSearch,
-                    )
-
-                    uiState.isFilterHiddenEmpty -> EmptyState(
-                        icon = Icons.Filled.Settings,
-                        title = stringResource(R.string.catalog_filter_empty_title),
-                        message = stringResource(
-                            R.string.catalog_filter_empty_message,
-                            uiState.hiddenThreadCount,
-                        ),
-                        secondaryActionLabel = stringResource(R.string.action_back),
-                        onSecondaryAction = onBack,
-                    )
-
-                    else -> CatalogGrid(
+                if (!uiState.isLoading && error == null) {
+                    CatalogHeader(
                         uiState = uiState,
-                        onRefresh = onRefresh,
-                        onRevealThread = onRevealThread,
-                        onThreadClick = onThreadClick,
+                        onQueryChange = onQueryChange,
+                        onSortSelected = onSortSelected,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                     )
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                ) {
+                    when {
+                        uiState.isLoading -> {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator()
+                            }
+                        }
+
+                        uiState.isNotFound -> EmptyState(
+                            icon = Icons.Filled.Info,
+                            title = stringResource(R.string.catalog_not_found_title),
+                            message = stringResource(R.string.catalog_not_found_message, uiState.boardCode),
+                            actionLabel = stringResource(R.string.action_retry),
+                            onAction = onRetry,
+                            secondaryActionLabel = stringResource(R.string.action_back),
+                            onSecondaryAction = onBack,
+                        )
+
+                        error != null -> EmptyState(
+                            icon = Icons.Filled.Warning,
+                            title = stringResource(R.string.catalog_error_title),
+                            message = error.message,
+                            actionLabel = stringResource(R.string.action_retry),
+                            onAction = onRetry,
+                            secondaryActionLabel = stringResource(R.string.action_back),
+                            onSecondaryAction = onBack,
+                        )
+
+                        uiState.threads.isEmpty() -> EmptyState(
+                            icon = Icons.AutoMirrored.Filled.List,
+                            title = stringResource(R.string.catalog_empty_title),
+                            message = stringResource(R.string.catalog_empty_message),
+                            actionLabel = stringResource(R.string.catalog_refresh),
+                            onAction = onRefresh,
+                            secondaryActionLabel = stringResource(R.string.action_back),
+                            onSecondaryAction = onBack,
+                        )
+
+                        uiState.isSearchEmpty -> EmptyState(
+                            icon = Icons.Filled.Search,
+                            title = stringResource(R.string.catalog_search_empty_title),
+                            message = stringResource(R.string.catalog_search_empty_message),
+                            actionLabel = stringResource(R.string.catalog_clear_search),
+                            onAction = onClearSearch,
+                        )
+
+                        else -> EmptyState(
+                            icon = Icons.Filled.Settings,
+                            title = stringResource(R.string.catalog_filter_empty_title),
+                            message = stringResource(
+                                R.string.catalog_filter_empty_message,
+                                uiState.hiddenThreadCount,
+                            ),
+                            secondaryActionLabel = stringResource(R.string.action_back),
+                            onSecondaryAction = onBack,
+                        )
+                    }
                 }
             }
         }
@@ -212,7 +233,7 @@ fun CatalogScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = FloatingRefreshLayout.SnackbarBottomPadding),
+                .padding(bottom = chrome.bottom + FloatingRefreshLayout.SnackbarBottomPadding),
         ) { data ->
             ExpressiveSnackbar(data = data)
         }
@@ -224,15 +245,14 @@ private fun CatalogHeader(
     uiState: CatalogUiState,
     onQueryChange: (String) -> Unit,
     onSortSelected: (CatalogSort) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     FrostedSurface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = modifier.fillMaxWidth(),
         shape = ExpressiveShapes.card,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         solidContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
     ) {
         Column(
             modifier = Modifier
@@ -356,8 +376,11 @@ private fun CatalogGrid(
     onRefresh: () -> Unit,
     onRevealThread: (Long) -> Unit,
     onThreadClick: (Long) -> Unit,
+    onQueryChange: (String) -> Unit,
+    onSortSelected: (CatalogSort) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val chrome = LocalShellChromeInsets.current
     val canPullState = rememberUpdatedState(
         uiState.hasContent && !uiState.isRefreshing && !uiState.isLoading,
     )
@@ -370,11 +393,12 @@ private fun CatalogGrid(
     } else {
         GridCells.Adaptive(minSize = 168.dp)
     }
-    val bottomPadding = refreshContentBottomPadding()
+    val bottomPadding = refreshContentBottomPadding(chrome.bottom)
+    val topPadding = chrome.top + 8.dp
     val contentPadding = if (layoutType == LayoutType.LIST) {
-        PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = bottomPadding)
+        PaddingValues(start = 8.dp, end = 8.dp, top = topPadding, bottom = bottomPadding)
     } else {
-        PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = bottomPadding)
+        PaddingValues(start = 12.dp, end = 12.dp, top = topPadding, bottom = bottomPadding)
     }
 
     LaunchedEffect(pullState.isRefreshing) {
@@ -398,6 +422,19 @@ private fun CatalogGrid(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            item(
+                key = "catalog_header",
+                span = { GridItemSpan(maxLineSpan) },
+            ) {
+                CatalogHeader(
+                    uiState = uiState,
+                    onQueryChange = onQueryChange,
+                    onSortSelected = onSortSelected,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                )
+            }
             items(
                 items = uiState.items,
                 key = { item -> item.thread.threadId },
@@ -414,14 +451,19 @@ private fun CatalogGrid(
         }
         PullToRefreshContainer(
             state = pullState,
-            modifier = Modifier.align(Alignment.TopCenter),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = chrome.top),
         )
         FloatingRefreshButton(
             onClick = onRefresh,
             contentDescription = stringResource(R.string.catalog_refresh),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(FloatingRefreshLayout.EdgeMargin),
+                .padding(
+                    end = FloatingRefreshLayout.EdgeMargin,
+                    bottom = chrome.bottom + FloatingRefreshLayout.EdgeMargin,
+                ),
         )
     }
 }

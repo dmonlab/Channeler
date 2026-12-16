@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
@@ -13,26 +12,28 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Pure helpers behind the subtle Gemini-intelligence-inspired ambient edge highlight.
+ * Pure helpers behind the crisp tonal accent hairline used for active/focused elements.
  *
- * The highlight is intentionally understated: a soft multi-stop `primary` / `tertiary` /
- * `secondary` gradient hairline on capable devices with effects enabled, collapsing to a
- * single low-alpha tonal stroke on pre-Android 12 devices or when animation effects are
- * disabled (see [LocalSurfaceEffects]).
+ * The accent is intentionally flat and high-contrast: a single tonal stroke (no gradient,
+ * shine or glow), with its alpha scaled by the requested intensity. Effects-enabled mode
+ * uses a slightly stronger alpha than the fallback, but both remain undecorated.
  */
 object AmbientAccent {
 
-    /** Alpha stops for the multi-stop gradient hairline, ordered around the edge. */
-    private val GradientAlphaStops = listOf(0.62f, 0.40f, 0.26f, 0.46f)
+    /** Alpha used for the active tonal accent stroke when effects are enabled. */
+    const val ActiveAlpha: Float = 0.55f
 
     /** Alpha used for the single-stop fallback stroke when effects are unavailable. */
     const val FallbackAlpha: Float = 0.45f
 
     /**
-     * Resolves the border colour stops for the given base [colors].
+     * Resolves the border colour for the given base [colors].
      *
-     * @param colors base accent hues (opaque or translucent); cycled across the gradient
-     * @param effects current surface effect policy; blur/effects off yields one solid stop
+     * Always returns at most one crisp accent stop. Additional colors are accepted for
+     * source compatibility but are intentionally not blended into a gradient.
+     *
+     * @param colors base accent hues (opaque or translucent); the first is used
+     * @param effects current surface effect policy selecting active vs fallback alpha
      * @param intensity 0..1 overall strength multiplier (NaN falls back to 1)
      */
     fun resolve(
@@ -42,35 +43,22 @@ object AmbientAccent {
     ): List<Color> {
         if (colors.isEmpty()) return emptyList()
         val strength = if (intensity.isNaN()) 1f else intensity.coerceIn(0f, 1f)
-        if (!effects.blurEnabled || colors.size == 1) {
-            val alpha = (FallbackAlpha * strength).coerceIn(0f, 1f)
-            return listOf(colors.first().copy(alpha = alpha))
-        }
-        return GradientAlphaStops.mapIndexed { index, stop ->
-            val base = colors[index % colors.size]
-            base.copy(alpha = (stop * strength).coerceIn(0f, 1f))
-        }
+        val baseAlpha = if (effects.blurEnabled) ActiveAlpha else FallbackAlpha
+        return listOf(colors.first().copy(alpha = (baseAlpha * strength).coerceIn(0f, 1f)))
     }
 
-    /** Default accent stop hues derived from the active Material 3 colour scheme. */
+    /** Default accent hue derived from the active Material 3 colour scheme. */
     @Composable
-    internal fun defaultColors(): List<Color> {
-        val scheme = MaterialTheme.colorScheme
-        return listOf(scheme.primary, scheme.tertiary, scheme.secondary, scheme.primary)
-    }
+    internal fun defaultColors(): List<Color> = listOf(MaterialTheme.colorScheme.primary)
 }
 
 /**
- * Draws a lightweight luminous gradient border / edge-sheen around an element.
+ * Draws a crisp solid tonal accent hairline around an element.
  *
  * Use this for active or focused elements (active search pill, OP post card, highlighted
  * filter match, active archive sync card, primary media action pills). When [active] is
  * false the modifier falls back to the normal subtle tonal outline so inactive surfaces
- * stay quiet.
- *
- * The gradient is gated on [LocalSurfaceEffects]: when blur/effects are disabled (or on
- * pre-Android 12) a single low-alpha accent hairline is used instead, and turning
- * animation effects off never changes layout.
+ * stay quiet. Never draws a multi-stop gradient, glow or blurred halo.
  */
 @Composable
 fun Modifier.ambientAccentBorder(
@@ -92,10 +80,5 @@ fun Modifier.ambientAccentBorder(
     val colors = accentColors ?: AmbientAccent.defaultColors()
     val stops = AmbientAccent.resolve(colors, effects, intensity)
     if (stops.isEmpty()) return this
-    val brush = if (stops.size == 1) {
-        SolidColor(stops.first())
-    } else {
-        Brush.linearGradient(stops)
-    }
-    return border(BorderStroke(width, brush), shape)
+    return border(BorderStroke(width, SolidColor(stops.first())), shape)
 }

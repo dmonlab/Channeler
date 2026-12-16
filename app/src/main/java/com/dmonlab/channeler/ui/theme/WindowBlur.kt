@@ -1,8 +1,6 @@
 package com.dmonlab.channeler.ui.theme
 
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.os.Build
 import android.view.Window
 import android.view.WindowManager
@@ -17,8 +15,8 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.window.DialogWindowProvider
 import java.util.function.Consumer
 
 /**
@@ -89,24 +87,37 @@ fun rememberCrossWindowBlurEnabled(): Boolean {
 }
 
 /**
+ * Returns the platform window hosting the current composition when it is a separate
+ * Compose [androidx.compose.ui.window.Dialog] window, or null when composed in the
+ * opaque activity. Used to apply window backdrop blur to dialogs, which — unlike the
+ * activity — genuinely have content behind them to blur.
+ */
+@Composable
+fun rememberDialogWindow(): Window? {
+    val view = LocalView.current
+    return remember(view) { (view as? DialogWindowProvider)?.window }
+}
+
+/**
  * Applies real window backdrop blur (Android 12+ `WindowManager.LayoutParams`
- * blur-behind radius / `Window.setBackgroundBlurRadius`) while [enabled] is true, and
+ * blur-behind radius / `FLAG_BLUR_BEHIND`) to [window] while [enabled] is true, and
  * restores the previous window state on dispose or when blur is disabled.
  *
- * When the platform or compositor cannot blur, this is a no-op and the app's translucent
- * tonal fallback in [FrostedSurface] remains in effect.
+ * This only has an effect on translucent windows with content behind them (for example
+ * Compose dialogs). The opaque activity window has nothing behind it, so it is
+ * intentionally not applied there. When the platform or compositor cannot blur, this is
+ * a no-op and the app's translucent tonal fallback in [FrostedSurface] remains in effect.
  */
 @Composable
 fun WindowBackdropBlurEffect(
+    window: Window?,
     enabled: Boolean,
     radius: Dp = LocalSurfaceEffects.current.blurRadius,
 ) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-    val view = LocalView.current
+    if (window == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
     val density = LocalDensity.current
 
-    DisposableEffect(view, density, enabled, radius) {
-        val window = view.context.findActivityWindow() ?: return@DisposableEffect onDispose { }
+    DisposableEffect(window, density, enabled, radius) {
         val previousFlags = window.attributes.flags
         val previousBlurRadius = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             window.attributes.blurBehindRadius
@@ -156,15 +167,6 @@ private fun restoreWindowBlur(
         window.attributes = lp
         window.setBackgroundBlurRadius(previousBlurRadius)
     }
-}
-
-private fun Context.findActivityWindow(): Window? {
-    var current: Context? = this
-    while (current is ContextWrapper) {
-        if (current is Activity) return current.window
-        current = current.baseContext
-    }
-    return null
 }
 
 /**

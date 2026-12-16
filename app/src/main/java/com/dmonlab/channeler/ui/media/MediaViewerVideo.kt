@@ -113,9 +113,7 @@ private fun InactiveVideoPlaceholder(
 ) {
     val context = LocalContext.current
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Black),
+        modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
         SubcomposeAsyncImage(
@@ -307,9 +305,7 @@ private fun VideoPlayerContent(
     }
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Black),
+        modifier = modifier.fillMaxSize(),
     ) {
         BoxWithConstraints(
             modifier = Modifier.fillMaxSize(),
@@ -425,11 +421,10 @@ private fun VideoPlayerContent(
                         alpha = MediaViewerLayout.overlayScrimAlpha(surfaceEffects.blurEnabled),
                     ),
                     solidContainerColor = Color.Black.copy(
-                        alpha = MediaViewerLayout.overlayScrimAlpha(blurActive = false),
+                        alpha = MediaViewerLayout.overlayScrimAlpha(surfaceEffects.blurEnabled),
                     ),
                     contentColor = Color.White,
-                    borderColor = Color.White.copy(alpha = 0.16f),
-                    showGlow = false,
+                    borderColor = Color.White.copy(alpha = 0.18f),
                     accentBorder = true,
                     accentWidth = 1.dp,
                     accentIntensity = 0.6f,

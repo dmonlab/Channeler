@@ -37,6 +37,19 @@ class LayoutHelpersTest {
     }
 
     @Test
+    fun shellAwareBottomPaddingUsesSuppliedInsetOnce() {
+        assertEquals(
+            FloatingRefreshLayout.Clearance + 32.dp,
+            refreshContentBottomPadding(32.dp),
+        )
+        // Invalid/negative shell insets collapse to the base clearance.
+        assertEquals(
+            FloatingRefreshLayout.Clearance,
+            refreshContentBottomPadding((-4).dp),
+        )
+    }
+
+    @Test
     fun snackbarSitsAboveFloatingRefreshButton() {
         assertTrue(
             FloatingRefreshLayout.SnackbarBottomPadding > FloatingRefreshLayout.ButtonSize,

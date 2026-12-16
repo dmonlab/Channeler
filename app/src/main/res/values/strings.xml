@@ -288,7 +288,9 @@
     <string name="settings_layout_list">List (single column)</string>
     <string name="settings_font_size_value">Font size: %1$d%%</string>
     <string name="settings_animations_enable">Animation effects</string>
-    <string name="settings_animations_help">Turn off to remove transition, fade and scale animations and use translucent tonal surfaces instead of blur (including on devices without blur support).</string>
+    <string name="settings_animations_help">Turn off to remove transition, fade and scale animations.</string>
+    <string name="settings_window_blur_enable">Window blur</string>
+    <string name="settings_window_blur_help">Frosted blur behind dialogs and the media viewer on Android 12+; otherwise a translucent surface is used.</string>
     <string name="settings_animation_speed_value">Animation speed: %1$.2fx</string>
     <string name="settings_video_audio">Default video audio</string>
     <string name="settings_video_audio_muted">Muted by default</string>
@@ -331,7 +333,7 @@
     <string name="settings_archive_pruned">Pruned %1$d archived threads</string>
     <string name="settings_archive_no_prune">Nothing to prune</string>
     <string name="settings_archive_prune_failed">Couldn\'t prune archives</string>
-    <string name="settings_about_version">Channeler 1.0</string>
+    <string name="settings_about_version">Channeler 1.1.0-beta.2</string>
     <string name="settings_about_note">Open-source, read-only 4chan reader, filter and thread archive. Built with Kotlin, Jetpack Compose and Material 3 with AI-assisted development.</string>
     <string name="boards_show_nsfw">Show NSFW boards</string>
 </resources>

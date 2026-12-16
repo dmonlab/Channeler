@@ -103,6 +103,7 @@ fun MediaViewerScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val settings = LocalAppSettings.current
     val motion = LocalMotionSpecs.current
+    val surfaceEffects = LocalSurfaceEffects.current
     // Session-scoped mute: persists across swipes within this viewer, and a fresh
     // session (viewer exited and reopened) starts from the Settings default.
     val muteSession = remember { MediaMuteSession(defaultMuted = settings.videoMutedByDefault) }
@@ -182,7 +183,11 @@ fun MediaViewerScreen(
                 scaleX = entryScale
                 scaleY = entryScale
             }
-            .background(Color.Black),
+            .background(
+                Color.Black.copy(
+                    alpha = MediaViewerLayout.viewerBackdropAlpha(surfaceEffects.blurEnabled),
+                ),
+            ),
     ) {
         if (items.isNotEmpty()) {
             val currentPage = pagerState.currentPage.coerceIn(0, items.lastIndex)
@@ -283,6 +288,9 @@ private fun MediaViewerTopBar(
     val shape = ExpressiveShapes.floatingBar
     val viewerInsets = mediaViewerSafeInsets()
     val effects = LocalSurfaceEffects.current
+    // The overlay bar sits over the app shell, which is frosted via content-layer blur
+    // (platformBlur) gated by blurEnabled — not window backdrop blur. Key the scrim to
+    // the same gate so the bar is lighter exactly when the shell behind it is blurred.
     val overlayAlpha = MediaViewerLayout.overlayScrimAlpha(effects.blurEnabled)
 
     val statusText = when (singleState?.status) {
@@ -324,12 +332,9 @@ private fun MediaViewerTopBar(
             modifier = Modifier.fillMaxWidth(),
             shape = shape,
             containerColor = Color.Black.copy(alpha = overlayAlpha),
-            solidContainerColor = Color.Black.copy(
-                alpha = MediaViewerLayout.overlayScrimAlpha(blurActive = false),
-            ),
+            solidContainerColor = Color.Black.copy(alpha = overlayAlpha),
             contentColor = Color.White,
-            borderColor = Color.White.copy(alpha = 0.16f),
-            showGlow = false,
+            borderColor = Color.White.copy(alpha = 0.18f),
             accentBorder = true,
             accentWidth = 1.dp,
             accentIntensity = 0.6f,

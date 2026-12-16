@@ -55,6 +55,7 @@ import com.dmonlab.channeler.ui.components.EmptyState
 import com.dmonlab.channeler.ui.components.ExpressiveFilterChip
 import com.dmonlab.channeler.ui.components.ExpressiveSearchField
 import com.dmonlab.channeler.ui.components.ExpressiveSwitch
+import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
@@ -92,52 +93,63 @@ fun BoardsScreen(
     onShowNsfwBoardsChange: (Boolean) -> Unit = {},
 ) {
     val motion = LocalMotionSpecs.current
-    Column(modifier = modifier.fillMaxSize()) {
-        BoardSearchBar(
-            query = uiState.query,
-            onQueryChange = onQueryChange,
-        )
-        AnimatedVisibility(
-            visible = uiState.showNsfwToggleOnHome,
-            enter = fadeIn(motion.fade()) + expandVertically(motion.snappy()),
-            exit = fadeOut(motion.fade()) + shrinkVertically(motion.snappy()),
-        ) {
-            NsfwToggleRow(
-                showNsfwBoards = uiState.showNsfwBoards,
-                onShowNsfwBoardsChange = onShowNsfwBoardsChange,
-            )
-        }
-        CategoryChips(
-            categories = uiState.categories,
-            selectedCategory = uiState.selectedCategory,
-            onCategorySelected = onCategorySelected,
-        )
-        Spacer(Modifier.height(4.dp))
-
-        when {
-            uiState.isLoading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
+    val chrome = LocalShellChromeInsets.current
+    when {
+        uiState.isLoading || uiState.boards.isEmpty() -> {
+            Column(
+                modifier = modifier
+                    .fillMaxSize()
+                    .padding(top = chrome.top, bottom = chrome.bottom),
+            ) {
+                BoardSearchBar(
+                    query = uiState.query,
+                    onQueryChange = onQueryChange,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                AnimatedVisibility(
+                    visible = uiState.showNsfwToggleOnHome,
+                    enter = fadeIn(motion.fade()) + expandVertically(motion.snappy()),
+                    exit = fadeOut(motion.fade()) + shrinkVertically(motion.snappy()),
                 ) {
-                    CircularProgressIndicator()
+                    NsfwToggleRow(
+                        showNsfwBoards = uiState.showNsfwBoards,
+                        onShowNsfwBoardsChange = onShowNsfwBoardsChange,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+                CategoryChips(
+                    categories = uiState.categories,
+                    selectedCategory = uiState.selectedCategory,
+                    onCategorySelected = onCategorySelected,
+                )
+                Spacer(Modifier.height(4.dp))
+
+                if (uiState.isLoading) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                } else {
+                    EmptyBoardsState(
+                        hasActiveFilters = uiState.hasActiveFilters,
+                        onClearFilters = onClearFilters,
+                    )
                 }
             }
+        }
 
-            uiState.boards.isEmpty() -> {
-                EmptyBoardsState(
-                    hasActiveFilters = uiState.hasActiveFilters,
-                    onClearFilters = onClearFilters,
-                )
-            }
-
-            else -> {
-                BoardsList(
-                    uiState = uiState,
-                    onTogglePin = onTogglePin,
-                    onBoardClick = onBoardClick,
-                )
-            }
+        else -> {
+            BoardsList(
+                uiState = uiState,
+                onQueryChange = onQueryChange,
+                onCategorySelected = onCategorySelected,
+                onShowNsfwBoardsChange = onShowNsfwBoardsChange,
+                onTogglePin = onTogglePin,
+                onBoardClick = onBoardClick,
+                modifier = modifier,
+            )
         }
     }
 }
@@ -146,12 +158,13 @@ fun BoardsScreen(
 private fun BoardSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     ExpressiveSearchField(
         value = query,
         onValueChange = onQueryChange,
         placeholder = stringResource(R.string.boards_search_placeholder),
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = modifier.padding(vertical = 8.dp),
         trailingIcon = {
             if (query.isNotEmpty()) {
                 IconButton(onClick = { onQueryChange("") }) {
@@ -169,6 +182,7 @@ private fun BoardSearchBar(
 private fun NsfwToggleRow(
     showNsfwBoards: Boolean,
     onShowNsfwBoardsChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val motion = LocalMotionSpecs.current
     val containerColor by animateColorAsState(
@@ -181,9 +195,9 @@ private fun NsfwToggleRow(
         label = "nsfwToggleContainer",
     )
     ExpressiveCard(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(vertical = 4.dp),
         shape = ExpressiveShapes.container,
         containerColor = containerColor,
         borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
@@ -217,10 +231,11 @@ private fun CategoryChips(
     categories: List<String>,
     selectedCategory: String?,
     onCategorySelected: (String?) -> Unit,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
 ) {
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        contentPadding = contentPadding,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item(key = "category_all") {
@@ -243,17 +258,49 @@ private fun CategoryChips(
 @Composable
 private fun BoardsList(
     uiState: BoardsUiState,
+    onQueryChange: (String) -> Unit,
+    onCategorySelected: (String?) -> Unit,
+    onShowNsfwBoardsChange: (Boolean) -> Unit,
     onTogglePin: (String) -> Unit,
     onBoardClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val pinnedBoards = uiState.pinnedBoards
     val unpinnedBoards = uiState.unpinnedBoards
+    val chrome = LocalShellChromeInsets.current
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = chrome.top + 4.dp,
+            bottom = chrome.bottom + 24.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        item(key = "boards_search") {
+            BoardSearchBar(
+                query = uiState.query,
+                onQueryChange = onQueryChange,
+            )
+        }
+        if (uiState.showNsfwToggleOnHome) {
+            item(key = "boards_nsfw_toggle") {
+                NsfwToggleRow(
+                    showNsfwBoards = uiState.showNsfwBoards,
+                    onShowNsfwBoardsChange = onShowNsfwBoardsChange,
+                )
+            }
+        }
+        item(key = "boards_categories") {
+            CategoryChips(
+                categories = uiState.categories,
+                selectedCategory = uiState.selectedCategory,
+                onCategorySelected = onCategorySelected,
+                contentPadding = PaddingValues(vertical = 4.dp),
+            )
+        }
         if (pinnedBoards.isNotEmpty()) {
             item(key = "header_pinned") {
                 SectionHeader(

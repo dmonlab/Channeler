@@ -40,10 +40,20 @@ object FloatingRefreshLayout {
 
 /**
  * Resolves the bottom content padding for catalog/thread lists, reserving both the
- * floating refresh button's footprint and the navigation-bar/gesture inset.
+ * floating refresh button's footprint and the supplied shell/navigation-bar inset.
+ *
+ * Pass the shell chrome bottom inset once; this helper does not add any further system
+ * inset so lists hosted inside the app shell never double-count the navigation bar.
+ */
+fun refreshContentBottomPadding(shellBottomInset: Dp): Dp =
+    FloatingRefreshLayout.contentBottomPadding(shellBottomInset)
+
+/**
+ * Legacy standalone helper that reads the navigation-bar inset directly. Prefer the
+ * shell-aware overload above when hosted inside a shell that exposes chrome insets.
  */
 @Composable
 fun refreshContentBottomPadding(): Dp {
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    return FloatingRefreshLayout.contentBottomPadding(navInset)
+    return refreshContentBottomPadding(navInset)
 }

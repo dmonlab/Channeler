@@ -24,6 +24,8 @@ interface AppSettingsRepository {
 
     fun setAnimationSpeed(speed: Float)
 
+    fun setWindowBlurEnabled(enabled: Boolean)
+
     fun setVideoMutedByDefault(muted: Boolean)
 
     fun setShowNsfwToggleOnHome(show: Boolean)
@@ -50,5 +52,6 @@ interface AppSettingsRepository {
         setFontScale(AppSettings.DEFAULT_FONT_SCALE)
         setAnimationsEnabled(true)
         setAnimationSpeed(AppSettings.DEFAULT_ANIMATION_SPEED)
+        setWindowBlurEnabled(true)
     }
 }

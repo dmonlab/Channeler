@@ -80,6 +80,7 @@ import com.dmonlab.channeler.ui.components.ExpressiveFilterChip
 import com.dmonlab.channeler.ui.components.ExpressiveSectionCard
 import com.dmonlab.channeler.ui.components.ExpressiveSwitch
 import com.dmonlab.channeler.ui.components.PillSegmentedSelector
+import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
@@ -108,6 +109,7 @@ fun SettingsRoute(
         onFontScaleChange = viewModel::setFontScale,
         onAnimationsEnabledChange = viewModel::setAnimationsEnabled,
         onAnimationSpeedChange = viewModel::setAnimationSpeed,
+        onWindowBlurEnabledChange = viewModel::setWindowBlurEnabled,
         onVideoMutedByDefaultChange = viewModel::setVideoMutedByDefault,
         onShowNsfwToggleOnHomeChange = viewModel::setShowNsfwToggleOnHome,
         onShowNsfwBoardsChange = viewModel::setShowNsfwBoards,
@@ -136,6 +138,7 @@ fun SettingsScreen(
     onFontScaleChange: (Float) -> Unit,
     onAnimationsEnabledChange: (Boolean) -> Unit,
     onAnimationSpeedChange: (Float) -> Unit,
+    onWindowBlurEnabledChange: (Boolean) -> Unit,
     onVideoMutedByDefaultChange: (Boolean) -> Unit,
     onShowNsfwToggleOnHomeChange: (Boolean) -> Unit,
     onShowNsfwBoardsChange: (Boolean) -> Unit,
@@ -182,10 +185,14 @@ fun SettingsScreen(
         }
     }
 
+    val chrome = LocalShellChromeInsets.current
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 8.dp, bottom = 40.dp),
+            contentPadding = PaddingValues(
+                top = chrome.top + 8.dp,
+                bottom = chrome.bottom + 40.dp,
+            ),
         ) {
             item(key = "section_appearance") {
                 ExpressiveSectionCard(
@@ -265,6 +272,14 @@ fun SettingsScreen(
                         checked = uiState.settings.animationsEnabled,
                         onCheckedChange = onAnimationsEnabledChange,
                     )
+                    SettingsDivider()
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_window_blur_enable),
+                        subtitle = stringResource(R.string.settings_window_blur_help),
+                        checked = uiState.settings.windowBlurEnabled,
+                        onCheckedChange = onWindowBlurEnabledChange,
+                    )
+                    SettingsDivider()
                     SettingsSlider(
                         title = stringResource(
                             R.string.settings_animation_speed_value,
@@ -471,7 +486,8 @@ fun SettingsScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(16.dp),
+                .padding(horizontal = 16.dp)
+                .padding(bottom = chrome.bottom + 16.dp),
         )
 
         if (showBoardsDialog) {

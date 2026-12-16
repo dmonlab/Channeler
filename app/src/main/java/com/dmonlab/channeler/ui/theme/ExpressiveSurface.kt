@@ -2,7 +2,6 @@ package com.dmonlab.channeler.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -21,7 +20,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
@@ -31,36 +29,47 @@ import androidx.compose.ui.unit.dp
 /**
  * User/device-resolved surface effect policy.
  *
- * Real blur is only enabled on Android 12+ (`SDK_INT >= 31`) when the user has animation
- * / surface effects enabled and the platform reports a usable blur compositor. Even when
- * real blur is unavailable, every surface still renders as a genuine translucent tonal
- * colour (`0 < alpha < 1`) rather than an opaque fake, tuned per light/dark theme so
- * foreground text/icons keep high contrast and a subtle hairline border stays crisp.
+ * The app is designed around crisp translucent tonal surfaces and resolves this policy
+ * with blur disabled, so no forced window or graphics blur is applied. The blur gates
+ * remain as pure, unit-testable helpers for optional future use; every surface renders
+ * as a genuine translucent tonal colour (`0 < alpha < 1`) rather than an opaque fake,
+ * tuned per light/dark theme so foreground text/icons keep high contrast and a subtle
+ * hairline border stays crisp.
  */
 @Immutable
 data class SurfaceEffects(
-    val blurEnabled: Boolean = defaultBlurEnabled(),
+    val blurEnabled: Boolean = false,
     val blurRadius: Dp = 18.dp,
     val scrimAlpha: Float = DEFAULT_SCRIM_ALPHA,
     val windowBackdropBlurEnabled: Boolean = blurEnabled,
 ) {
+    /** True only when both render blur and the platform window backdrop blur are usable. */
+    val hasRealBackdropBlur: Boolean
+        get() = blurEnabled && windowBackdropBlurEnabled
+
     companion object {
         val Default = SurfaceEffects()
 
-        /** Default alpha used when real blur is active. */
-        const val DEFAULT_SCRIM_ALPHA = 0.70f
+        /** Default alpha used when real backdrop/window blur is active. */
+        const val DEFAULT_SCRIM_ALPHA = 0.62f
 
         /** High-contrast translucent fallback alphas (strictly below 1f). */
-        const val LIGHT_FALLBACK_ALPHA = 0.88f
-        const val DARK_FALLBACK_ALPHA = 0.84f
+        const val LIGHT_FALLBACK_ALPHA = 0.92f
+        const val DARK_FALLBACK_ALPHA = 0.88f
 
         /** Translucent alpha for tonal cards over the screen background. */
         const val LIGHT_CARD_ALPHA = 0.94f
-        const val DARK_CARD_ALPHA = 0.92f
+        const val DARK_CARD_ALPHA = 0.90f
 
         /** Translucent alpha for modal dialogs. */
-        const val LIGHT_DIALOG_ALPHA = 0.95f
+        const val LIGHT_DIALOG_ALPHA = 0.96f
         const val DARK_DIALOG_ALPHA = 0.94f
+
+        /** Hairline border alpha used when real blur is active. */
+        const val BORDER_BLUR_ALPHA = 0.42f
+
+        /** Extra border alpha added in the no-blur fallback to keep the hairline crisp. */
+        const val BORDER_FALLBACK_BOOST = 0.16f
 
         /** Pure helper (unit-testable) deciding whether real blur may be used. */
         fun resolveBlurEnabled(animationsEnabled: Boolean, sdkInt: Int): Boolean =
@@ -75,6 +84,18 @@ data class SurfaceEffects(
             sdkInt: Int,
             crossWindowBlurEnabled: Boolean,
         ): Boolean = resolveBlurEnabled(animationsEnabled, sdkInt) && crossWindowBlurEnabled
+
+        /**
+         * Full runtime gate including the user's opt-in [windowBlurEnabled] setting.
+         * Pure so it can be exercised on the JVM without a device or compositor.
+         */
+        fun resolveBlurEnabled(
+            animationsEnabled: Boolean,
+            sdkInt: Int,
+            crossWindowBlurEnabled: Boolean,
+            windowBlurEnabled: Boolean,
+        ): Boolean = resolveBlurEnabled(animationsEnabled, sdkInt, crossWindowBlurEnabled) &&
+            windowBlurEnabled
 
         /** Pure helper for window-level backdrop blur availability. */
         fun resolveWindowBackdropBlurEnabled(
@@ -128,12 +149,30 @@ data class SurfaceEffects(
         fun cardAlpha(isDark: Boolean): Float =
             if (isDark) DARK_CARD_ALPHA else LIGHT_CARD_ALPHA
 
-        fun dialogAlpha(isDark: Boolean): Float =
-            if (isDark) DARK_DIALOG_ALPHA else LIGHT_DIALOG_ALPHA
+        fun dialogAlpha(isDark: Boolean, blurActive: Boolean = false): Float {
+            val base = if (isDark) DARK_DIALOG_ALPHA else LIGHT_DIALOG_ALPHA
+            // Frosted glass needs less tonal wash: real window blur does the heavy lifting.
+            return if (blurActive) base - 0.10f else base
+        }
 
-        private fun defaultBlurEnabled(): Boolean =
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
+        /**
+         * Resolves a hairline border alpha for the current blur state. With real blur
+         * active the frosted surface already separates foreground from content, so the
+         * border stays light; in the no-blur fallback the tonal wash is more opaque, so
+         * the hairline is strengthened to stay crisp.
+         */
+        fun resolveBorderAlpha(baseAlpha: Float, blurActive: Boolean): Float {
+            val safe = if (baseAlpha.isNaN() || baseAlpha.isInfinite()) {
+                BORDER_BLUR_ALPHA
+            } else {
+                baseAlpha
+            }
+            return if (blurActive) {
+                safe.coerceIn(0f, 1f)
+            } else {
+                (safe + BORDER_FALLBACK_BOOST).coerceIn(0f, 1f)
+            }
+        }
     }
 }
 
@@ -141,14 +180,12 @@ data class SurfaceEffects(
 val LocalSurfaceEffects = staticCompositionLocalOf { SurfaceEffects.Default }
 
 /**
- * Reusable frosted/translucent bar or overlay container.
+ * Reusable translucent tonal bar or overlay container.
  *
- * On Android 12+ with runtime blur/effects available it paints a genuinely translucent
- * tonal wash over a real blurred content layer (Compose `Modifier.blur` / `RenderEffect`)
- * and combines with the window backdrop blur driven by [WindowBackdropBlurEffect]. On
- * API 28–30, when the blur compositor is unavailable, or when the user disables animation
- * / surface effects, it falls back to a high-contrast *translucent* tonal surface
- * (`alpha < 1f`) with the same subtle hairline border — never an opaque box.
+ * The app renders crisp, high-contrast translucent tonal surfaces (`alpha < 1f`) with a
+ * hairline border — never an opaque box, never a decorative glow wash and never a forced
+ * blur pass. If a caller explicitly opts into real blur via [LocalSurfaceEffects], the
+ * lower-alpha tonal layer is still painted as a clean translucent surface.
  *
  * @param containerColor translucent tonal base used when blur is active
  * @param solidContainerColor translucent tonal fallback used when blur is unavailable
@@ -161,9 +198,9 @@ fun FrostedSurface(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     solidContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
-    borderColor: Color? = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
-    blurRadius: Dp = LocalSurfaceEffects.current.blurRadius,
-    showGlow: Boolean = true,
+    borderColor: Color? = MaterialTheme.colorScheme.outlineVariant.copy(
+        alpha = SurfaceEffects.BORDER_BLUR_ALPHA,
+    ),
     accentBorder: Boolean = false,
     accentWidth: Dp = 1.dp,
     accentIntensity: Float = 1f,
@@ -172,7 +209,7 @@ fun FrostedSurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val effects = LocalSurfaceEffects.current
-    val blurActive = effects.blurEnabled
+    val blurActive = effects.hasRealBackdropBlur
     val scheme = MaterialTheme.colorScheme
     val isDark = scheme.surface.luminance() < 0.5f
     val baseColor = if (blurActive) containerColor else solidContainerColor
@@ -191,31 +228,14 @@ fun FrostedSurface(
             blurScrimAlpha = effects.scrimAlpha,
         )
     }
-    val glowPrimary = scheme.primaryContainer
-    val glowSecondary = scheme.tertiaryContainer
-    val resolvedBorder = borderColor ?: scheme.outlineVariant.copy(alpha = 0.34f)
+    val baseBorder = borderColor ?: scheme.outlineVariant.copy(alpha = SurfaceEffects.BORDER_BLUR_ALPHA)
+    val resolvedBorder = baseBorder.copy(
+        alpha = SurfaceEffects.resolveBorderAlpha(baseBorder.alpha, blurActive),
+    )
 
     Box(
         modifier = modifier.clip(shape),
     ) {
-        if (blurActive && showGlow) {
-            Canvas(
-                modifier = Modifier
-                    .matchParentSize()
-                    .platformBlur(blurRadius, enabled = blurActive),
-            ) {
-                drawCircle(
-                    color = glowPrimary.copy(alpha = 0.55f),
-                    radius = size.maxDimension * 0.55f,
-                    center = Offset(size.width * 0.15f, size.height * 0.25f),
-                )
-                drawCircle(
-                    color = glowSecondary.copy(alpha = 0.35f),
-                    radius = size.maxDimension * 0.45f,
-                    center = Offset(size.width * 0.85f, size.height * 0.9f),
-                )
-            }
-        }
         // Genuine translucent tonal scrim. Because it is drawn with alpha < 1f, the
         // underlying scrolling content/media remains perceptible through the surface.
         Box(

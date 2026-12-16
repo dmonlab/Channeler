@@ -151,14 +151,13 @@ fun CatalogThreadCard(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
+                    BadgeChip(
+                        text = stringResource(R.string.thread_post_number, thread.threadId),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textStyle = LocalAppTextStyles.current.postNumber,
+                    )
                 }
-                Spacer(Modifier.height(6.dp))
-                BadgeChip(
-                    text = stringResource(R.string.thread_post_number, thread.threadId),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textStyle = LocalAppTextStyles.current.postNumber,
-                )
             }
         }
     }
@@ -360,7 +359,7 @@ private fun CatalogThumbnail(
         if (overlayBadge != null) {
             BadgeChip(
                 text = overlayBadge,
-                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
                 containerColor = Color.Black.copy(alpha = 0.65f),
                 contentColor = Color.White,
             )

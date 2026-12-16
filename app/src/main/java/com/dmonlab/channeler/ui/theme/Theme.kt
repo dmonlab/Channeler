@@ -48,6 +48,7 @@ fun AppTheme(
     fontSizeScale: Float = AppSettings.DEFAULT_FONT_SCALE,
     animationsEnabled: Boolean = true,
     animationSpeed: Float = AppSettings.DEFAULT_ANIMATION_SPEED,
+    windowBlurEnabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = when (themeMode) {
@@ -86,32 +87,34 @@ fun AppTheme(
             fontScale = baseDensity.fontScale * fontSizeScale,
         )
     }
-    val crossWindowBlurEnabled = rememberCrossWindowBlurEnabled()
     val animationSettings = remember(animationsEnabled, animationSpeed) {
         AnimationSettings(enabled = animationsEnabled, speed = animationSpeed)
     }
     val motionSpecs = remember(animationsEnabled, animationSpeed) {
         MotionSpecs(enabled = animationsEnabled, speed = animationSpeed)
     }
-    val surfaceEffects = remember(animationsEnabled, crossWindowBlurEnabled) {
-        val blurEnabled = SurfaceEffects.resolveBlurEnabled(
+    // Real blur is opt-in and requires Android 12+. Content-layer blur (RenderEffect,
+    // used by the media viewer) only needs the SDK gate; window backdrop blur (dialogs)
+    // additionally needs a compositor that reports cross-window blur as enabled. When any
+    // gate fails every translucent surface falls back to its crisp tonal layer.
+    val crossWindowBlurEnabled = rememberCrossWindowBlurEnabled()
+    val surfaceEffects = remember(animationsEnabled, windowBlurEnabled, crossWindowBlurEnabled) {
+        val blurEnabled = windowBlurEnabled &&
+            SurfaceEffects.resolveBlurEnabled(
+                animationsEnabled = animationsEnabled,
+                sdkInt = Build.VERSION.SDK_INT,
+            )
+        val windowBackdropBlurEnabled = SurfaceEffects.resolveBlurEnabled(
             animationsEnabled = animationsEnabled,
             sdkInt = Build.VERSION.SDK_INT,
             crossWindowBlurEnabled = crossWindowBlurEnabled,
+            windowBlurEnabled = windowBlurEnabled,
         )
         SurfaceEffects(
             blurEnabled = blurEnabled,
-            windowBackdropBlurEnabled = SurfaceEffects.resolveWindowBackdropBlurEnabled(
-                animationsEnabled = animationsEnabled,
-                sdkInt = Build.VERSION.SDK_INT,
-                crossWindowBlurEnabled = crossWindowBlurEnabled,
-            ),
+            windowBackdropBlurEnabled = windowBackdropBlurEnabled,
         )
     }
-    WindowBackdropBlurEffect(
-        enabled = surfaceEffects.windowBackdropBlurEnabled,
-        radius = surfaceEffects.blurRadius,
-    )
 
     CompositionLocalProvider(
         LocalDensity provides density,

@@ -44,6 +44,7 @@ data class AppSettings(
     val fontSizeScale: Float = DEFAULT_FONT_SCALE,
     val animationsEnabled: Boolean = true,
     val animationSpeed: Float = DEFAULT_ANIMATION_SPEED,
+    val windowBlurEnabled: Boolean = true,
     val videoMutedByDefault: Boolean = true,
     val showNsfwToggleOnHome: Boolean = true,
     val showNsfwBoards: Boolean = true,

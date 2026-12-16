@@ -17,6 +17,7 @@ class AppSettingsTest {
         assertEquals(1f, settings.fontSizeScale)
         assertTrue(settings.animationsEnabled)
         assertEquals(1f, settings.animationSpeed)
+        assertTrue(settings.windowBlurEnabled)
         assertTrue(settings.videoMutedByDefault)
         assertTrue(settings.showNsfwToggleOnHome)
         assertTrue(settings.showNsfwBoards)

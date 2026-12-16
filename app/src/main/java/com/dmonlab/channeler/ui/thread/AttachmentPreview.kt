@@ -153,7 +153,7 @@ fun AttachmentPreview(
                     BadgeChip(
                         text = stringResource(R.string.badge_saved),
                         modifier = Modifier
-                            .align(Alignment.TopStart)
+                            .align(Alignment.BottomStart)
                             .padding(4.dp),
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.9f),
                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,

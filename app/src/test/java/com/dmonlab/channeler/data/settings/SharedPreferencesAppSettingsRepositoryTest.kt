@@ -27,6 +27,7 @@ class SharedPreferencesAppSettingsRepositoryTest {
         repository.setFontScale(1.2f)
         repository.setAnimationsEnabled(false)
         repository.setAnimationSpeed(2f)
+        repository.setWindowBlurEnabled(false)
         repository.setVideoMutedByDefault(false)
         repository.setShowNsfwToggleOnHome(false)
         repository.setShowNsfwBoards(false)
@@ -42,6 +43,7 @@ class SharedPreferencesAppSettingsRepositoryTest {
         assertEquals(1.2f, live.fontSizeScale, 0.0001f)
         assertFalse(live.animationsEnabled)
         assertEquals(2f, live.animationSpeed, 0.0001f)
+        assertFalse(live.windowBlurEnabled)
         assertFalse(live.videoMutedByDefault)
         assertFalse(live.showNsfwToggleOnHome)
         assertFalse(live.showNsfwBoards)
@@ -129,6 +131,7 @@ class SharedPreferencesAppSettingsRepositoryTest {
         repository.setFontScale(1.4f)
         repository.setAnimationsEnabled(false)
         repository.setAnimationSpeed(0.5f)
+        repository.setWindowBlurEnabled(false)
         repository.setVideoMutedByDefault(false)
         repository.setDownloadSubfolder("Pics")
 
@@ -142,6 +145,7 @@ class SharedPreferencesAppSettingsRepositoryTest {
         assertEquals(AppSettings.DEFAULT_FONT_SCALE, settings.fontSizeScale, 0.0001f)
         assertTrue(settings.animationsEnabled)
         assertEquals(AppSettings.DEFAULT_ANIMATION_SPEED, settings.animationSpeed, 0.0001f)
+        assertTrue(settings.windowBlurEnabled)
         // Non-appearance preferences stay untouched.
         assertFalse(settings.videoMutedByDefault)
         assertEquals("Pics", settings.downloadSubfolder)

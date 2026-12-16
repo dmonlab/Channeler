@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
  */
 object MediaViewerLayout {
     /** Minimum clearance above the viewer controls so snackbars never cover them. */
-    const val SnackbarBottomClearanceDp = 140f
+    const val SnackbarBottomClearanceDp = 168f
 
     fun snackbarBottomPadding(): Dp = SnackbarBottomClearanceDp.dp
 
@@ -26,11 +26,21 @@ object MediaViewerLayout {
     val OverlayHorizontalPadding: Dp = 12.dp
 
     /**
-     * Alpha for the black media viewer overlay scrim. Strictly translucent in both blur
-     * and fallback modes so the media stays perceptible behind the controls.
+     * Alpha for the dark media viewer overlay chrome. Strictly translucent in both the
+     * optimized and crisp fallback modes so the media stays perceptible behind the
+     * controls without turning into a heavy black scrim.
      */
     fun overlayScrimAlpha(blurActive: Boolean): Float =
-        if (blurActive) 0.56f else 0.74f
+        if (blurActive) 0.50f else 0.68f
+
+    /**
+     * Translucent dark backdrop behind edge-to-edge media pages. Kept below fully opaque
+     * so the viewer never paints an opaque black backing layer over the app shell. When
+     * the shell behind is genuinely blurred (Android 12+) the backdrop can be lighter
+     * because the blur does the heavy lifting.
+     */
+    fun viewerBackdropAlpha(blurActive: Boolean): Float =
+        if (blurActive) 0.72f else 0.88f
 }
 
 /**
