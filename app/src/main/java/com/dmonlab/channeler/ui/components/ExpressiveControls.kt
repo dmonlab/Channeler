@@ -2,6 +2,7 @@ package com.dmonlab.channeler.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,6 +23,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -39,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -51,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
+import com.dmonlab.channeler.ui.theme.FrostedSurface
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import com.dmonlab.channeler.ui.theme.ambientAccentBorder
 
@@ -74,7 +79,7 @@ fun <T> PillSegmentedSelector(
         modifier = modifier
             .fillMaxWidth()
             .clip(ExpressiveShapes.pill)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f))
             .padding(4.dp)
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -254,9 +259,9 @@ fun ExpressiveSearchField(
     val shape = ExpressiveShapes.input
     val containerColor by animateColorAsState(
         targetValue = if (focused) {
-            MaterialTheme.colorScheme.surfaceContainer
+            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f)
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f)
         },
         animationSpec = motion.smooth(),
         label = "searchFieldContainer",
@@ -321,6 +326,8 @@ fun ExpressiveSnackbar(
 ) {
     val shape = ExpressiveShapes.floatingBar
     val scheme = MaterialTheme.colorScheme
+    val isDark = scheme.surface.luminance() < 0.5f
+    val snackbarAlpha = if (isDark) 0.88f else 0.90f
     Box(
         modifier = modifier
             .padding(horizontal = 12.dp)
@@ -329,8 +336,9 @@ fun ExpressiveSnackbar(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = shape,
-            color = scheme.inverseSurface,
+            color = scheme.inverseSurface.copy(alpha = snackbarAlpha),
             contentColor = scheme.inverseOnSurface,
+            tonalElevation = 0.dp,
         ) {
             Row(
                 modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
@@ -384,5 +392,53 @@ fun ExpressiveSnackbar(
                     ),
                 ),
         )
+    }
+}
+
+
+/**
+ * Translucent, blurred floating refresh control used by Catalog and Thread screens.
+ *
+ * It uses the shared [FrostedSurface] pipeline so it gets real blur on Android 12+ (when
+ * available) and a high-contrast translucent tonal fallback everywhere else, and reserves
+ * a 52 dp touch target that matches [FloatingRefreshLayout.ButtonSize].
+ */
+@Composable
+fun FloatingRefreshButton(
+    onClick: () -> Unit,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+) {
+    val shape = ExpressiveShapes.pill
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = modifier
+            .size(FloatingRefreshLayout.ButtonSize)
+            .clip(shape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        FrostedSurface(
+            modifier = Modifier.fillMaxSize(),
+            shape = shape,
+            containerColor = scheme.primaryContainer,
+            solidContainerColor = scheme.primaryContainer,
+            contentColor = scheme.onPrimaryContainer,
+            borderColor = scheme.onPrimaryContainer.copy(alpha = 0.18f),
+            showGlow = true,
+            accentBorder = true,
+            accentIntensity = 0.7f,
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Refresh,
+                    contentDescription = contentDescription,
+                    tint = scheme.onPrimaryContainer,
+                )
+            }
+        }
     }
 }

@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -69,6 +70,7 @@ import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.FrostedSurface
 import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
+import com.dmonlab.channeler.ui.theme.LocalSurfaceEffects
 import kotlinx.coroutines.delay
 
 /**
@@ -176,6 +178,7 @@ private fun VideoPlayerContent(
     val source = item.playbackUrl
     val motion = LocalMotionSpecs.current
     val styles = LocalAppTextStyles.current
+    val surfaceEffects = LocalSurfaceEffects.current
     val currentOnToggleControls by rememberUpdatedState(onToggleControls)
 
     val exoPlayer = remember(source) {
@@ -418,10 +421,14 @@ private fun VideoPlayerContent(
                 FrostedSurface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = barShape,
-                    containerColor = Color.Black.copy(alpha = 0.30f),
-                    solidContainerColor = Color.Black.copy(alpha = 0.74f),
+                    containerColor = Color.Black.copy(
+                        alpha = MediaViewerLayout.overlayScrimAlpha(surfaceEffects.blurEnabled),
+                    ),
+                    solidContainerColor = Color.Black.copy(
+                        alpha = MediaViewerLayout.overlayScrimAlpha(blurActive = false),
+                    ),
                     contentColor = Color.White,
-                    borderColor = null,
+                    borderColor = Color.White.copy(alpha = 0.16f),
                     showGlow = false,
                     accentBorder = true,
                     accentWidth = 1.dp,
@@ -475,27 +482,15 @@ private fun VideoPlayerContent(
                                 )
                             }
                             Text(
-                                text = formatDuration(displayedPosition),
+                                text = "${formatDuration(displayedPosition)} / " +
+                                    formatDuration(durationMs),
                                 style = styles.metadata,
                                 color = Color.White,
                                 maxLines = 1,
                                 softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
                             )
-                            Text(
-                                text = " / ",
-                                style = styles.metadata,
-                                color = Color.White.copy(alpha = 0.7f),
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                            Text(
-                                text = formatDuration(durationMs),
-                                style = styles.metadata,
-                                color = Color.White,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                            Spacer(Modifier.weight(1f))
                             IconButton(onClick = onToggleMute) {
                                 Icon(
                                     imageVector = if (isMuted) {

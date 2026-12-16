@@ -1,5 +1,6 @@
 package com.dmonlab.channeler.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -27,18 +28,25 @@ fun BadgeChip(
     textStyle: TextStyle = MaterialTheme.typography.labelSmall,
     maxLines: Int = 1,
 ) {
+    val translucentContainer = if (containerColor.alpha >= 0.999f) {
+        containerColor.copy(alpha = 0.94f)
+    } else {
+        containerColor
+    }
     Surface(
         modifier = modifier,
         shape = ExpressiveShapes.pill,
-        color = containerColor,
+        color = translucentContainer,
         contentColor = contentColor,
+        border = BorderStroke(1.dp, contentColor.copy(alpha = 0.14f)),
+        tonalElevation = 0.dp,
     ) {
         Text(
             text = text,
             style = textStyle,
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
         )
     }
 }
@@ -55,7 +63,7 @@ fun ThreadBadgeRow(
     if (!isSticky && !isClosed && !isArchived) return
     FlowRow(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (isSticky) {

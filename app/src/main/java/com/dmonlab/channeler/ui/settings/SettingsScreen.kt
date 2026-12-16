@@ -14,6 +14,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,7 +40,6 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -74,6 +75,7 @@ import com.dmonlab.channeler.data.settings.AppSettings
 import com.dmonlab.channeler.data.settings.LayoutType
 import com.dmonlab.channeler.data.settings.ThemeMode
 import com.dmonlab.channeler.data.settings.ThemePalette
+import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
 import com.dmonlab.channeler.ui.components.ExpressiveFilterChip
 import com.dmonlab.channeler.ui.components.ExpressiveSectionCard
 import com.dmonlab.channeler.ui.components.ExpressiveSwitch
@@ -801,6 +803,7 @@ private fun SettingsChipRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DownloadFolderSection(
     settings: AppSettings,
@@ -829,19 +832,19 @@ private fun DownloadFolderSection(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
         )
         Spacer(Modifier.height(8.dp))
-        Row(
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             FilledTonalButton(onClick = onChooseFolder) {
-                Text(stringResource(R.string.settings_choose_folder))
+                Text(stringResource(R.string.settings_choose_folder), maxLines = 1)
             }
             if (settings.hasCustomDownloadFolder) {
                 TextButton(onClick = onClearFolder) {
-                    Text(stringResource(R.string.settings_clear_folder))
+                    Text(stringResource(R.string.settings_clear_folder), maxLines = 1)
                 }
             }
         }
@@ -871,10 +874,8 @@ private fun BoardsVisibilityDialog(
     onShowAllBoards: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    ExpressiveAlertDialog(
         onDismissRequest = onDismiss,
-        shape = ExpressiveShapes.dialog,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
             Text(
                 text = stringResource(R.string.settings_boards_dialog_title),
@@ -892,7 +893,7 @@ private fun BoardsVisibilityDialog(
                 TextButton(onClick = onShowAllBoards) {
                     Text(stringResource(R.string.settings_show_all_boards))
                 }
-                LazyColumn(modifier = Modifier.heightIn(max = 400.dp)) {
+                LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
                     items(boards, key = { board -> board.code }) { board ->
                         val code = board.code.trim().trim('/').lowercase()
                         val visible = code !in hiddenBoardCodes

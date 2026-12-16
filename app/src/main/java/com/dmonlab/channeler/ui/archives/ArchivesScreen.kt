@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -51,6 +50,7 @@ import com.dmonlab.channeler.data.archive.ArchivedThread
 import com.dmonlab.channeler.data.archive.ArchivedThreadStatus
 import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.EmptyState
+import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.ExpressiveSwitch
 import com.dmonlab.channeler.ui.components.PillSegmentedSelector
@@ -193,10 +193,8 @@ fun ArchivesScreen(
         }
 
         uiState.pendingDelete?.let { thread ->
-            AlertDialog(
+            ExpressiveAlertDialog(
                 onDismissRequest = onDeleteDismiss,
-                shape = ExpressiveShapes.dialog,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 title = { Text(stringResource(R.string.archives_delete_title)) },
                 text = {
                     Text(

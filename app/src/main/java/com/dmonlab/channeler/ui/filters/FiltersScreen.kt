@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -65,6 +64,7 @@ import com.dmonlab.channeler.data.filter.FilterRuleValidator
 import com.dmonlab.channeler.data.filter.FilterValidationError
 import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.EmptyState
+import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.ExpressiveSwitch
 import com.dmonlab.channeler.ui.components.PillSegmentedSelector
@@ -204,10 +204,8 @@ fun FiltersScreen(
         }
 
         uiState.pendingDelete?.let { rule ->
-            AlertDialog(
+            ExpressiveAlertDialog(
                 onDismissRequest = onDismissDelete,
-                shape = ExpressiveShapes.dialog,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 title = { Text(stringResource(R.string.filters_delete_title)) },
                 text = { Text(stringResource(R.string.filters_delete_message, rule.name)) },
                 confirmButton = {
@@ -431,10 +429,8 @@ private fun FilterEditorDialog(
 ) {
     val fieldOptions = FilterField.entries.map { field -> field to filterFieldLabel(field) }
     val scheme = MaterialTheme.colorScheme
-    AlertDialog(
+    ExpressiveAlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
-        shape = ExpressiveShapes.dialog,
-        containerColor = scheme.surfaceContainerHigh,
         title = {
             Text(
                 text = stringResource(
@@ -450,7 +446,7 @@ private fun FilterEditorDialog(
         text = {
             Column(
                 modifier = Modifier
-                    .heightIn(max = 480.dp)
+                    .heightIn(max = 360.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {

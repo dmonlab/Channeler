@@ -86,20 +86,32 @@ fun AppTheme(
             fontScale = baseDensity.fontScale * fontSizeScale,
         )
     }
+    val crossWindowBlurEnabled = rememberCrossWindowBlurEnabled()
     val animationSettings = remember(animationsEnabled, animationSpeed) {
         AnimationSettings(enabled = animationsEnabled, speed = animationSpeed)
     }
     val motionSpecs = remember(animationsEnabled, animationSpeed) {
         MotionSpecs(enabled = animationsEnabled, speed = animationSpeed)
     }
-    val surfaceEffects = remember(animationsEnabled) {
+    val surfaceEffects = remember(animationsEnabled, crossWindowBlurEnabled) {
+        val blurEnabled = SurfaceEffects.resolveBlurEnabled(
+            animationsEnabled = animationsEnabled,
+            sdkInt = Build.VERSION.SDK_INT,
+            crossWindowBlurEnabled = crossWindowBlurEnabled,
+        )
         SurfaceEffects(
-            blurEnabled = SurfaceEffects.resolveBlurEnabled(
+            blurEnabled = blurEnabled,
+            windowBackdropBlurEnabled = SurfaceEffects.resolveWindowBackdropBlurEnabled(
                 animationsEnabled = animationsEnabled,
                 sdkInt = Build.VERSION.SDK_INT,
+                crossWindowBlurEnabled = crossWindowBlurEnabled,
             ),
         )
     }
+    WindowBackdropBlurEffect(
+        enabled = surfaceEffects.windowBackdropBlurEnabled,
+        radius = surfaceEffects.blurRadius,
+    )
 
     CompositionLocalProvider(
         LocalDensity provides density,

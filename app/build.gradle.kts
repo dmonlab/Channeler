@@ -1,3 +1,4 @@
+import java.io.File
 import java.util.Properties
 
 plugins {
@@ -14,21 +15,23 @@ android {
         applicationId = "com.dmonlab.channeler"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1.0-beta.1"
     }
 
-    // Optional release signing: create `keystore.properties` in the project root with
-    // storeFile, storePassword, keyAlias and keyPassword to sign release builds. When it
-    // is absent, release builds stay unsigned (debug builds are unaffected).
-    val keystorePropertiesFile = rootProject.file("keystore.properties")
+    // Optional release signing: `keystore.properties` is kept outside the repo at
+    // ~/.android-keystores/keystore.properties (falling back to the project root for
+    // local convenience). It holds storeFile, storePassword, keyAlias and keyPassword.
+    // When it is absent, release builds stay unsigned (debug builds are unaffected).
+    val keystorePropertiesFile = listOf(
+        File(System.getProperty("user.home"), ".android-keystores/keystore.properties"),
+        rootProject.file("keystore.properties"),
+    ).firstOrNull { it.exists() }
     val keystoreProperties = Properties().apply {
-        if (keystorePropertiesFile.exists()) {
-            keystorePropertiesFile.inputStream().use { load(it) }
-        }
+        keystorePropertiesFile?.let { file -> file.inputStream().use { load(it) } }
     }
     signingConfigs {
-        if (keystorePropertiesFile.exists()) {
+        if (keystorePropertiesFile != null) {
             create("release") {
                 storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
                 storePassword = keystoreProperties.getProperty("storePassword")
@@ -45,7 +48,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            if (keystorePropertiesFile.exists()) {
+            if (keystorePropertiesFile != null) {
                 signingConfig = signingConfigs.getByName("release")
             }
         }

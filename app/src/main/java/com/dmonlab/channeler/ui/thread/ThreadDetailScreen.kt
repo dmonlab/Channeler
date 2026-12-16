@@ -15,13 +15,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -59,8 +57,11 @@ import com.dmonlab.channeler.domain.filter.PostFilterState
 import com.dmonlab.channeler.domain.filter.ThreadFilterResolver
 import com.dmonlab.channeler.ui.components.EmptyState
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
+import com.dmonlab.channeler.ui.components.FloatingRefreshButton
+import com.dmonlab.channeler.ui.components.FloatingRefreshLayout
 import com.dmonlab.channeler.ui.components.UiNotice
 import com.dmonlab.channeler.ui.components.animateOrJumpToItem
+import com.dmonlab.channeler.ui.components.refreshContentBottomPadding
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.LocalAnimationSettings
@@ -341,7 +342,7 @@ fun ThreadDetailScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 8.dp),
+                .padding(bottom = FloatingRefreshLayout.SnackbarBottomPadding),
         ) { data ->
             ExpressiveSnackbar(data = data)
         }
@@ -389,6 +390,7 @@ private fun ThreadContent(
     val hiddenCount = filteredPosts.count { it.isHidden }
     val collapsedCount = filteredPosts.count { it.isCollapsed }
 
+    val bottomPadding = refreshContentBottomPadding()
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -397,7 +399,12 @@ private fun ThreadContent(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(
+                start = 12.dp,
+                end = 12.dp,
+                top = 8.dp,
+                bottom = bottomPadding,
+            ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(key = "thread_archive_bar") {
@@ -482,20 +489,13 @@ private fun ThreadContent(
             state = pullState,
             modifier = Modifier.align(Alignment.TopCenter),
         )
-        SmallFloatingActionButton(
+        FloatingRefreshButton(
             onClick = onRefresh,
+            contentDescription = stringResource(R.string.thread_refresh),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(16.dp),
-            shape = ExpressiveShapes.pill,
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Refresh,
-                contentDescription = stringResource(R.string.thread_refresh),
-            )
-        }
+                .padding(FloatingRefreshLayout.EdgeMargin),
+        )
     }
 }
 

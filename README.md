@@ -2,7 +2,7 @@
 
 An open-source, read-only Android 4chan reader, content filter and thread-archive app
 built with Kotlin, Jetpack Compose and Material 3. The application id / package is
-`com.dmonlab.channeler`, display name **Channeler**, version `1.0` (versionCode `1`).
+`com.dmonlab.channeler`, display name **Channeler**, version `1.1.0-beta.1` (versionCode `2`).
 
 Milestone 1 delivered the app shell: a Material 3 theme with Android 12+ dynamic
 colors, a responsive navigation shell (bottom bar on compact screens, navigation rail on
@@ -72,10 +72,11 @@ gradle -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UT
   :app:testDebugUnitTest :app:assembleDebug
 ```
 
-Release signing is optional and non-breaking: create `keystore.properties` in the
-project root with `storeFile`, `storePassword`, `keyAlias` and `keyPassword` to sign
-`assembleRelease`; without it release builds stay unsigned and debug builds are
-unaffected.
+Release signing is optional and non-breaking: place `keystore.properties` at
+`~/.android-keystores/keystore.properties` (outside the repo; the build also falls back
+to the project root) with `storeFile`, `storePassword`, `keyAlias` and `keyPassword` to
+sign `assembleRelease`; without it release builds stay unsigned and debug builds are
+unaffected. Never commit `keystore.properties` or `*.jks`/`*.keystore` files.
 
 ### Open-source & AI-assisted development
 

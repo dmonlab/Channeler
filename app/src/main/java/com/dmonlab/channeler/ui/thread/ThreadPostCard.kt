@@ -5,6 +5,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,7 +30,6 @@ import com.dmonlab.channeler.data.model.AttachmentMetadata
 import com.dmonlab.channeler.data.model.Post
 import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.CommentText
-import com.dmonlab.channeler.ui.components.ThreadBadgeRow
 import com.dmonlab.channeler.ui.components.formatTimestamp
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
@@ -36,6 +37,7 @@ import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 
 /** One post card in the thread view (OP and replies share this layout). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ThreadPostCard(
     post: Post,
@@ -162,9 +164,10 @@ fun ThreadPostCard(
 
         if (post.isSpoiler || post.isSticky || post.isClosed || post.isArchived) {
             Spacer(Modifier.height(6.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (post.isSpoiler) {
                     BadgeChip(
@@ -173,11 +176,23 @@ fun ThreadPostCard(
                         contentColor = scheme.onErrorContainer,
                     )
                 }
-                ThreadBadgeRow(
-                    isSticky = post.isSticky,
-                    isClosed = post.isClosed,
-                    isArchived = post.isArchived,
-                )
+                if (post.isSticky) {
+                    BadgeChip(text = stringResource(R.string.badge_sticky))
+                }
+                if (post.isClosed) {
+                    BadgeChip(
+                        text = stringResource(R.string.badge_closed),
+                        containerColor = scheme.errorContainer,
+                        contentColor = scheme.onErrorContainer,
+                    )
+                }
+                if (post.isArchived) {
+                    BadgeChip(
+                        text = stringResource(R.string.badge_archived),
+                        containerColor = scheme.tertiaryContainer,
+                        contentColor = scheme.onTertiaryContainer,
+                    )
+                }
             }
         }
 
@@ -272,13 +287,13 @@ private fun PostHeader(post: Post) {
             }
         }
     }
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(5.dp))
     val postNumber = stringResource(R.string.thread_post_number, post.postId)
     val dateText = post.dateText ?: formatTimestamp(post.timestampSeconds)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (dateText.isNotBlank()) {
             Text(

@@ -3,6 +3,8 @@ package com.dmonlab.channeler.ui.catalog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,7 +32,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -58,7 +59,10 @@ import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.EmptyState
 import com.dmonlab.channeler.ui.components.ExpressiveSearchField
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
+import com.dmonlab.channeler.ui.components.FloatingRefreshButton
+import com.dmonlab.channeler.ui.components.FloatingRefreshLayout
 import com.dmonlab.channeler.ui.components.UiNotice
+import com.dmonlab.channeler.ui.components.refreshContentBottomPadding
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.FrostedSurface
 import com.dmonlab.channeler.ui.theme.LocalAppSettings
@@ -208,7 +212,7 @@ fun CatalogScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 8.dp),
+                .padding(bottom = FloatingRefreshLayout.SnackbarBottomPadding),
         ) { data ->
             ExpressiveSnackbar(data = data)
         }
@@ -256,18 +260,19 @@ private fun CatalogHeader(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CatalogSortRow(
     uiState: CatalogUiState,
     onSortSelected: (CatalogSort) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Row(
+    FlowRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Box {
             AssistChip(
@@ -318,9 +323,8 @@ private fun CatalogSortRow(
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
         Column(
-            horizontalAlignment = Alignment.End,
+            horizontalAlignment = Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             BadgeChip(
@@ -366,10 +370,11 @@ private fun CatalogGrid(
     } else {
         GridCells.Adaptive(minSize = 168.dp)
     }
+    val bottomPadding = refreshContentBottomPadding()
     val contentPadding = if (layoutType == LayoutType.LIST) {
-        PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 96.dp)
+        PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = bottomPadding)
     } else {
-        PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp)
+        PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = bottomPadding)
     }
 
     LaunchedEffect(pullState.isRefreshing) {
@@ -411,19 +416,12 @@ private fun CatalogGrid(
             state = pullState,
             modifier = Modifier.align(Alignment.TopCenter),
         )
-        SmallFloatingActionButton(
+        FloatingRefreshButton(
             onClick = onRefresh,
+            contentDescription = stringResource(R.string.catalog_refresh),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(16.dp),
-            shape = ExpressiveShapes.pill,
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Refresh,
-                contentDescription = stringResource(R.string.catalog_refresh),
-            )
-        }
+                .padding(FloatingRefreshLayout.EdgeMargin),
+        )
     }
 }

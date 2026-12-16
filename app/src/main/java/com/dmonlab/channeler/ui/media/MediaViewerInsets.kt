@@ -8,6 +8,30 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/**
+ * Pure layout constants for the full-screen media viewer overlays. Kept outside Compose
+ * so the spacing logic can be JVM unit-tested.
+ */
+object MediaViewerLayout {
+    /** Minimum clearance above the viewer controls so snackbars never cover them. */
+    const val SnackbarBottomClearanceDp = 140f
+
+    fun snackbarBottomPadding(): Dp = SnackbarBottomClearanceDp.dp
+
+    /** Horizontal/vertical breathing room shared by top and bottom overlay bars. */
+    val OverlayEdgePadding: Dp = 8.dp
+    val OverlayHorizontalPadding: Dp = 12.dp
+
+    /**
+     * Alpha for the black media viewer overlay scrim. Strictly translucent in both blur
+     * and fallback modes so the media stays perceptible behind the controls.
+     */
+    fun overlayScrimAlpha(blurActive: Boolean): Float =
+        if (blurActive) 0.56f else 0.74f
+}
 
 /**
  * Safe-area insets for the full-screen media viewer overlays.

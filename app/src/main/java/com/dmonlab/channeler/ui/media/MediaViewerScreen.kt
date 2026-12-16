@@ -70,6 +70,7 @@ import com.dmonlab.channeler.ui.theme.FrostedSurface
 import com.dmonlab.channeler.ui.theme.LocalAppSettings
 import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
+import com.dmonlab.channeler.ui.theme.LocalSurfaceEffects
 import com.dmonlab.channeler.ui.theme.ambientAccentBorder
 
 /**
@@ -247,7 +248,7 @@ fun MediaViewerScreen(
                 .windowInsetsPadding(
                     viewerInsets.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
                 )
-                .padding(bottom = 96.dp),
+                .padding(bottom = MediaViewerLayout.snackbarBottomPadding()),
         ) { data ->
             ExpressiveSnackbar(data = data)
         }
@@ -281,6 +282,8 @@ private fun MediaViewerTopBar(
     val scheme = MaterialTheme.colorScheme
     val shape = ExpressiveShapes.floatingBar
     val viewerInsets = mediaViewerSafeInsets()
+    val effects = LocalSurfaceEffects.current
+    val overlayAlpha = MediaViewerLayout.overlayScrimAlpha(effects.blurEnabled)
 
     val statusText = when (singleState?.status) {
         SingleDownloadStatus.IN_PROGRESS -> singleState.progress?.let { progress ->
@@ -320,10 +323,12 @@ private fun MediaViewerTopBar(
         FrostedSurface(
             modifier = Modifier.fillMaxWidth(),
             shape = shape,
-            containerColor = Color.Black.copy(alpha = 0.30f),
-            solidContainerColor = Color.Black.copy(alpha = 0.74f),
+            containerColor = Color.Black.copy(alpha = overlayAlpha),
+            solidContainerColor = Color.Black.copy(
+                alpha = MediaViewerLayout.overlayScrimAlpha(blurActive = false),
+            ),
             contentColor = Color.White,
-            borderColor = null,
+            borderColor = Color.White.copy(alpha = 0.16f),
             showGlow = false,
             accentBorder = true,
             accentWidth = 1.dp,

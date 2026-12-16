@@ -288,7 +288,7 @@
     <string name="settings_layout_list">List (single column)</string>
     <string name="settings_font_size_value">Font size: %1$d%%</string>
     <string name="settings_animations_enable">Animation effects</string>
-    <string name="settings_animations_help">Turn off to remove transition, fade and scale animations.</string>
+    <string name="settings_animations_help">Turn off to remove transition, fade and scale animations and use translucent tonal surfaces instead of blur (including on devices without blur support).</string>
     <string name="settings_animation_speed_value">Animation speed: %1$.2fx</string>
     <string name="settings_video_audio">Default video audio</string>
     <string name="settings_video_audio_muted">Muted by default</string>
