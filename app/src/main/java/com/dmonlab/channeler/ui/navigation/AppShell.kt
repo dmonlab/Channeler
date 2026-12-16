@@ -60,6 +60,9 @@ import com.dmonlab.channeler.ui.media.MediaViewerScreen
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.FrostedSurface
 import com.dmonlab.channeler.ui.theme.platformBlur
+import dev.chrisbanes.haze.HazeDefaults
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.haze
 
 /** Width at which the shell switches from a bottom bar to a navigation rail. */
 private val MediumWidthBreakpoint = 600.dp
@@ -72,6 +75,9 @@ fun AppShell(
     val downloadViewModel: MediaDownloadViewModel = viewModel(
         factory = MediaDownloadViewModel.factory(),
     )
+    // Shared backdrop-blur source: the shell bars sample the scrolling content captured
+    // here so the translucent top/bottom chrome reads as frosted glass (Android 12+).
+    val hazeState = remember { HazeState() }
     var mediaViewerRequest by remember { mutableStateOf<MediaViewerRequest?>(null) }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -156,6 +162,7 @@ fun AppShell(
                                 }
                             },
                             windowInsets = topBarWindowInsets,
+                            hazeState = hazeState,
                         )
                     },
                     bottomBar = {
@@ -166,6 +173,7 @@ fun AppShell(
                                 onDestinationSelected = { destination ->
                                     navController.navigateToTopLevel(destination)
                                 },
+                                hazeState = hazeState,
                             )
                         }
                     },
@@ -184,6 +192,12 @@ fun AppShell(
                             onMediaClick = { request -> mediaViewerRequest = request },
                             modifier = Modifier
                                 .fillMaxSize()
+                                .haze(
+                                    state = hazeState,
+                                    style = HazeDefaults.style(
+                                        backgroundColor = MaterialTheme.colorScheme.surface,
+                                    ),
+                                )
                                 .padding(start = chromeInsets.start, end = chromeInsets.end),
                         )
                     }
@@ -213,6 +227,7 @@ private fun AppTopBar(
     onNavigateBack: () -> Unit,
     onOpenSettings: () -> Unit,
     windowInsets: WindowInsets,
+    hazeState: HazeState,
 ) {
     val titleContent: @Composable () -> Unit = {
         Text(
@@ -251,6 +266,7 @@ private fun AppTopBar(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         solidContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
+        hazeState = hazeState,
     ) {
         if (canNavigateBack) {
             TopAppBar(
@@ -287,6 +303,7 @@ private fun AppNavigationBar(
     destinations: List<TopLevelDestination>,
     selectedDestination: TopLevelDestination?,
     onDestinationSelected: (TopLevelDestination) -> Unit,
+    hazeState: HazeState,
 ) {
     FrostedSurface(
         modifier = Modifier.fillMaxWidth(),
@@ -294,6 +311,7 @@ private fun AppNavigationBar(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         solidContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
+        hazeState = hazeState,
     ) {
         NavigationBar(
             containerColor = Color.Transparent,

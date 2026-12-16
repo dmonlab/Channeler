@@ -25,6 +25,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.hazeChild
 
 /**
  * User/device-resolved surface effect policy.
@@ -206,10 +209,11 @@ fun FrostedSurface(
     accentIntensity: Float = 1f,
     accentColors: List<Color>? = null,
     containerAlpha: Float? = null,
+    hazeState: HazeState? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val effects = LocalSurfaceEffects.current
-    val blurActive = effects.hasRealBackdropBlur
+    val blurActive = effects.blurEnabled
     val scheme = MaterialTheme.colorScheme
     val isDark = scheme.surface.luminance() < 0.5f
     val baseColor = if (blurActive) containerColor else solidContainerColor
@@ -236,13 +240,32 @@ fun FrostedSurface(
     Box(
         modifier = modifier.clip(shape),
     ) {
-        // Genuine translucent tonal scrim. Because it is drawn with alpha < 1f, the
-        // underlying scrolling content/media remains perceptible through the surface.
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(resolvedColor),
-        )
+        if (hazeState != null && effects.blurEnabled) {
+            // Real frosted-glass backdrop: blur the content scrolling behind this surface
+            // (Android 12+). The tint stays translucent so the blurred content shows
+            // through, while the hairline border below keeps the edge crisp.
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .hazeChild(
+                        state = hazeState,
+                        shape = shape,
+                        style = HazeStyle(
+                            tint = resolvedColor,
+                            blurRadius = effects.blurRadius,
+                            noiseFactor = 0f,
+                        ),
+                    ),
+            )
+        } else {
+            // Genuine translucent tonal scrim. Because it is drawn with alpha < 1f, the
+            // underlying scrolling content/media remains perceptible through the surface.
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(resolvedColor),
+            )
+        }
         CompositionLocalProvider(LocalContentColor provides contentColor) {
             content()
         }

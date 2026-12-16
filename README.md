@@ -1,8 +1,8 @@
-# Channeler — v1.1.0-beta.2
+# Channeler — v1.1.0-beta.3
 
 An open-source, read-only Android 4chan reader, content filter and thread-archive app
 built with Kotlin, Jetpack Compose and Material 3. The application id / package is
-`com.dmonlab.channeler`, display name **Channeler**, version `1.1.0-beta.2` (versionCode `3`).
+`com.dmonlab.channeler`, display name **Channeler**, version `1.1.0-beta.3` (versionCode `4`).
 
 Milestone 1 delivered the app shell: a Material 3 theme with Android 12+ dynamic
 colors, a responsive navigation shell (bottom bar on compact screens, navigation rail on

@@ -1,0 +1,5 @@
+Channeler 1.1.0-beta.3 pre-release.
+
+• Added frosted-glass backdrop blur behind the top bar and navigation bar on Android 12+ (Haze), so scrolling content is genuinely blurred behind the translucent chrome.
+• Kept the crisp translucent fallback on Android 11 and older, plus existing dialog and media-viewer blur.
+• Preserved filters, archives, downloads and read-only board browsing.
