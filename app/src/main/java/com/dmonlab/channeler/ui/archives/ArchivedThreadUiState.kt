@@ -19,6 +19,7 @@ data class ArchivedThreadUiState(
     val filterRules: List<FilterRule> = emptyList(),
     val revealedPostIds: Set<Long> = emptySet(),
     val filteredPosts: List<FilteredPost> = emptyList(),
+    val initialReadIndex: Int? = null,
 ) {
     val isMissing: Boolean get() = !isLoading && thread == null
     val hasPosts: Boolean get() = posts.isNotEmpty()

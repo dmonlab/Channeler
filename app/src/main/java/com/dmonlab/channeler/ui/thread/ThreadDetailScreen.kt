@@ -69,7 +69,9 @@ import com.dmonlab.channeler.ui.media.MediaDownloadViewModel
 import com.dmonlab.channeler.ui.media.MediaViewerRequest
 import com.dmonlab.channeler.ui.media.ThreadMediaDownloadBar
 import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -107,10 +109,13 @@ fun ThreadDetailRoute(
         onToggleWatch = viewModel::toggleWatch,
         onSyncArchive = viewModel::syncArchive,
         onArchiveMessageShown = viewModel::onArchiveMessageShown,
+        onSavePosition = viewModel::saveReadPosition,
+        onMarkPostsViewed = viewModel::markPostsViewed,
         modifier = modifier,
     )
 }
 
+@OptIn(FlowPreview::class)
 @Composable
 fun ThreadDetailScreen(
     uiState: ThreadUiState,
@@ -128,6 +133,8 @@ fun ThreadDetailScreen(
     onToggleWatch: () -> Unit = {},
     onSyncArchive: () -> Unit = {},
     onArchiveMessageShown: () -> Unit = {},
+    onSavePosition: (Int) -> Unit = {},
+    onMarkPostsViewed: (Collection<Long>) -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
@@ -137,6 +144,9 @@ fun ThreadDetailScreen(
     val chrome = LocalShellChromeInsets.current
     var highlightedPostId by remember { mutableStateOf<Long?>(null) }
     var pendingScrollPostId by remember { mutableStateOf<Long?>(null) }
+    var restoredPosition by remember { mutableStateOf(false) }
+    val currentOnSavePosition by rememberUpdatedState(onSavePosition)
+    val currentOnMarkPostsViewed by rememberUpdatedState(onMarkPostsViewed)
 
     LaunchedEffect(highlightedPostId) {
         val id = highlightedPostId
@@ -173,6 +183,39 @@ fun ThreadDetailScreen(
     val thread = uiState.thread
     val error = uiState.error
     val filteredPosts = uiState.filteredPosts
+
+    // Restore the saved read position once the thread's post list is available.
+    LaunchedEffect(thread) {
+        if (restoredPosition || thread == null) return@LaunchedEffect
+        val index = uiState.initialReadIndex
+        if (index != null && index > 0) {
+            snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
+            val maxIndex = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
+            listState.scrollToItem(index.coerceIn(0, maxIndex))
+        }
+        restoredPosition = true
+    }
+
+    // Persist the read position as the user scrolls (debounced to avoid write spam).
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.firstVisibleItemIndex }
+            .debounce(400)
+            .collect { index ->
+                if (restoredPosition) currentOnSavePosition(index)
+            }
+    }
+
+    // Mark posts that scroll into view as read.
+    LaunchedEffect(listState, filteredPosts) {
+        snapshotFlow {
+            listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? Long }
+        }
+            .debounce(250)
+            .collect { postIds ->
+                if (postIds.isNotEmpty()) currentOnMarkPostsViewed(postIds)
+            }
+    }
+
     val visibleMediaPosts = remember(thread, filteredPosts) {
         if (thread == null) {
             emptyList()

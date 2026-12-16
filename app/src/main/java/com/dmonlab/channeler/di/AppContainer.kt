@@ -29,6 +29,8 @@ import com.dmonlab.channeler.data.repository.NetworkBoardRepository
 import com.dmonlab.channeler.data.repository.NetworkCatalogRepository
 import com.dmonlab.channeler.data.repository.NetworkThreadRepository
 import com.dmonlab.channeler.data.repository.ThreadRepository
+import com.dmonlab.channeler.data.reading.ReadingHistoryRepository
+import com.dmonlab.channeler.data.reading.SharedPreferencesReadingHistoryRepository
 import com.dmonlab.channeler.data.settings.AppSettingsRepository
 import com.dmonlab.channeler.data.settings.SharedPreferencesAppSettingsRepository
 import kotlinx.coroutines.CoroutineScope
@@ -72,6 +74,11 @@ class AppContainer(context: Context) {
     // download folder).
     val settingsRepository: AppSettingsRepository =
         SharedPreferencesAppSettingsRepository.create(appContext)
+
+    // Reading/view history: per-thread read position plus viewed threads/media/posts,
+    // kept outside the Room archive so recording views never touches archived snapshots.
+    val readingHistoryRepository: ReadingHistoryRepository =
+        SharedPreferencesReadingHistoryRepository.create(appContext)
 
     private val downloadFolderProvider = DownloadFolderProvider {
         DownloadFolderConfig.from(settingsRepository.settings.value)

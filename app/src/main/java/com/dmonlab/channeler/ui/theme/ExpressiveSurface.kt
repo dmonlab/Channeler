@@ -183,6 +183,13 @@ data class SurfaceEffects(
 val LocalSurfaceEffects = staticCompositionLocalOf { SurfaceEffects.Default }
 
 /**
+ * Shared [HazeState] for the app shell's backdrop-blur source. Floating surfaces that
+ * overlay scrolling content (refresh button, chrome bars) read this to frost what sits
+ * behind them. Null outside the app shell.
+ */
+val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
+
+/**
  * Reusable translucent tonal bar or overlay container.
  *
  * The app renders crisp, high-contrast translucent tonal surfaces (`alpha < 1f`) with a

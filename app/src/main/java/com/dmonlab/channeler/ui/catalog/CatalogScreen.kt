@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dmonlab.channeler.R
+import com.dmonlab.channeler.data.reading.ReadingHistoryRepository
 import com.dmonlab.channeler.data.settings.LayoutType
 import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.EmptyState
@@ -444,6 +445,10 @@ private fun CatalogGrid(
                     isCollapsed = item.isCollapsed,
                     isHighlighted = item.isHighlighted,
                     filterRuleNames = item.matchedRuleNames,
+                    isViewed = ReadingHistoryRepository.threadKey(
+                        uiState.boardCode,
+                        item.thread.threadId,
+                    ) in uiState.viewedThreadKeys,
                     onReveal = { onRevealThread(item.thread.threadId) },
                     onClick = { onThreadClick(item.thread.threadId) },
                 )

@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.dmonlab.channeler.ChannelerApplication
 import com.dmonlab.channeler.data.model.DataErrorKind
 import com.dmonlab.channeler.data.model.FetchResult
+import com.dmonlab.channeler.data.reading.ReadingHistoryRepository
 import com.dmonlab.channeler.data.repository.CatalogRepository
 import com.dmonlab.channeler.data.repository.FilterRuleRepository
 import com.dmonlab.channeler.ui.components.UiNotice
@@ -21,6 +22,7 @@ import kotlinx.coroutines.launch
 class CatalogViewModel(
     private val catalogRepository: CatalogRepository,
     private val filterRuleRepository: FilterRuleRepository,
+    private val readingHistoryRepository: ReadingHistoryRepository,
     private val boardCode: String,
 ) : ViewModel() {
 
@@ -29,7 +31,22 @@ class CatalogViewModel(
 
     init {
         observeFilterRules()
+        observeViewedThreads()
         loadCatalog(isRefresh = false)
+    }
+
+    private fun observeViewedThreads() {
+        viewModelScope.launch {
+            try {
+                readingHistoryRepository.viewedThreads.collect { keys ->
+                    _uiState.update { it.copy(viewedThreadKeys = keys) }
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                // Viewed-state observation failures leave the catalog unmarked.
+            }
+        }
     }
 
     fun onQueryChange(query: String) {
@@ -167,6 +184,7 @@ class CatalogViewModel(
                 CatalogViewModel(
                     catalogRepository = application.container.catalogRepository,
                     filterRuleRepository = application.container.filterRuleRepository,
+                    readingHistoryRepository = application.container.readingHistoryRepository,
                     boardCode = boardCode,
                 )
             }

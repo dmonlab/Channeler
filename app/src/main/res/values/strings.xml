@@ -54,6 +54,7 @@
     <string name="catalog_filter_rule_label">Rule: %1$s</string>
     <string name="catalog_filter_show">Show</string>
     <string name="catalog_filter_highlighted">Filter: %1$s</string>
+    <string name="catalog_viewed">Viewed</string>
 
     <!-- Thread view -->
     <string name="thread_detail_title">Thread /%1$s/ No.%2$d</string>
@@ -333,7 +334,7 @@
     <string name="settings_archive_pruned">Pruned %1$d archived threads</string>
     <string name="settings_archive_no_prune">Nothing to prune</string>
     <string name="settings_archive_prune_failed">Couldn\'t prune archives</string>
-    <string name="settings_about_version">Channeler 1.1.0-beta.2</string>
+    <string name="settings_about_version">Channeler 1.1.0-beta.4</string>
     <string name="settings_about_note">Open-source, read-only 4chan reader, filter and thread archive. Built with Kotlin, Jetpack Compose and Material 3 with AI-assisted development.</string>
     <string name="boards_show_nsfw">Show NSFW boards</string>
 </resources>

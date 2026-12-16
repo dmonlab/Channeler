@@ -1,0 +1,7 @@
+Channeler 1.1.0-beta.4 pre-release.
+
+• Extended frosted-glass blur to the floating refresh button and all dialogs, keeping crisp translucent fallbacks on Android 11 and older.
+• Compact round/pill action buttons for the Watch & archive and Download all thread bars.
+• Remember read position per thread (live and archived), viewed threads, and viewed media/posts across sessions.
+• Subtle "Viewed" indicator on catalog threads.
+• Preserved filters, archives, downloads and read-only board browsing.

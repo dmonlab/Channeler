@@ -28,7 +28,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -64,7 +66,10 @@ import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.thread.FilteredPostPlaceholder
 import com.dmonlab.channeler.ui.thread.ThreadFilterBanner
 import com.dmonlab.channeler.ui.thread.ThreadPostCard
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -95,10 +100,12 @@ fun ArchivedThreadRoute(
         },
         onCancelDownloadAll = downloadViewModel::cancelBatch,
         onRetryFailedDownloads = downloadViewModel::retryFailedBatch,
+        onSavePosition = viewModel::saveReadPosition,
         modifier = modifier,
     )
 }
 
+@OptIn(FlowPreview::class)
 @Composable
 fun ArchivedThreadScreen(
     uiState: ArchivedThreadUiState,
@@ -110,6 +117,7 @@ fun ArchivedThreadScreen(
     onCancelDownloadAll: () -> Unit,
     onRetryFailedDownloads: () -> Unit,
     modifier: Modifier = Modifier,
+    onSavePosition: (Int) -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
@@ -119,6 +127,8 @@ fun ArchivedThreadScreen(
     val chrome = LocalShellChromeInsets.current
     var highlightedPostId by remember { mutableStateOf<Long?>(null) }
     var pendingScrollPostId by remember { mutableStateOf<Long?>(null) }
+    var restoredPosition by remember { mutableStateOf(false) }
+    val currentOnSavePosition by rememberUpdatedState(onSavePosition)
 
     LaunchedEffect(highlightedPostId) {
         val id = highlightedPostId
@@ -132,6 +142,28 @@ fun ArchivedThreadScreen(
 
     val thread = uiState.chanThread
     val filteredPosts = uiState.filteredPosts
+
+    // Restore the saved read position once the archived post list is available.
+    LaunchedEffect(thread) {
+        if (restoredPosition || thread == null) return@LaunchedEffect
+        val index = uiState.initialReadIndex
+        if (index != null && index > 0) {
+            snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
+            val maxIndex = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
+            listState.scrollToItem(index.coerceIn(0, maxIndex))
+        }
+        restoredPosition = true
+    }
+
+    // Persist the read position as the user scrolls.
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.firstVisibleItemIndex }
+            .debounce(400)
+            .collect { index ->
+                if (restoredPosition) currentOnSavePosition(index)
+            }
+    }
+
     val mediaItems = remember(thread, filteredPosts, uiState.media) {
         if (thread == null) {
             emptyList()

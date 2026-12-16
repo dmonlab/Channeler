@@ -59,6 +59,8 @@ import com.dmonlab.channeler.ui.media.MediaViewerRequest
 import com.dmonlab.channeler.ui.media.MediaViewerScreen
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.FrostedSurface
+import com.dmonlab.channeler.ui.theme.LocalHazeState
+import com.dmonlab.channeler.ui.theme.LocalReadingHistory
 import com.dmonlab.channeler.ui.theme.platformBlur
 import dev.chrisbanes.haze.HazeDefaults
 import dev.chrisbanes.haze.HazeState
@@ -78,6 +80,7 @@ fun AppShell(
     // Shared backdrop-blur source: the shell bars sample the scrolling content captured
     // here so the translucent top/bottom chrome reads as frosted glass (Android 12+).
     val hazeState = remember { HazeState() }
+    val readingHistory = LocalReadingHistory.current
     var mediaViewerRequest by remember { mutableStateOf<MediaViewerRequest?>(null) }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -185,7 +188,10 @@ fun AppShell(
                         start = innerPadding.calculateStartPadding(layoutDirection),
                         end = innerPadding.calculateEndPadding(layoutDirection),
                     )
-                    CompositionLocalProvider(LocalShellChromeInsets provides chromeInsets) {
+                    CompositionLocalProvider(
+                        LocalShellChromeInsets provides chromeInsets,
+                        LocalHazeState provides hazeState,
+                    ) {
                         AppNavHost(
                             navController = navController,
                             downloadViewModel = downloadViewModel,
@@ -213,6 +219,9 @@ fun AppShell(
                 request = request,
                 downloadViewModel = downloadViewModel,
                 onDismiss = { mediaViewerRequest = null },
+                onMediaViewed = { item ->
+                    readingHistory?.markMediaViewed(item.boardCode, item.attachment.tim)
+                },
                 modifier = Modifier.fillMaxSize(),
             )
         }

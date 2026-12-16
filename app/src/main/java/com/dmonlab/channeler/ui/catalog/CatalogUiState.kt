@@ -35,6 +35,7 @@ data class CatalogUiState(
     val items: List<FilteredCatalogThread> = emptyList(),
     val hiddenThreadCount: Int = 0,
     val preFilterMatchedCount: Int = 0,
+    val viewedThreadKeys: Set<String> = emptySet(),
 ) {
     val isNotFound: Boolean get() = error?.kind == DataErrorKind.NOT_FOUND
     val hasContent: Boolean get() = threads.isNotEmpty()

@@ -10,6 +10,7 @@ import com.dmonlab.channeler.data.archive.ArchivedMedia
 import com.dmonlab.channeler.data.archive.ArchivedThread
 import com.dmonlab.channeler.data.filter.FilterRule
 import com.dmonlab.channeler.data.model.Post
+import com.dmonlab.channeler.data.reading.ReadingHistoryRepository
 import com.dmonlab.channeler.data.repository.ArchiveRepository
 import com.dmonlab.channeler.data.repository.FilterRuleRepository
 import kotlinx.coroutines.CancellationException
@@ -34,17 +35,27 @@ private data class ArchivedThreadData(
 class ArchivedThreadViewModel(
     private val archiveRepository: ArchiveRepository,
     private val filterRuleRepository: FilterRuleRepository,
+    private val readingHistoryRepository: ReadingHistoryRepository,
     private val boardCode: String,
     private val threadId: Long,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
-        ArchivedThreadUiState(boardCode = boardCode, threadId = threadId),
+        ArchivedThreadUiState(
+            boardCode = boardCode,
+            threadId = threadId,
+            initialReadIndex = readingHistoryRepository.readPosition(boardCode, threadId),
+        ),
     )
     val uiState: StateFlow<ArchivedThreadUiState> = _uiState.asStateFlow()
 
     init {
         observeArchive()
+    }
+
+    /** Persists the current scroll position for reopening this archived thread later. */
+    fun saveReadPosition(index: Int) {
+        readingHistoryRepository.saveReadPosition(boardCode, threadId, index)
     }
 
     fun revealPost(postId: Long) {
@@ -94,6 +105,7 @@ class ArchivedThreadViewModel(
                 ArchivedThreadViewModel(
                     archiveRepository = application.container.archiveRepository,
                     filterRuleRepository = application.container.filterRuleRepository,
+                    readingHistoryRepository = application.container.readingHistoryRepository,
                     boardCode = boardCode,
                     threadId = threadId,
                 )

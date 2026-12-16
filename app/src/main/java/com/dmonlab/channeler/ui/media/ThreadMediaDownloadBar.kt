@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -29,9 +31,9 @@ import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 
 /**
- * Inline "Download all media in thread" action with live batch progress, cancel and
+ * Compact "Download all media in thread" action with live batch progress, cancel and
  * retry-failed controls. Shown at the top of the thread list whenever the thread has at
- * least one attachment.
+ * least one attachment. Actions are compact pills/round buttons to minimise footprint.
  */
 @Composable
 fun ThreadMediaDownloadBar(
@@ -63,9 +65,9 @@ fun ThreadMediaDownloadBar(
         borderColor = scheme.outlineVariant.copy(alpha = 0.45f),
         accentBorder = isRunning,
         accentIntensity = 0.75f,
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -76,7 +78,7 @@ fun ThreadMediaDownloadBar(
                         text = stringResource(R.string.thread_media_summary, mediaCount),
                         style = MaterialTheme.typography.labelLarge,
                         color = scheme.onSurface,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (statusText != null) {
@@ -84,26 +86,28 @@ fun ThreadMediaDownloadBar(
                             text = statusText,
                             style = styles.metadata,
                             color = scheme.onSurfaceVariant,
-                            maxLines = 2,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
                 if (isRunning) {
-                    TextButton(
+                    FilledTonalIconButton(
                         onClick = onCancel,
                         shape = ExpressiveShapes.pill,
+                        modifier = Modifier.size(40.dp),
                     ) {
-                        Text(
-                            text = stringResource(R.string.thread_download_cancel),
-                            maxLines = 1,
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.thread_download_cancel),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 } else {
                     FilledTonalButton(
                         onClick = onDownloadAll,
                         shape = ExpressiveShapes.pill,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     ) {
                         Icon(
                             imageVector = MediaIcons.Download,
@@ -132,18 +136,24 @@ fun ThreadMediaDownloadBar(
                         text = message,
                         style = MaterialTheme.typography.labelSmall,
                         color = scheme.error,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                TextButton(
-                    onClick = onRetryFailed,
-                    shape = ExpressiveShapes.pill,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
                 ) {
-                    Text(
-                        text = stringResource(R.string.thread_download_retry_failed, state.failed),
-                        maxLines = 1,
-                    )
+                    TextButton(
+                        onClick = onRetryFailed,
+                        shape = ExpressiveShapes.pill,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.thread_download_retry_failed, state.failed),
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
 
@@ -165,7 +175,7 @@ fun ThreadMediaDownloadBar(
                     },
                     style = styles.metadata,
                     color = scheme.onSurfaceVariant,
-                    maxLines = 2,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

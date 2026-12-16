@@ -10,6 +10,7 @@ import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.archive.ArchivedThreadStatus
 import com.dmonlab.channeler.data.model.DataErrorKind
 import com.dmonlab.channeler.data.model.FetchResult
+import com.dmonlab.channeler.data.reading.ReadingHistoryRepository
 import com.dmonlab.channeler.data.repository.ArchiveRepository
 import com.dmonlab.channeler.data.repository.ArchiveSyncResult
 import com.dmonlab.channeler.data.repository.FilterRuleRepository
@@ -27,19 +28,36 @@ class ThreadViewModel(
     private val threadRepository: ThreadRepository,
     private val filterRuleRepository: FilterRuleRepository,
     private val archiveRepository: ArchiveRepository,
+    private val readingHistoryRepository: ReadingHistoryRepository,
     private val boardCode: String,
     private val threadId: Long,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
-        ThreadUiState(boardCode = boardCode, threadId = threadId),
+        ThreadUiState(
+            boardCode = boardCode,
+            threadId = threadId,
+            initialReadIndex = readingHistoryRepository.readPosition(boardCode, threadId),
+        ),
     )
     val uiState: StateFlow<ThreadUiState> = _uiState.asStateFlow()
 
     init {
+        readingHistoryRepository.markThreadViewed(boardCode, threadId)
         observeFilterRules()
         observeArchiveStatus()
         loadThread(isRefresh = false)
+    }
+
+    /** Persists the current scroll position for reopening this thread later. */
+    fun saveReadPosition(index: Int) {
+        readingHistoryRepository.saveReadPosition(boardCode, threadId, index)
+    }
+
+    /** Records posts that have scrolled into view as read. */
+    fun markPostsViewed(postIds: Collection<Long>) {
+        if (postIds.isEmpty()) return
+        readingHistoryRepository.markPostsViewed(boardCode, threadId, postIds)
     }
 
     fun refresh() {
@@ -289,6 +307,7 @@ class ThreadViewModel(
                     threadRepository = application.container.threadRepository,
                     filterRuleRepository = application.container.filterRuleRepository,
                     archiveRepository = application.container.archiveRepository,
+                    readingHistoryRepository = application.container.readingHistoryRepository,
                     boardCode = boardCode,
                     threadId = threadId,
                 )

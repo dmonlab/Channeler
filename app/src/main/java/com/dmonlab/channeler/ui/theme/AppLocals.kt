@@ -1,6 +1,7 @@
 package com.dmonlab.channeler.ui.theme
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.dmonlab.channeler.data.reading.ReadingHistoryRepository
 import com.dmonlab.channeler.data.settings.AppSettings
 import com.dmonlab.channeler.data.settings.AppSettings.Companion.sanitizeScale
 
@@ -38,3 +39,9 @@ val LocalAppSettings = staticCompositionLocalOf { AppSettings() }
 
 /** Current animation settings, available to any composable. */
 val LocalAnimationSettings = staticCompositionLocalOf { AnimationSettings() }
+
+/**
+ * Persisted reading/view history, available to any composable that tracks read position,
+ * viewed threads or viewed media. Null outside the app root (previews/tests).
+ */
+val LocalReadingHistory = staticCompositionLocalOf<ReadingHistoryRepository?> { null }

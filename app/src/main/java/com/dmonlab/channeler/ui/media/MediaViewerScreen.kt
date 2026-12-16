@@ -89,6 +89,7 @@ fun MediaViewerScreen(
     downloadViewModel: MediaDownloadViewModel,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    onMediaViewed: (ThreadMediaItem) -> Unit = {},
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -133,6 +134,11 @@ fun MediaViewerScreen(
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
     LaunchedEffect(pagerState.currentPage) { controlsVisible = true }
+    // Mark each settled media page as viewed (persisted reading history).
+    LaunchedEffect(pagerState.currentPage) {
+        val item = items.getOrNull(pagerState.currentPage) ?: return@LaunchedEffect
+        onMediaViewed(item)
+    }
     val entryAlpha by animateFloatAsState(
         targetValue = if (entered) 1f else 0f,
         animationSpec = motion.fade(),

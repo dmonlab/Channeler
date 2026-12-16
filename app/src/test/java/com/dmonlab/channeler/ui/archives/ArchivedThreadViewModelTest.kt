@@ -7,6 +7,8 @@ import com.dmonlab.channeler.data.filter.FilterAction
 import com.dmonlab.channeler.data.filter.FilterField
 import com.dmonlab.channeler.data.filter.FilterRule
 import com.dmonlab.channeler.data.model.Post
+import com.dmonlab.channeler.data.reading.SharedPreferencesReadingHistoryRepository
+import com.dmonlab.channeler.data.settings.InMemorySettingsKeyValueStore
 import com.dmonlab.channeler.domain.filter.PostFilterState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -80,6 +82,9 @@ class ArchivedThreadViewModelTest {
         val viewModel = ArchivedThreadViewModel(
             archiveRepository = repository,
             filterRuleRepository = filterRepository,
+            readingHistoryRepository = SharedPreferencesReadingHistoryRepository(
+                InMemorySettingsKeyValueStore(),
+            ),
             boardCode = "g",
             threadId = 100L,
         )
@@ -119,6 +124,9 @@ class ArchivedThreadViewModelTest {
         val viewModel = ArchivedThreadViewModel(
             archiveRepository = repository,
             filterRuleRepository = FakeFilterRuleRepository(),
+            readingHistoryRepository = SharedPreferencesReadingHistoryRepository(
+                InMemorySettingsKeyValueStore(),
+            ),
             boardCode = "g",
             threadId = 999L,
         )

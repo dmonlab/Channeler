@@ -56,6 +56,7 @@ import com.dmonlab.channeler.R
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.FrostedSurface
+import com.dmonlab.channeler.ui.theme.LocalHazeState
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import com.dmonlab.channeler.ui.theme.ambientAccentBorder
 
@@ -411,6 +412,7 @@ fun FloatingRefreshButton(
 ) {
     val shape = ExpressiveShapes.pill
     val scheme = MaterialTheme.colorScheme
+    val hazeState = LocalHazeState.current
     Box(
         modifier = modifier
             .size(FloatingRefreshLayout.ButtonSize)
@@ -427,6 +429,7 @@ fun FloatingRefreshButton(
             borderColor = scheme.onPrimaryContainer.copy(alpha = 0.18f),
             accentBorder = true,
             accentIntensity = 0.7f,
+            hazeState = hazeState,
         ) {
             Box(
                 modifier = Modifier.fillMaxSize(),

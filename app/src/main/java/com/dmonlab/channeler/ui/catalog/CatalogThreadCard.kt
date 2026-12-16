@@ -63,6 +63,7 @@ fun CatalogThreadCard(
     isHighlighted: Boolean = false,
     filterRuleNames: List<String> = emptyList(),
     onReveal: (() -> Unit)? = null,
+    isViewed: Boolean = false,
 ) {
     if (isCollapsed) {
         CollapsedCatalogCard(
@@ -157,6 +158,13 @@ fun CatalogThreadCard(
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         textStyle = LocalAppTextStyles.current.postNumber,
                     )
+                    if (isViewed) {
+                        BadgeChip(
+                            text = stringResource(R.string.catalog_viewed),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
