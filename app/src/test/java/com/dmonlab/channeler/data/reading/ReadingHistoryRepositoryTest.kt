@@ -78,6 +78,25 @@ class ReadingHistoryRepositoryTest {
     }
 
     @Test
+    fun extractsViewedPostIdsAndMediaTimsForCurrentThread() {
+        assertEquals(
+            setOf(10L, 11L),
+            ReadingHistoryRepository.postIdsForThread(
+                boardCode = "g",
+                threadId = 100L,
+                viewedPosts = setOf("g/100/10", "g/100/11", "g/101/12", "pol/100/13", "g/100/bad"),
+            ),
+        )
+        assertEquals(
+            setOf(321L, 654L),
+            ReadingHistoryRepository.mediaTimsForBoard(
+                boardCode = "g",
+                viewedMedia = setOf("g/321", "g/654", "pol/321", "g/bad"),
+            ),
+        )
+    }
+
+    @Test
     fun viewedStateSurvivesRepositoryRecreation() {
         val store = InMemorySettingsKeyValueStore()
         repository(store).apply {

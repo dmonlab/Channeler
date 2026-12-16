@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -25,22 +26,27 @@ object MediaViewerLayout {
     val OverlayEdgePadding: Dp = 8.dp
     val OverlayHorizontalPadding: Dp = 12.dp
 
-    /**
-     * Alpha for the dark media viewer overlay chrome. Strictly translucent in both the
-     * optimized and crisp fallback modes so the media stays perceptible behind the
-     * controls without turning into a heavy black scrim.
-     */
-    fun overlayScrimAlpha(blurActive: Boolean): Float =
-        if (blurActive) 0.50f else 0.68f
+    /** Opaque dark backdrop behind edge-to-edge media pages. */
+    val ViewerBackdropColor: Color = Color.Black
 
-    /**
-     * Translucent dark backdrop behind edge-to-edge media pages. Kept below fully opaque
-     * so the viewer never paints an opaque black backing layer over the app shell. When
-     * the shell behind is genuinely blurred (Android 12+) the backdrop can be lighter
-     * because the blur does the heavy lifting.
-     */
-    fun viewerBackdropAlpha(blurActive: Boolean): Float =
-        if (blurActive) 0.72f else 0.88f
+    /** Opaque dark surface used by the viewer's top bar and video controls. */
+    val OverlayContainerColor: Color = Color(0xFF121212)
+
+    /** Opaque outline used by viewer chrome for crisp separation. */
+    val OverlayBorderColor: Color = Color(0xFF4A4A4A)
+
+    /** Opaque elevated surface for primary media action pills. */
+    val OverlayPillColor: Color = Color(0xFF2B2B2B)
+    val OverlayPillDisabledColor: Color = Color(0xFF1A1A1A)
+
+    /** Solid control colours for the media viewer slider. */
+    val SliderInactiveTrackColor: Color = Color(0xFF5A5A5A)
+    val SliderDisabledThumbColor: Color = Color(0xFF9A9A9A)
+    val SliderDisabledActiveTrackColor: Color = Color(0xFF5A5A5A)
+    val SliderDisabledInactiveTrackColor: Color = Color(0xFF3A3A3A)
+
+    const val ViewerBackdropAlpha: Float = 1f
+    const val OverlayContainerAlpha: Float = 1f
 }
 
 /**

@@ -12,24 +12,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
-import com.dmonlab.channeler.ui.theme.LocalSurfaceEffects
-import com.dmonlab.channeler.ui.theme.SurfaceEffects
-import com.dmonlab.channeler.ui.theme.WindowBackdropBlurEffect
-import com.dmonlab.channeler.ui.theme.rememberDialogWindow
 
 /**
- * Expressive modal dialog with a genuinely translucent tonal surface (`alpha < 1f`) and
- * a crisp hairline outline.
- *
- * On Android 12+ with cross-window blur enabled it also applies real window backdrop
- * blur behind the dialog window, so underlying app content is frosted rather than just
- * dimmed. Below Android 12 (or when blur is disabled) the surface falls back to a
- * slightly more opaque tonal wash so text and controls keep strong contrast.
+ * Expressive modal dialog with a solid Material 3 tonal surface and a crisp outline.
  */
 @Composable
 fun ExpressiveAlertDialog(
@@ -42,32 +31,19 @@ fun ExpressiveAlertDialog(
     properties: DialogProperties = DialogProperties(),
 ) {
     val scheme = MaterialTheme.colorScheme
-    val effects = LocalSurfaceEffects.current
-    val isDark = scheme.surface.luminance() < 0.5f
     val shape = ExpressiveShapes.dialog
-    val blurActive = effects.hasRealBackdropBlur
-    val container = scheme.surfaceContainerHigh.copy(
-        alpha = SurfaceEffects.dialogAlpha(isDark, blurActive),
-    )
-    val outline = scheme.outlineVariant.copy(alpha = 0.62f)
 
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = properties,
     ) {
-        // The dialog is its own translucent window, so this genuinely blurs the app
-        // content behind it on supported devices.
-        WindowBackdropBlurEffect(
-            window = rememberDialogWindow(),
-            enabled = effects.windowBackdropBlurEnabled,
-        )
         Surface(
             modifier = modifier.fillMaxWidth(),
             shape = shape,
-            color = container,
+            color = scheme.surfaceContainerHigh.copy(alpha = 1f),
             contentColor = scheme.onSurface,
             tonalElevation = 0.dp,
-            border = BorderStroke(1.dp, outline),
+            border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 1f)),
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
                 title?.let { slot ->

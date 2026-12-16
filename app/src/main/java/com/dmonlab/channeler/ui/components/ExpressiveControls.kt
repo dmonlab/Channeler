@@ -42,7 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -56,7 +55,6 @@ import com.dmonlab.channeler.R
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.FrostedSurface
-import com.dmonlab.channeler.ui.theme.LocalHazeState
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import com.dmonlab.channeler.ui.theme.ambientAccentBorder
 
@@ -80,7 +78,7 @@ fun <T> PillSegmentedSelector(
         modifier = modifier
             .fillMaxWidth()
             .clip(ExpressiveShapes.pill)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .padding(4.dp)
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -241,8 +239,8 @@ fun ExpressiveSectionCard(
 }
 
 /**
- * Expressive rounded search field with a subtle ambient accent border that lights up
- * while focused or when it holds a query. Used by the Boards and Catalog headers.
+ * Expressive rounded search field with a crisp accent border that highlights while
+ * focused or when it holds a query. Used by the Boards and Catalog headers.
  */
 @Composable
 fun ExpressiveSearchField(
@@ -260,9 +258,9 @@ fun ExpressiveSearchField(
     val shape = ExpressiveShapes.input
     val containerColor by animateColorAsState(
         targetValue = if (focused) {
-            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f)
+            MaterialTheme.colorScheme.surfaceContainerHigh
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f)
+            MaterialTheme.colorScheme.surfaceContainer
         },
         animationSpec = motion.smooth(),
         label = "searchFieldContainer",
@@ -274,7 +272,12 @@ fun ExpressiveSearchField(
             .fillMaxWidth()
             .clip(shape)
             .background(containerColor)
-            .ambientAccentBorder(shape = shape, active = active, intensity = 0.85f)
+            .ambientAccentBorder(
+                shape = shape,
+                active = active,
+                intensity = 1f,
+                inactiveColor = null,
+            )
             .padding(horizontal = 14.dp, vertical = 12.dp),
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(
@@ -317,8 +320,9 @@ fun ExpressiveSearchField(
 
 /**
  * Expressive floating snackbar used for notices and the thread quote-jump
- * "Scroll to it" action: rounded floating bar with an inverse-tonal surface and a subtle
- * luminous hairline so it reads clearly over any screen.
+ * "Scroll to it" action: rounded floating bar with a solid `surfaceContainerHigh`
+ * surface in both light and dark themes, text/content roles from the active palette and a
+ * crisp primary accent outline.
  */
 @Composable
 fun ExpressiveSnackbar(
@@ -327,19 +331,21 @@ fun ExpressiveSnackbar(
 ) {
     val shape = ExpressiveShapes.floatingBar
     val scheme = MaterialTheme.colorScheme
-    val isDark = scheme.surface.luminance() < 0.5f
-    val snackbarAlpha = if (isDark) 0.88f else 0.90f
     Box(
         modifier = modifier
             .padding(horizontal = 12.dp)
             .fillMaxWidth(),
     ) {
-        Surface(
+        FrostedSurface(
             modifier = Modifier.fillMaxWidth(),
             shape = shape,
-            color = scheme.inverseSurface.copy(alpha = snackbarAlpha),
-            contentColor = scheme.inverseOnSurface,
-            tonalElevation = 0.dp,
+            containerColor = scheme.surfaceContainerHigh,
+            contentColor = scheme.onSurface,
+            borderColor = scheme.primary,
+            accentBorder = true,
+            accentWidth = 1.dp,
+            accentIntensity = 1f,
+            accentColors = listOf(scheme.primary),
         ) {
             Row(
                 modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
@@ -349,6 +355,7 @@ fun ExpressiveSnackbar(
                 Text(
                     text = data.visuals.message,
                     style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurface,
                     modifier = Modifier.weight(1f),
                 )
                 val actionLabel = data.visuals.actionLabel
@@ -356,7 +363,7 @@ fun ExpressiveSnackbar(
                     TextButton(onClick = { data.performAction() }) {
                         Text(
                             text = actionLabel,
-                            color = scheme.inversePrimary,
+                            color = scheme.primary,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -371,38 +378,21 @@ fun ExpressiveSnackbar(
                         Icon(
                             imageVector = Icons.Filled.Close,
                             contentDescription = stringResource(R.string.action_close),
-                            tint = scheme.inverseOnSurface.copy(alpha = 0.8f),
+                            tint = scheme.onSurfaceVariant,
                         )
                     }
                 }
             }
         }
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .ambientAccentBorder(
-                    shape = shape,
-                    active = true,
-                    width = 1.dp,
-                    intensity = 0.75f,
-                    inactiveColor = null,
-                    accentColors = listOf(
-                        scheme.inversePrimary,
-                        scheme.tertiary,
-                        scheme.inversePrimary,
-                    ),
-                ),
-        )
     }
 }
 
 
 /**
- * Translucent tonal floating refresh control used by Catalog and Thread screens.
+ * Solid tonal floating refresh control used by Catalog and Thread screens.
  *
- * It uses the shared [FrostedSurface] pipeline for a crisp, high-contrast translucent
- * surface (no forced blur) and reserves a 52 dp touch target that matches
- * [FloatingRefreshLayout.ButtonSize].
+ * It uses an opaque Material 3 tonal container with a crisp accent border and reserves a
+ * 52 dp touch target that matches [FloatingRefreshLayout.ButtonSize].
  */
 @Composable
 fun FloatingRefreshButton(
@@ -412,7 +402,6 @@ fun FloatingRefreshButton(
 ) {
     val shape = ExpressiveShapes.pill
     val scheme = MaterialTheme.colorScheme
-    val hazeState = LocalHazeState.current
     Box(
         modifier = modifier
             .size(FloatingRefreshLayout.ButtonSize)
@@ -424,12 +413,10 @@ fun FloatingRefreshButton(
             modifier = Modifier.fillMaxSize(),
             shape = shape,
             containerColor = scheme.primaryContainer,
-            solidContainerColor = scheme.primaryContainer,
             contentColor = scheme.onPrimaryContainer,
-            borderColor = scheme.onPrimaryContainer.copy(alpha = 0.18f),
+            borderColor = scheme.outline,
             accentBorder = true,
             accentIntensity = 0.7f,
-            hazeState = hazeState,
         ) {
             Box(
                 modifier = Modifier.fillMaxSize(),
@@ -439,6 +426,7 @@ fun FloatingRefreshButton(
                     imageVector = Icons.Filled.Refresh,
                     contentDescription = contentDescription,
                     tint = scheme.onPrimaryContainer,
+                    modifier = Modifier.size(24.dp),
                 )
             }
         }

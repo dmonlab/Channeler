@@ -1,39 +1,42 @@
 package com.dmonlab.channeler.ui.thread
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.archive.ArchivedThreadStatus
-import com.dmonlab.channeler.ui.components.BadgeChip
-import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 
+private val ActionPillHeight = 32.dp
+
 /**
- * Compact watch/unwatch + on-demand sync bar shown at the top of Thread Detail.
+ * Compact watch/unwatch + on-demand sync pill shown at the top of Thread Detail.
  *
  * Watching saves the loaded raw snapshot into Room without an extra network request;
- * "Sync now" goes through the shared rate-limited thread repository. The actions are
- * compact pills/round icon buttons so the bar takes minimal vertical space.
+ * tapping the pill while watched syncs through the shared rate-limited thread repository,
+ * and the trailing close glyph unwatches. Sized as a small pill so it sits inline with
+ * the download pill.
  */
 @Composable
 fun ThreadArchiveBar(
@@ -51,96 +54,120 @@ fun ThreadArchiveBar(
         ArchivedThreadStatus.PAUSED -> stringResource(R.string.archives_status_paused)
         null -> null
     }
-    val title = if (isWatched && statusLabel != null) {
-        stringResource(R.string.thread_archive_watching, statusLabel)
-    } else {
-        stringResource(R.string.thread_archive_not_watched)
+    val containerColor = when {
+        !isWatched -> scheme.surfaceContainerHigh
+        status == ArchivedThreadStatus.ARCHIVED_404 -> scheme.errorContainer
+        status == ArchivedThreadStatus.PAUSED -> scheme.secondaryContainer
+        else -> scheme.primaryContainer
+    }
+    val contentColor = when {
+        !isWatched -> scheme.onSurface
+        status == ArchivedThreadStatus.ARCHIVED_404 -> scheme.onErrorContainer
+        status == ArchivedThreadStatus.PAUSED -> scheme.onSecondaryContainer
+        else -> scheme.onPrimaryContainer
+    }
+    val borderColor = when {
+        !isWatched -> scheme.outlineVariant
+        status == ArchivedThreadStatus.ARCHIVED_404 -> scheme.error
+        status == ArchivedThreadStatus.PAUSED -> scheme.secondary
+        else -> scheme.primary
     }
 
-    ExpressiveCard(
-        modifier = modifier.fillMaxWidth(),
-        shape = ExpressiveShapes.card,
-        containerColor = if (isWatched) scheme.surfaceContainer else scheme.surfaceContainerLow,
-        borderColor = scheme.outlineVariant.copy(alpha = 0.45f),
-        accentBorder = isWatched,
-        accentIntensity = 0.7f,
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+    Surface(
+        modifier = modifier,
+        shape = ExpressiveShapes.pill,
+        color = containerColor,
+        contentColor = contentColor,
+        border = BorderStroke(1.dp, borderColor),
+        tonalElevation = 0.dp,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                color = scheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (isWatched && status != null) {
-                val (badgeContainer, badgeContent) = when (status) {
-                    ArchivedThreadStatus.ACTIVE -> scheme.primaryContainer to scheme.onPrimaryContainer
-                    ArchivedThreadStatus.ARCHIVED_404 -> scheme.errorContainer to scheme.onErrorContainer
-                    ArchivedThreadStatus.PAUSED -> scheme.secondaryContainer to scheme.onSecondaryContainer
-                }
-                BadgeChip(
-                    text = statusLabel.orEmpty(),
-                    containerColor = badgeContainer,
-                    contentColor = badgeContent,
-                )
-            }
-            if (isWatched) {
-                FilledTonalIconButton(
-                    onClick = onSyncNow,
-                    enabled = !isSyncing,
-                    shape = ExpressiveShapes.pill,
-                    modifier = Modifier.size(40.dp),
+        if (isWatched) {
+            Row(
+                modifier = Modifier.height(ActionPillHeight),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(ExpressiveShapes.pill)
+                        .clickable(
+                            enabled = !isSyncing,
+                            role = Role.Button,
+                            onClick = onSyncNow,
+                        )
+                        .padding(start = 12.dp, end = 6.dp)
+                        .height(ActionPillHeight),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     if (isSyncing) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(14.dp),
                             strokeWidth = 2.dp,
+                            color = contentColor,
                         )
                     } else {
                         Icon(
                             imageVector = Icons.Filled.Refresh,
                             contentDescription = stringResource(R.string.thread_archive_sync_now),
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(15.dp),
+                            tint = contentColor,
                         )
                     }
-                }
-                TextButton(
-                    onClick = onToggleWatch,
-                    enabled = !isSyncing,
-                    shape = ExpressiveShapes.pill,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                ) {
                     Text(
-                        text = stringResource(R.string.thread_archive_unwatch),
+                        text = statusLabel
+                            ?: stringResource(R.string.thread_archive_watching_short),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                     )
                 }
-            } else {
-                FilledTonalButton(
-                    onClick = onToggleWatch,
-                    enabled = !isSyncing,
-                    shape = ExpressiveShapes.pill,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                ) {
-                    if (isSyncing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
+                Box(
+                    modifier = Modifier
+                        .clip(ExpressiveShapes.pill)
+                        .clickable(
+                            enabled = !isSyncing,
+                            role = Role.Button,
+                            onClick = onToggleWatch,
                         )
-                        Spacer(Modifier.width(6.dp))
-                    }
-                    Text(
-                        text = stringResource(R.string.thread_archive_watch),
-                        maxLines = 1,
+                        .padding(horizontal = 8.dp)
+                        .height(ActionPillHeight),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.thread_archive_unwatch),
+                        modifier = Modifier.size(15.dp),
+                        tint = contentColor,
                     )
                 }
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .clip(ExpressiveShapes.pill)
+                    .clickable(
+                        enabled = !isSyncing,
+                        role = Role.Button,
+                        onClick = onToggleWatch,
+                    )
+                    .padding(horizontal = 12.dp)
+                    .height(ActionPillHeight),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (isSyncing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        strokeWidth = 2.dp,
+                        color = contentColor,
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.thread_archive_watch),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
             }
         }
     }

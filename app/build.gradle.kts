@@ -15,8 +15,8 @@ android {
         applicationId = "com.dmonlab.channeler"
         minSdk = 28
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.1.0-beta.4"
+        versionCode = 6
+        versionName = "1.1.0"
     }
 
     // Optional release signing: `keystore.properties` is kept outside the repo at
@@ -98,9 +98,6 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.navigation:navigation-compose:2.7.7")
-
-    // Frosted-glass backdrop blur behind the shell bars (Compose 1.6 / Kotlin 1.9 compatible).
-    implementation("dev.chrisbanes.haze:haze:0.6.2")
 
     // Milestone 2: read-only 4chan JSON client, image loading and serialization.
     implementation("com.squareup.retrofit2:retrofit:2.11.0")

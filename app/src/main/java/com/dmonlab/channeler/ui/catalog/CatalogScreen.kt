@@ -3,8 +3,6 @@ package com.dmonlab.channeler.ui.catalog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -57,7 +55,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.reading.ReadingHistoryRepository
 import com.dmonlab.channeler.data.settings.LayoutType
-import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.EmptyState
 import com.dmonlab.channeler.ui.components.ExpressiveSearchField
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
@@ -67,9 +64,7 @@ import com.dmonlab.channeler.ui.components.UiNotice
 import com.dmonlab.channeler.ui.components.refreshContentBottomPadding
 import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
-import com.dmonlab.channeler.ui.theme.FrostedSurface
 import com.dmonlab.channeler.ui.theme.LocalAppSettings
-import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 import kotlinx.coroutines.flow.first
 
 @Composable
@@ -248,61 +243,50 @@ private fun CatalogHeader(
     onSortSelected: (CatalogSort) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    FrostedSurface(
+    Column(
         modifier = modifier.fillMaxWidth(),
-        shape = ExpressiveShapes.card,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        solidContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            ExpressiveSearchField(
-                value = uiState.query,
-                onValueChange = onQueryChange,
-                placeholder = stringResource(R.string.catalog_search_placeholder),
-                trailingIcon = {
-                    if (uiState.query.isNotEmpty()) {
-                        IconButton(onClick = { onQueryChange("") }) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = stringResource(R.string.action_clear_search),
-                            )
-                        }
+        ExpressiveSearchField(
+            value = uiState.query,
+            onValueChange = onQueryChange,
+            placeholder = stringResource(R.string.catalog_search_placeholder),
+            trailingIcon = {
+                if (uiState.query.isNotEmpty()) {
+                    IconButton(onClick = { onQueryChange("") }) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.action_clear_search),
+                        )
                     }
-                },
-            )
-            CatalogSortRow(uiState = uiState, onSortSelected = onSortSelected)
-        }
+                }
+            },
+        )
+        CatalogSortRow(uiState = uiState, onSortSelected = onSortSelected)
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CatalogSortRow(
     uiState: CatalogUiState,
     onSortSelected: (CatalogSort) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    FlowRow(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box {
             AssistChip(
                 onClick = { expanded = true },
                 shape = ExpressiveShapes.pill,
                 colors = AssistChipDefaults.assistChipColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    labelColor = MaterialTheme.colorScheme.onSurface,
-                    leadingIconContentColor = MaterialTheme.colorScheme.primary,
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    leadingIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ),
                 label = {
                     Text(
@@ -333,6 +317,7 @@ private fun CatalogSortRow(
                                 Icon(
                                     imageVector = Icons.Filled.Check,
                                     contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
                                 )
                             }
                         },
@@ -340,30 +325,36 @@ private fun CatalogSortRow(
                             onSortSelected(sort)
                             expanded = false
                         },
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     )
                 }
             }
         }
+        Spacer(Modifier.weight(1f))
         Column(
-            horizontalAlignment = Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            BadgeChip(
+            Text(
                 text = stringResource(R.string.catalog_thread_count, uiState.items.size),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                textStyle = LocalAppTextStyles.current.numeric,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFeatureSettings = "tnum",
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
             )
             if (uiState.hiddenThreadCount > 0) {
-                BadgeChip(
+                Text(
                     text = stringResource(
                         R.string.catalog_hidden_by_filters,
                         uiState.hiddenThreadCount,
                     ),
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    textStyle = LocalAppTextStyles.current.numeric,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

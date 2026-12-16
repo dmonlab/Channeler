@@ -30,6 +30,8 @@ data class ThreadUiState(
     val isArchiveSyncing: Boolean = false,
     val archiveMessage: ArchivesMessage? = null,
     val initialReadIndex: Int? = null,
+    val viewedPostIds: Set<Long> = emptySet(),
+    val viewedMediaTims: Set<Long> = emptySet(),
 ) {
     val posts: List<Post> get() = thread?.posts.orEmpty()
     val isNotFound: Boolean get() = error?.kind == DataErrorKind.NOT_FOUND

@@ -45,7 +45,7 @@ fun CommentText(
     val colorScheme = MaterialTheme.colorScheme
     val isDarkTheme = colorScheme.onSurface.luminance() > 0.5f
     val quoteColor = colorScheme.primary
-    val quoteBackground = colorScheme.primary.copy(alpha = if (isDarkTheme) 0.18f else 0.10f)
+    val quoteBackground = colorScheme.secondaryContainer
     val linkColor = colorScheme.tertiary
     // High-contrast greentext tuned for the active light/dark surface.
     val greentextColor = if (isDarkTheme) Color(0xFFA6D96A) else Color(0xFF3F6A12)

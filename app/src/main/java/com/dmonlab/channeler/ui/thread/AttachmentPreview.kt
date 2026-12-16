@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -36,6 +37,7 @@ import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.model.AttachmentMetadata
 import com.dmonlab.channeler.data.remote.FourChanUrls
 import com.dmonlab.channeler.ui.components.BadgeChip
+import com.dmonlab.channeler.ui.components.ViewedIndicator
 import com.dmonlab.channeler.ui.components.formatFileSize
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
@@ -53,6 +55,7 @@ fun AttachmentPreview(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     localUri: String? = null,
+    isViewed: Boolean = false,
 ) {
     val aspectRatio = remember(attachment) {
         val width = attachment.width ?: attachment.thumbnailWidth
@@ -64,6 +67,7 @@ fun AttachmentPreview(
         }
     }.coerceIn(0.65f, 1.8f)
     val previewWidth = if (isOp) 240.dp else 140.dp
+    val viewedDescription = stringResource(R.string.thread_media_viewed)
 
     Column(modifier = modifier) {
         Surface(
@@ -123,7 +127,7 @@ fun AttachmentPreview(
                         modifier = Modifier
                             .align(Alignment.Center)
                             .size(44.dp)
-                            .background(Color.Black.copy(alpha = 0.55f), CircleShape),
+                            .background(Color.Black, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -133,6 +137,16 @@ fun AttachmentPreview(
                         )
                     }
                 }
+
+                ViewedIndicator(
+                    contentDescription = viewedDescription.takeIf { isViewed },
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(4.dp)
+                        .alpha(if (isViewed) 1f else 0f),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
 
                 val badgeText = when {
                     attachment.isSpoiler -> stringResource(R.string.badge_spoiler)
@@ -145,7 +159,7 @@ fun AttachmentPreview(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(4.dp),
-                        containerColor = Color.Black.copy(alpha = 0.65f),
+                        containerColor = Color.Black,
                         contentColor = Color.White,
                     )
                 }
@@ -155,7 +169,7 @@ fun AttachmentPreview(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
                             .padding(4.dp),
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.9f),
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                     )
                 }

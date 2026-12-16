@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -30,6 +32,7 @@ import com.dmonlab.channeler.data.model.AttachmentMetadata
 import com.dmonlab.channeler.data.model.Post
 import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.CommentText
+import com.dmonlab.channeler.ui.components.ViewedIndicator
 import com.dmonlab.channeler.ui.components.formatTimestamp
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
@@ -49,6 +52,8 @@ fun ThreadPostCard(
     filterRuleNames: List<String> = emptyList(),
     isRevealed: Boolean = false,
     localMediaUri: String? = null,
+    isViewed: Boolean = false,
+    isMediaViewed: Boolean = false,
 ) {
     val motion = LocalMotionSpecs.current
     val scheme = MaterialTheme.colorScheme
@@ -61,7 +66,7 @@ fun ThreadPostCard(
             lerp(scheme.surfaceContainer, scheme.tertiaryContainer, 0.45f)
 
         post.isOp -> scheme.surfaceContainer
-        isFilterHighlighted -> scheme.tertiaryContainer.copy(alpha = 0.35f)
+        isFilterHighlighted -> scheme.tertiaryContainer
         else -> scheme.surfaceContainerLow
     }
     val containerColor by animateColorAsState(
@@ -100,14 +105,14 @@ fun ThreadPostCard(
             },
         shape = shape,
         containerColor = containerColor,
-        borderColor = scheme.outlineVariant.copy(alpha = 0.5f),
+        borderColor = scheme.outlineVariant,
         accentBorder = accentActive,
         accentIntensity = accentIntensity,
         shadowElevation = elevation,
         tonalElevation = if (post.isOp) 1.dp else 0.dp,
         contentPadding = PaddingValues(12.dp),
     ) {
-        PostHeader(post = post)
+        PostHeader(post = post, isViewed = isViewed)
 
         if (isRevealed || (isFilterHighlighted && filterRuleNames.isNotEmpty())) {
             Spacer(Modifier.height(6.dp))
@@ -205,6 +210,7 @@ fun ThreadPostCard(
                 isOp = post.isOp,
                 onClick = { onMediaClick(attachment) },
                 localUri = localMediaUri,
+                isViewed = isMediaViewed,
             )
         }
 
@@ -232,10 +238,14 @@ fun ThreadPostCard(
 }
 
 @Composable
-private fun PostHeader(post: Post) {
+private fun PostHeader(
+    post: Post,
+    isViewed: Boolean,
+) {
     val scheme = MaterialTheme.colorScheme
     val styles = LocalAppTextStyles.current
     val author = post.authorName ?: stringResource(R.string.thread_anonymous)
+    val viewedDescription = stringResource(R.string.thread_post_viewed)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -257,6 +267,10 @@ private fun PostHeader(post: Post) {
                 contentColor = scheme.onErrorContainer,
             )
         }
+        ViewedIndicator(
+            contentDescription = viewedDescription.takeIf { isViewed },
+            modifier = Modifier.alpha(if (isViewed) 1f else 0f),
+        )
     }
     val tripcode = post.tripcode
     val country = post.countryCode

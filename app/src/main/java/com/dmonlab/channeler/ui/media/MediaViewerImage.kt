@@ -172,7 +172,7 @@ fun MediaImagePage(
                         Text(
                             text = stringResource(R.string.media_viewer_image_error_message),
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.72f),
+                            color = Color.White,
                             textAlign = TextAlign.Center,
                         )
                     }

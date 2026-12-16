@@ -247,8 +247,7 @@ private fun ArchivesHeader(
         modifier = modifier.fillMaxWidth(),
         shape = ExpressiveShapes.card,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        solidContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+        borderColor = MaterialTheme.colorScheme.outlineVariant,
     ) {
         Column(
             modifier = Modifier
@@ -399,7 +398,7 @@ private fun ArchivedThreadCard(
             .clickable(onClick = onOpen),
         shape = shape,
         containerColor = containerColor,
-        borderColor = scheme.outlineVariant.copy(alpha = 0.45f),
+        borderColor = scheme.outlineVariant,
         accentBorder = isSyncing,
         accentIntensity = 0.85f,
         contentPadding = PaddingValues(12.dp),

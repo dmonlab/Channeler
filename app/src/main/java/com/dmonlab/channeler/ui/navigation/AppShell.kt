@@ -1,5 +1,6 @@
 package com.dmonlab.channeler.ui.navigation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.only
@@ -39,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -59,12 +62,7 @@ import com.dmonlab.channeler.ui.media.MediaViewerRequest
 import com.dmonlab.channeler.ui.media.MediaViewerScreen
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.FrostedSurface
-import com.dmonlab.channeler.ui.theme.LocalHazeState
 import com.dmonlab.channeler.ui.theme.LocalReadingHistory
-import com.dmonlab.channeler.ui.theme.platformBlur
-import dev.chrisbanes.haze.HazeDefaults
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.haze
 
 /** Width at which the shell switches from a bottom bar to a navigation rail. */
 private val MediumWidthBreakpoint = 600.dp
@@ -77,9 +75,6 @@ fun AppShell(
     val downloadViewModel: MediaDownloadViewModel = viewModel(
         factory = MediaDownloadViewModel.factory(),
     )
-    // Shared backdrop-blur source: the shell bars sample the scrolling content captured
-    // here so the translucent top/bottom chrome reads as frosted glass (Android 12+).
-    val hazeState = remember { HazeState() }
     val readingHistory = LocalReadingHistory.current
     var mediaViewerRequest by remember { mutableStateOf<MediaViewerRequest?>(null) }
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -127,16 +122,7 @@ fun AppShell(
             )
         }
 
-        // While the full-screen media viewer is open, blur the entire shell content
-        // behind it so its translucent backdrop reads as genuine frosted glass rather
-        // than a plain dark scrim. Below Android 12 this is a no-op (crisp fallback).
-        val shellBlurModifier = if (mediaViewerRequest != null) {
-            Modifier.platformBlur()
-        } else {
-            Modifier
-        }
-
-        Box(modifier = shellBlurModifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxSize()) {
                 if (useNavigationRail) {
                     AppNavigationRail(
@@ -165,7 +151,6 @@ fun AppShell(
                                 }
                             },
                             windowInsets = topBarWindowInsets,
-                            hazeState = hazeState,
                         )
                     },
                     bottomBar = {
@@ -176,7 +161,6 @@ fun AppShell(
                                 onDestinationSelected = { destination ->
                                     navController.navigateToTopLevel(destination)
                                 },
-                                hazeState = hazeState,
                             )
                         }
                     },
@@ -190,7 +174,6 @@ fun AppShell(
                     )
                     CompositionLocalProvider(
                         LocalShellChromeInsets provides chromeInsets,
-                        LocalHazeState provides hazeState,
                     ) {
                         AppNavHost(
                             navController = navController,
@@ -198,12 +181,6 @@ fun AppShell(
                             onMediaClick = { request -> mediaViewerRequest = request },
                             modifier = Modifier
                                 .fillMaxSize()
-                                .haze(
-                                    state = hazeState,
-                                    style = HazeDefaults.style(
-                                        backgroundColor = MaterialTheme.colorScheme.surface,
-                                    ),
-                                )
                                 .padding(start = chromeInsets.start, end = chromeInsets.end),
                         )
                     }
@@ -236,7 +213,6 @@ private fun AppTopBar(
     onNavigateBack: () -> Unit,
     onOpenSettings: () -> Unit,
     windowInsets: WindowInsets,
-    hazeState: HazeState,
 ) {
     val titleContent: @Composable () -> Unit = {
         Text(
@@ -273,9 +249,7 @@ private fun AppTopBar(
         modifier = Modifier.fillMaxWidth(),
         shape = RectangleShape,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        solidContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
-        hazeState = hazeState,
+        borderColor = null,
     ) {
         if (canNavigateBack) {
             TopAppBar(
@@ -304,6 +278,13 @@ private fun AppTopBar(
                 windowInsets = windowInsets,
             )
         }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant),
+        )
     }
 }
 
@@ -312,15 +293,12 @@ private fun AppNavigationBar(
     destinations: List<TopLevelDestination>,
     selectedDestination: TopLevelDestination?,
     onDestinationSelected: (TopLevelDestination) -> Unit,
-    hazeState: HazeState,
 ) {
     FrostedSurface(
         modifier = Modifier.fillMaxWidth(),
         shape = RectangleShape,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        solidContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
-        hazeState = hazeState,
+        borderColor = null,
     ) {
         NavigationBar(
             containerColor = Color.Transparent,
@@ -360,6 +338,13 @@ private fun AppNavigationBar(
                 )
             }
         }
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant),
+        )
     }
 }
 
@@ -373,8 +358,7 @@ private fun AppNavigationRail(
         modifier = Modifier.fillMaxHeight(),
         shape = ExpressiveShapes.rail,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        solidContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f),
+        borderColor = MaterialTheme.colorScheme.outlineVariant,
     ) {
         NavigationRail(
             modifier = Modifier.fillMaxHeight(),

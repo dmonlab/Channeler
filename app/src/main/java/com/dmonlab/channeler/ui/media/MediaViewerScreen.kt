@@ -70,7 +70,6 @@ import com.dmonlab.channeler.ui.theme.FrostedSurface
 import com.dmonlab.channeler.ui.theme.LocalAppSettings
 import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
-import com.dmonlab.channeler.ui.theme.LocalSurfaceEffects
 import com.dmonlab.channeler.ui.theme.ambientAccentBorder
 
 /**
@@ -104,7 +103,6 @@ fun MediaViewerScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val settings = LocalAppSettings.current
     val motion = LocalMotionSpecs.current
-    val surfaceEffects = LocalSurfaceEffects.current
     // Session-scoped mute: persists across swipes within this viewer, and a fresh
     // session (viewer exited and reopened) starts from the Settings default.
     val muteSession = remember { MediaMuteSession(defaultMuted = settings.videoMutedByDefault) }
@@ -189,11 +187,7 @@ fun MediaViewerScreen(
                 scaleX = entryScale
                 scaleY = entryScale
             }
-            .background(
-                Color.Black.copy(
-                    alpha = MediaViewerLayout.viewerBackdropAlpha(surfaceEffects.blurEnabled),
-                ),
-            ),
+            .background(MediaViewerLayout.ViewerBackdropColor),
     ) {
         if (items.isNotEmpty()) {
             val currentPage = pagerState.currentPage.coerceIn(0, items.lastIndex)
@@ -293,11 +287,6 @@ private fun MediaViewerTopBar(
     val scheme = MaterialTheme.colorScheme
     val shape = ExpressiveShapes.floatingBar
     val viewerInsets = mediaViewerSafeInsets()
-    val effects = LocalSurfaceEffects.current
-    // The overlay bar sits over the app shell, which is frosted via content-layer blur
-    // (platformBlur) gated by blurEnabled — not window backdrop blur. Key the scrim to
-    // the same gate so the bar is lighter exactly when the shell behind it is blurred.
-    val overlayAlpha = MediaViewerLayout.overlayScrimAlpha(effects.blurEnabled)
 
     val statusText = when (singleState?.status) {
         SingleDownloadStatus.IN_PROGRESS -> singleState.progress?.let { progress ->
@@ -315,7 +304,7 @@ private fun MediaViewerTopBar(
     val statusColor = when (singleState?.status) {
         SingleDownloadStatus.FAILED -> Color(0xFFFF8A80)
         SingleDownloadStatus.SUCCESS -> Color(0xFF8CE99A)
-        else -> Color.White.copy(alpha = 0.82f)
+        else -> Color.White
     }
 
     val saveEnabled = singleState?.status != SingleDownloadStatus.IN_PROGRESS &&
@@ -337,10 +326,9 @@ private fun MediaViewerTopBar(
         FrostedSurface(
             modifier = Modifier.fillMaxWidth(),
             shape = shape,
-            containerColor = Color.Black.copy(alpha = overlayAlpha),
-            solidContainerColor = Color.Black.copy(alpha = overlayAlpha),
+            containerColor = MediaViewerLayout.OverlayContainerColor,
             contentColor = Color.White,
-            borderColor = Color.White.copy(alpha = 0.18f),
+            borderColor = MediaViewerLayout.OverlayBorderColor,
             accentBorder = true,
             accentWidth = 1.dp,
             accentIntensity = 0.6f,
@@ -375,7 +363,7 @@ private fun MediaViewerTopBar(
                     Text(
                         text = metaLine,
                         style = styles.metadata,
-                        color = Color.White.copy(alpha = 0.84f),
+                        color = Color.White,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -443,7 +431,7 @@ private fun MediaViewerTopBar(
     }
 }
 
-/** Floating translucent pill used for primary media actions (Save/Download). */
+/** Solid opaque pill used for primary media actions (Save/Download). */
 @Composable
 private fun MediaViewerActionPill(
     onClick: () -> Unit,
@@ -458,9 +446,9 @@ private fun MediaViewerActionPill(
             .clip(shape)
             .background(
                 if (enabled) {
-                    Color.White.copy(alpha = 0.18f)
+                    MediaViewerLayout.OverlayPillColor
                 } else {
-                    Color.White.copy(alpha = 0.08f)
+                    MediaViewerLayout.OverlayPillDisabledColor
                 },
             )
             .clickable(enabled = enabled, onClick = onClick)
@@ -469,7 +457,7 @@ private fun MediaViewerActionPill(
                 active = enabled,
                 width = 1.dp,
                 intensity = 0.65f,
-                inactiveColor = Color.White.copy(alpha = 0.22f),
+                inactiveColor = MediaViewerLayout.OverlayBorderColor,
                 accentColors = listOf(Color.White, scheme.primary, scheme.tertiary),
             ),
         contentAlignment = Alignment.Center,

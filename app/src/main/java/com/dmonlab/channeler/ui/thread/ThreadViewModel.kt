@@ -44,6 +44,7 @@ class ThreadViewModel(
 
     init {
         readingHistoryRepository.markThreadViewed(boardCode, threadId)
+        observeReadingHistory()
         observeFilterRules()
         observeArchiveStatus()
         loadThread(isRefresh = false)
@@ -190,6 +191,46 @@ class ThreadViewModel(
                 throw cancellation
             } catch (_: Exception) {
                 // Archive observation failures leave the watch bar in its unwatched state.
+            }
+        }
+    }
+
+    private fun observeReadingHistory() {
+        viewModelScope.launch {
+            try {
+                readingHistoryRepository.viewedPosts.collect { viewedPosts ->
+                    _uiState.update { state ->
+                        state.copy(
+                            viewedPostIds = ReadingHistoryRepository.postIdsForThread(
+                                boardCode = boardCode,
+                                threadId = threadId,
+                                viewedPosts = viewedPosts,
+                            ),
+                        )
+                    }
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                // Reading-history observation failures just leave read indicators unset.
+            }
+        }
+        viewModelScope.launch {
+            try {
+                readingHistoryRepository.viewedMedia.collect { viewedMedia ->
+                    _uiState.update { state ->
+                        state.copy(
+                            viewedMediaTims = ReadingHistoryRepository.mediaTimsForBoard(
+                                boardCode = boardCode,
+                                viewedMedia = viewedMedia,
+                            ),
+                        )
+                    }
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                // Reading-history observation failures just leave viewed-media markers unset.
             }
         }
     }

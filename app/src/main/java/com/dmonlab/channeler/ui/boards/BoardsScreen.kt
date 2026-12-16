@@ -1,12 +1,8 @@
 package com.dmonlab.channeler.ui.boards
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
@@ -43,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,7 +53,6 @@ import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.EmptyState
 import com.dmonlab.channeler.ui.components.ExpressiveFilterChip
 import com.dmonlab.channeler.ui.components.ExpressiveSearchField
-import com.dmonlab.channeler.ui.components.ExpressiveSwitch
 import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
@@ -92,7 +90,6 @@ fun BoardsScreen(
     modifier: Modifier = Modifier,
     onShowNsfwBoardsChange: (Boolean) -> Unit = {},
 ) {
-    val motion = LocalMotionSpecs.current
     val chrome = LocalShellChromeInsets.current
     when {
         uiState.isLoading || uiState.boards.isEmpty() -> {
@@ -104,19 +101,11 @@ fun BoardsScreen(
                 BoardSearchBar(
                     query = uiState.query,
                     onQueryChange = onQueryChange,
+                    showNsfwToggle = uiState.showNsfwToggleOnHome,
+                    showNsfwBoards = uiState.showNsfwBoards,
+                    onShowNsfwBoardsChange = onShowNsfwBoardsChange,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
-                AnimatedVisibility(
-                    visible = uiState.showNsfwToggleOnHome,
-                    enter = fadeIn(motion.fade()) + expandVertically(motion.snappy()),
-                    exit = fadeOut(motion.fade()) + shrinkVertically(motion.snappy()),
-                ) {
-                    NsfwToggleRow(
-                        showNsfwBoards = uiState.showNsfwBoards,
-                        onShowNsfwBoardsChange = onShowNsfwBoardsChange,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
-                }
                 CategoryChips(
                     categories = uiState.categories,
                     selectedCategory = uiState.selectedCategory,
@@ -159,68 +148,77 @@ private fun BoardSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
+    showNsfwToggle: Boolean = false,
+    showNsfwBoards: Boolean = true,
+    onShowNsfwBoardsChange: (Boolean) -> Unit = {},
 ) {
-    ExpressiveSearchField(
-        value = query,
-        onValueChange = onQueryChange,
-        placeholder = stringResource(R.string.boards_search_placeholder),
-        modifier = modifier.padding(vertical = 8.dp),
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = stringResource(R.string.action_clear_search),
-                    )
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ExpressiveSearchField(
+            value = query,
+            onValueChange = onQueryChange,
+            placeholder = stringResource(R.string.boards_search_placeholder),
+            modifier = Modifier.weight(1f),
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { onQueryChange("") }) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.action_clear_search),
+                        )
+                    }
                 }
-            }
-        },
-    )
+            },
+        )
+        if (showNsfwToggle) {
+            NsfwCircleButton(
+                showNsfwBoards = showNsfwBoards,
+                onShowNsfwBoardsChange = onShowNsfwBoardsChange,
+            )
+        }
+    }
 }
 
 @Composable
-private fun NsfwToggleRow(
+private fun NsfwCircleButton(
     showNsfwBoards: Boolean,
     onShowNsfwBoardsChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val motion = LocalMotionSpecs.current
-    val containerColor by animateColorAsState(
-        targetValue = if (showNsfwBoards) {
-            MaterialTheme.colorScheme.surfaceContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        animationSpec = motion.smooth(),
-        label = "nsfwToggleContainer",
-    )
-    ExpressiveCard(
+    val scheme = MaterialTheme.colorScheme
+    val description = stringResource(R.string.boards_show_nsfw)
+    Surface(
+        onClick = { onShowNsfwBoardsChange(!showNsfwBoards) },
         modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        shape = ExpressiveShapes.container,
-        containerColor = containerColor,
-        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-        accentBorder = showNsfwBoards,
-        accentIntensity = 0.55f,
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+            .size(48.dp)
+            .semantics { contentDescription = description },
+        shape = CircleShape,
+        color = if (showNsfwBoards) scheme.primaryContainer else scheme.surfaceContainerHigh,
+        contentColor = if (showNsfwBoards) {
+            scheme.onPrimaryContainer
+        } else {
+            scheme.onSurfaceVariant
+        },
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (showNsfwBoards) scheme.primary else scheme.outlineVariant,
+        ),
+        tonalElevation = 0.dp,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = stringResource(R.string.boards_show_nsfw),
+                text = "18+",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            ExpressiveSwitch(
-                checked = showNsfwBoards,
-                onCheckedChange = onShowNsfwBoardsChange,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
             )
         }
     }
@@ -283,15 +281,10 @@ private fun BoardsList(
             BoardSearchBar(
                 query = uiState.query,
                 onQueryChange = onQueryChange,
+                showNsfwToggle = uiState.showNsfwToggleOnHome,
+                showNsfwBoards = uiState.showNsfwBoards,
+                onShowNsfwBoardsChange = onShowNsfwBoardsChange,
             )
-        }
-        if (uiState.showNsfwToggleOnHome) {
-            item(key = "boards_nsfw_toggle") {
-                NsfwToggleRow(
-                    showNsfwBoards = uiState.showNsfwBoards,
-                    onShowNsfwBoardsChange = onShowNsfwBoardsChange,
-                )
-            }
         }
         item(key = "boards_categories") {
             CategoryChips(
@@ -418,7 +411,7 @@ private fun BoardCard(
             .clickable(onClick = onClick),
         shape = shape,
         containerColor = containerColor,
-        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+        borderColor = MaterialTheme.colorScheme.outlineVariant,
         accentBorder = board.isPinned,
         accentIntensity = 0.7f,
         contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),

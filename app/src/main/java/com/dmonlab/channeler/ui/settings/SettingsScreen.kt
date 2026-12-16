@@ -78,6 +78,7 @@ import com.dmonlab.channeler.data.settings.ThemePalette
 import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
 import com.dmonlab.channeler.ui.components.ExpressiveFilterChip
 import com.dmonlab.channeler.ui.components.ExpressiveSectionCard
+import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.ExpressiveSwitch
 import com.dmonlab.channeler.ui.components.PillSegmentedSelector
 import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
@@ -109,7 +110,6 @@ fun SettingsRoute(
         onFontScaleChange = viewModel::setFontScale,
         onAnimationsEnabledChange = viewModel::setAnimationsEnabled,
         onAnimationSpeedChange = viewModel::setAnimationSpeed,
-        onWindowBlurEnabledChange = viewModel::setWindowBlurEnabled,
         onVideoMutedByDefaultChange = viewModel::setVideoMutedByDefault,
         onShowNsfwToggleOnHomeChange = viewModel::setShowNsfwToggleOnHome,
         onShowNsfwBoardsChange = viewModel::setShowNsfwBoards,
@@ -138,7 +138,6 @@ fun SettingsScreen(
     onFontScaleChange: (Float) -> Unit,
     onAnimationsEnabledChange: (Boolean) -> Unit,
     onAnimationSpeedChange: (Float) -> Unit,
-    onWindowBlurEnabledChange: (Boolean) -> Unit,
     onVideoMutedByDefaultChange: (Boolean) -> Unit,
     onShowNsfwToggleOnHomeChange: (Boolean) -> Unit,
     onShowNsfwBoardsChange: (Boolean) -> Unit,
@@ -271,13 +270,6 @@ fun SettingsScreen(
                         subtitle = stringResource(R.string.settings_animations_help),
                         checked = uiState.settings.animationsEnabled,
                         onCheckedChange = onAnimationsEnabledChange,
-                    )
-                    SettingsDivider()
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_window_blur_enable),
-                        subtitle = stringResource(R.string.settings_window_blur_help),
-                        checked = uiState.settings.windowBlurEnabled,
-                        onCheckedChange = onWindowBlurEnabledChange,
                     )
                     SettingsDivider()
                     SettingsSlider(
@@ -486,9 +478,10 @@ fun SettingsScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp)
                 .padding(bottom = chrome.bottom + 16.dp),
-        )
+        ) { data ->
+            ExpressiveSnackbar(data = data)
+        }
 
         if (showBoardsDialog) {
             BoardsVisibilityDialog(
@@ -534,7 +527,7 @@ private fun SettingsGroupLabel(
 private fun SettingsDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        color = MaterialTheme.colorScheme.outlineVariant,
     )
 }
 
@@ -699,7 +692,7 @@ private fun PaletteChoiceGrid(
                         targetValue = if (isSelected) {
                             MaterialTheme.colorScheme.primary
                         } else {
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                            MaterialTheme.colorScheme.outlineVariant
                         },
                         animationSpec = motion.smooth(),
                         label = "palettePillBorder",

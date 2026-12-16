@@ -131,6 +131,8 @@
     <string name="thread_download_all_complete_failures">Saved %1$d files · %2$d failed</string>
     <string name="thread_download_all_cancelled">Download cancelled · %1$d saved</string>
     <string name="thread_download_cancel">Cancel</string>
+    <string name="thread_post_viewed">Read</string>
+    <string name="thread_media_viewed">Viewed</string>
     <string name="thread_download_retry_failed">Retry failed (%1$d)</string>
     <string name="thread_download_skipped_suffix"> · %1$d skipped</string>
     <string name="thread_download_skipped_detail">Skipped %1$s (%2$s)</string>
@@ -190,6 +192,7 @@
     <string name="thread_archive_not_watched">Save this thread for offline reading</string>
     <string name="thread_archive_watching">Watching this thread (%1$s)</string>
     <string name="thread_archive_watch">Watch &amp; archive</string>
+    <string name="thread_archive_watching_short">Watching</string>
     <string name="thread_archive_unwatch">Unwatch</string>
     <string name="thread_archive_sync_now">Sync now</string>
     <string name="thread_archive_added">Archived /%1$s/ No.%2$d · %3$d posts saved</string>
@@ -226,7 +229,7 @@
     <string name="filters_field_file_size">File size (fsize)</string>
     <string name="filters_field_any">Any text field</string>
     <string name="filters_action_hide">Hide</string>
-    <string name="filters_action_collapse">Collapse &amp; blur</string>
+    <string name="filters_action_collapse">Collapse</string>
     <string name="filters_action_highlight">Highlight</string>
     <string name="filters_editor_new_title">New filter</string>
     <string name="filters_editor_edit_title">Edit filter</string>
@@ -269,7 +272,7 @@
     <!-- Grouped Material 3 Expressive settings sections -->
     <string name="settings_section_appearance_palette">Appearance &amp; palette</string>
     <string name="settings_section_typography_layout">Typography &amp; layout density</string>
-    <string name="settings_section_motion_effects">Motion &amp; effects</string>
+    <string name="settings_section_motion_effects">Motion &amp; animation</string>
     <string name="settings_section_media_playback">Media &amp; playback</string>
     <string name="settings_section_boards_nsfw">Boards &amp; NSFW visibility</string>
     <string name="settings_section_downloads_archival">Downloads &amp; archival</string>
@@ -290,8 +293,6 @@
     <string name="settings_font_size_value">Font size: %1$d%%</string>
     <string name="settings_animations_enable">Animation effects</string>
     <string name="settings_animations_help">Turn off to remove transition, fade and scale animations.</string>
-    <string name="settings_window_blur_enable">Window blur</string>
-    <string name="settings_window_blur_help">Frosted blur behind dialogs and the media viewer on Android 12+; otherwise a translucent surface is used.</string>
     <string name="settings_animation_speed_value">Animation speed: %1$.2fx</string>
     <string name="settings_video_audio">Default video audio</string>
     <string name="settings_video_audio_muted">Muted by default</string>
@@ -334,7 +335,7 @@
     <string name="settings_archive_pruned">Pruned %1$d archived threads</string>
     <string name="settings_archive_no_prune">Nothing to prune</string>
     <string name="settings_archive_prune_failed">Couldn\'t prune archives</string>
-    <string name="settings_about_version">Channeler 1.1.0-beta.4</string>
+    <string name="settings_about_version">Channeler 1.1.0</string>
     <string name="settings_about_note">Open-source, read-only 4chan reader, filter and thread archive. Built with Kotlin, Jetpack Compose and Material 3 with AI-assisted development.</string>
     <string name="boards_show_nsfw">Show NSFW boards</string>
 </resources>

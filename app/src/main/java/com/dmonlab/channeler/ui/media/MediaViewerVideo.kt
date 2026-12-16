@@ -70,7 +70,6 @@ import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.FrostedSurface
 import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
-import com.dmonlab.channeler.ui.theme.LocalSurfaceEffects
 import kotlinx.coroutines.delay
 
 /**
@@ -140,7 +139,7 @@ private fun InactiveVideoPlaceholder(
                     Icon(
                         imageVector = Icons.Filled.Warning,
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.7f),
+                        tint = Color.White,
                     )
                 }
             },
@@ -148,7 +147,7 @@ private fun InactiveVideoPlaceholder(
         Box(
             modifier = Modifier
                 .size(52.dp)
-                .background(Color.Black.copy(alpha = 0.55f), CircleShape),
+                .background(Color.Black, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -176,7 +175,6 @@ private fun VideoPlayerContent(
     val source = item.playbackUrl
     val motion = LocalMotionSpecs.current
     val styles = LocalAppTextStyles.current
-    val surfaceEffects = LocalSurfaceEffects.current
     val currentOnToggleControls by rememberUpdatedState(onToggleControls)
 
     val exoPlayer = remember(source) {
@@ -370,7 +368,7 @@ private fun VideoPlayerContent(
                         error.errorCodeName,
                     ),
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.72f),
+                    color = Color.White,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -417,14 +415,9 @@ private fun VideoPlayerContent(
                 FrostedSurface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = barShape,
-                    containerColor = Color.Black.copy(
-                        alpha = MediaViewerLayout.overlayScrimAlpha(surfaceEffects.blurEnabled),
-                    ),
-                    solidContainerColor = Color.Black.copy(
-                        alpha = MediaViewerLayout.overlayScrimAlpha(surfaceEffects.blurEnabled),
-                    ),
+                    containerColor = MediaViewerLayout.OverlayContainerColor,
                     contentColor = Color.White,
-                    borderColor = Color.White.copy(alpha = 0.18f),
+                    borderColor = MediaViewerLayout.OverlayBorderColor,
                     accentBorder = true,
                     accentWidth = 1.dp,
                     accentIntensity = 0.6f,
@@ -526,10 +519,10 @@ private fun VideoPlayerContent(
                             colors = SliderDefaults.colors(
                                 thumbColor = Color.White,
                                 activeTrackColor = Color.White,
-                                inactiveTrackColor = Color.White.copy(alpha = 0.35f),
-                                disabledThumbColor = Color.White.copy(alpha = 0.5f),
-                                disabledActiveTrackColor = Color.White.copy(alpha = 0.35f),
-                                disabledInactiveTrackColor = Color.White.copy(alpha = 0.2f),
+                                inactiveTrackColor = MediaViewerLayout.SliderInactiveTrackColor,
+                                disabledThumbColor = MediaViewerLayout.SliderDisabledThumbColor,
+                                disabledActiveTrackColor = MediaViewerLayout.SliderDisabledActiveTrackColor,
+                                disabledInactiveTrackColor = MediaViewerLayout.SliderDisabledInactiveTrackColor,
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()

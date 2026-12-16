@@ -302,7 +302,7 @@ private fun FilterRuleCard(
         modifier = Modifier.fillMaxWidth(),
         shape = ExpressiveShapes.card,
         containerColor = containerColor,
-        borderColor = scheme.outlineVariant.copy(alpha = 0.45f),
+        borderColor = scheme.outlineVariant,
         accentBorder = rule.isEnabled,
         accentIntensity = 0.5f,
         contentPadding = PaddingValues(12.dp),
@@ -630,11 +630,12 @@ private fun FilterFieldDropdown(
     onSelected: (FilterField) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val scheme = MaterialTheme.colorScheme
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.filters_editor_field_label),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = scheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(4.dp))
         Box {
@@ -642,16 +643,20 @@ private fun FilterFieldDropdown(
                 onClick = { expanded = true },
                 modifier = Modifier.fillMaxWidth(),
                 shape = ExpressiveShapes.pill,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             ) {
                 Text(
                     text = selectedLabel,
                     modifier = Modifier.weight(1f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    color = scheme.onSurface,
                 )
+                Spacer(Modifier.width(8.dp))
                 Icon(
                     imageVector = Icons.Filled.ArrowDropDown,
                     contentDescription = null,
+                    tint = scheme.onSurfaceVariant,
                 )
             }
             DropdownMenu(
@@ -666,6 +671,7 @@ private fun FilterFieldDropdown(
                                 Icon(
                                     imageVector = Icons.Filled.Check,
                                     contentDescription = null,
+                                    tint = scheme.primary,
                                 )
                             }
                         },
@@ -673,6 +679,7 @@ private fun FilterFieldDropdown(
                             onSelected(field)
                             expanded = false
                         },
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     )
                 }
             }

@@ -32,7 +32,6 @@ fun ChannelerApp(appViewModel: AppViewModel = viewModel(factory = AppViewModel.f
             fontSizeScale = settings.fontSizeScale,
             animationsEnabled = settings.animationsEnabled,
             animationSpeed = settings.animationSpeed,
-            windowBlurEnabled = settings.windowBlurEnabled,
         ) {
             AppShell()
         }

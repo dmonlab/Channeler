@@ -1,29 +1,46 @@
 package com.dmonlab.channeler.ui.media
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MediaViewerLayoutTest {
 
     @Test
-    fun overlayScrimIsTranslucentInBlurAndFallbackModes() {
-        val blurred = MediaViewerLayout.overlayScrimAlpha(blurActive = true)
-        val fallback = MediaViewerLayout.overlayScrimAlpha(blurActive = false)
-        assertTrue(blurred > 0f && blurred < 1f)
-        assertTrue(fallback > 0f && fallback < 1f)
-        assertTrue(blurred < fallback)
+    fun viewerBackdropAndOverlayChromeAreOpaque() {
+        assertEquals(1f, MediaViewerLayout.ViewerBackdropAlpha, 0f)
+        assertEquals(1f, MediaViewerLayout.OverlayContainerAlpha, 0f)
+        assertEquals(1f, MediaViewerLayout.ViewerBackdropColor.alpha, 0f)
+        assertEquals(1f, MediaViewerLayout.OverlayContainerColor.alpha, 0f)
+        assertEquals(1f, MediaViewerLayout.OverlayBorderColor.alpha, 0f)
+        assertEquals(1f, MediaViewerLayout.OverlayPillColor.alpha, 0f)
+        assertEquals(1f, MediaViewerLayout.OverlayPillDisabledColor.alpha, 0f)
+        assertNotEquals(
+            MediaViewerLayout.OverlayContainerColor,
+            MediaViewerLayout.OverlayBorderColor,
+        )
+        assertNotEquals(
+            MediaViewerLayout.OverlayPillColor,
+            MediaViewerLayout.OverlayPillDisabledColor,
+        )
     }
 
     @Test
-    fun viewerBackdropIsTranslucentInBlurAndFallbackModes() {
-        val blurred = MediaViewerLayout.viewerBackdropAlpha(blurActive = true)
-        val fallback = MediaViewerLayout.viewerBackdropAlpha(blurActive = false)
-        assertTrue(blurred > 0f && blurred < 1f)
-        assertTrue(fallback > 0f && fallback < 1f)
-        assertTrue(blurred < fallback)
-        // Fallback stays substantial enough to keep media legible over the shell.
-        assertTrue(fallback > 0.8f)
+    fun sliderColorsAreOpaqueAndDistinct() {
+        listOf(
+            MediaViewerLayout.OverlayContainerColor,
+            MediaViewerLayout.SliderInactiveTrackColor,
+            MediaViewerLayout.SliderDisabledThumbColor,
+            MediaViewerLayout.SliderDisabledActiveTrackColor,
+            MediaViewerLayout.SliderDisabledInactiveTrackColor,
+        ).forEach { color ->
+            assertEquals(1f, color.alpha, 0.0001f)
+        }
+        assertNotEquals(
+            MediaViewerLayout.SliderInactiveTrackColor,
+            MediaViewerLayout.SliderDisabledInactiveTrackColor,
+        )
     }
 
     @Test

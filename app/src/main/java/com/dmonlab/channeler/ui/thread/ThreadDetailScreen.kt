@@ -3,6 +3,8 @@ package com.dmonlab.channeler.ui.thread
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -230,9 +232,8 @@ fun ThreadDetailScreen(
             ThreadMediaList.fromPosts(thread.boardCode, thread.threadId, visibleMediaPosts)
         }
     }
-    // Header items above the post list: archive bar, "Download all" bar and filter banner.
-    val archiveHeaderCount = if (thread != null) 1 else 0
-    val mediaHeaderCount = if (mediaItems.isNotEmpty()) 1 else 0
+    // Header items above the post list: compact watch/download action pills and filter banner.
+    val topActionsHeaderCount = if (thread != null) 1 else 0
     val filterHeaderCount = if (filteredPosts.any { post ->
             post.state == PostFilterState.HIDDEN || post.state == PostFilterState.COLLAPSED
         }
@@ -241,7 +242,7 @@ fun ThreadDetailScreen(
     } else {
         0
     }
-    val headerItemCount = archiveHeaderCount + mediaHeaderCount + filterHeaderCount
+    val headerItemCount = topActionsHeaderCount + filterHeaderCount
 
     // Waits for a revealed post to become visible, then scrolls with the latest header count.
     LaunchedEffect(pendingScrollPostId, filteredPosts, headerItemCount) {
@@ -375,6 +376,8 @@ fun ThreadDetailScreen(
                 isArchiveSyncing = uiState.isArchiveSyncing,
                 onToggleWatch = onToggleWatch,
                 onSyncArchive = onSyncArchive,
+                viewedPostIds = uiState.viewedPostIds,
+                viewedMediaTims = uiState.viewedMediaTims,
             )
 
             else -> EmptyState(
@@ -399,7 +402,7 @@ fun ThreadDetailScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun ThreadContent(
     thread: ChanThread,
@@ -422,6 +425,8 @@ private fun ThreadContent(
     isArchiveSyncing: Boolean,
     onToggleWatch: () -> Unit,
     onSyncArchive: () -> Unit,
+    viewedPostIds: Set<Long>,
+    viewedMediaTims: Set<Long>,
 ) {
     val canPullState = rememberUpdatedState(!isRefreshing)
     val pullEnabled = remember { { canPullState.value } }
@@ -458,25 +463,29 @@ private fun ThreadContent(
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item(key = "thread_archive_bar") {
-                ThreadArchiveBar(
-                    isWatched = isWatched,
-                    status = archiveStatus,
-                    isSyncing = isArchiveSyncing,
-                    onToggleWatch = onToggleWatch,
-                    onSyncNow = onSyncArchive,
-                )
-            }
-            if (mediaItems.isNotEmpty()) {
-                item(key = "thread_media_actions") {
-                    ThreadMediaDownloadBar(
-                        mediaCount = mediaItems.size,
-                        batchState = batchDownloadState,
-                        threadId = thread.threadId,
-                        onDownloadAll = { onDownloadAll(mediaItems) },
-                        onCancel = onCancelDownloadAll,
-                        onRetryFailed = onRetryFailedDownloads,
+            item(key = "thread_top_actions") {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    ThreadArchiveBar(
+                        isWatched = isWatched,
+                        status = archiveStatus,
+                        isSyncing = isArchiveSyncing,
+                        onToggleWatch = onToggleWatch,
+                        onSyncNow = onSyncArchive,
                     )
+                    if (mediaItems.isNotEmpty()) {
+                        ThreadMediaDownloadBar(
+                            mediaCount = mediaItems.size,
+                            batchState = batchDownloadState,
+                            threadId = thread.threadId,
+                            onDownloadAll = { onDownloadAll(mediaItems) },
+                            onCancel = onCancelDownloadAll,
+                            onRetryFailed = onRetryFailedDownloads,
+                        )
+                    }
                 }
             }
             if (hiddenCount + collapsedCount > 0) {
@@ -508,6 +517,8 @@ private fun ThreadContent(
                         isFilterHighlighted = filtered.state == PostFilterState.HIGHLIGHTED,
                         filterRuleNames = filtered.matchedRuleNames,
                         isRevealed = filtered.isRevealed,
+                        isViewed = post.postId in viewedPostIds,
+                        isMediaViewed = post.attachment?.tim?.let { it in viewedMediaTims } == true,
                         onQuoteClick = onQuoteClick,
                         onMediaClick = { attachment ->
                             val index = ThreadMediaList.findIndex(

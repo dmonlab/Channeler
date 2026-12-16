@@ -42,5 +42,32 @@ interface ReadingHistoryRepository {
 
         fun postKey(boardCode: String, threadId: Long, postId: Long): String =
             "$boardCode/$threadId/$postId"
+
+        /** Extracts the viewed post ids belonging to one thread from the stored key set. */
+        fun postIdsForThread(
+            boardCode: String,
+            threadId: Long,
+            viewedPosts: Set<String>,
+        ): Set<Long> {
+            val prefix = "$boardCode/$threadId/"
+            return viewedPosts.mapNotNull { key ->
+                key.takeIf { it.startsWith(prefix) }
+                    ?.removePrefix(prefix)
+                    ?.toLongOrNull()
+            }.toSet()
+        }
+
+        /** Extracts the viewed media tim values belonging to one board from the key set. */
+        fun mediaTimsForBoard(
+            boardCode: String,
+            viewedMedia: Set<String>,
+        ): Set<Long> {
+            val prefix = "$boardCode/"
+            return viewedMedia.mapNotNull { key ->
+                key.takeIf { it.startsWith(prefix) }
+                    ?.removePrefix(prefix)
+                    ?.toLongOrNull()
+            }.toSet()
+        }
     }
 }

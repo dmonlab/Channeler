@@ -79,7 +79,7 @@ fun CatalogThreadCard(
     val shape = ExpressiveShapes.card
     val containerColor by animateColorAsState(
         targetValue = if (isHighlighted) {
-            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f)
+            MaterialTheme.colorScheme.tertiaryContainer
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         },
@@ -93,7 +93,7 @@ fun CatalogThreadCard(
             .clickable(onClick = onClick),
         shape = shape,
         containerColor = containerColor,
-        borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+        borderColor = MaterialTheme.colorScheme.outlineVariant,
         accentBorder = isHighlighted,
         accentIntensity = 1f,
         contentPadding = PaddingValues(0.dp),
@@ -204,7 +204,7 @@ private fun CollapsedCatalogCard(
         modifier = modifier.fillMaxWidth(),
         shape = ExpressiveShapes.card,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f),
+        borderColor = MaterialTheme.colorScheme.secondary,
         contentPadding = PaddingValues(14.dp),
     ) {
         Column(
@@ -368,7 +368,7 @@ private fun CatalogThumbnail(
             BadgeChip(
                 text = overlayBadge,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
-                containerColor = Color.Black.copy(alpha = 0.65f),
+                containerColor = Color.Black,
                 contentColor = Color.White,
             )
         }

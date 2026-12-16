@@ -30,7 +30,6 @@ class SharedPreferencesAppSettingsRepository(
             fontSizeScale = store.getFloat(KEY_FONT_SCALE, defaults.fontSizeScale),
             animationsEnabled = store.getBoolean(KEY_ANIMATIONS_ENABLED, defaults.animationsEnabled),
             animationSpeed = store.getFloat(KEY_ANIMATION_SPEED, defaults.animationSpeed),
-            windowBlurEnabled = store.getBoolean(KEY_WINDOW_BLUR_ENABLED, defaults.windowBlurEnabled),
             videoMutedByDefault = store.getBoolean(KEY_VIDEO_MUTED, defaults.videoMutedByDefault),
             showNsfwToggleOnHome = store.getBoolean(KEY_SHOW_NSFW_TOGGLE, defaults.showNsfwToggleOnHome),
             showNsfwBoards = store.getBoolean(KEY_SHOW_NSFW_BOARDS, defaults.showNsfwBoards),
@@ -103,12 +102,6 @@ class SharedPreferencesAppSettingsRepository(
         _settings.value = _settings.value.copy(animationSpeed = sanitized)
     }
 
-    override fun setWindowBlurEnabled(enabled: Boolean) {
-        if (_settings.value.windowBlurEnabled == enabled) return
-        store.putBoolean(KEY_WINDOW_BLUR_ENABLED, enabled)
-        _settings.value = _settings.value.copy(windowBlurEnabled = enabled)
-    }
-
     override fun setVideoMutedByDefault(muted: Boolean) {
         if (_settings.value.videoMutedByDefault == muted) return
         store.putBoolean(KEY_VIDEO_MUTED, muted)
@@ -175,7 +168,6 @@ class SharedPreferencesAppSettingsRepository(
         private const val KEY_FONT_SCALE = "font_scale"
         private const val KEY_ANIMATIONS_ENABLED = "animations_enabled"
         private const val KEY_ANIMATION_SPEED = "animation_speed"
-        private const val KEY_WINDOW_BLUR_ENABLED = "window_blur_enabled"
         private const val KEY_VIDEO_MUTED = "video_muted_by_default"
         private const val KEY_SHOW_NSFW_TOGGLE = "show_nsfw_toggle_on_home"
         private const val KEY_SHOW_NSFW_BOARDS = "show_nsfw_boards"

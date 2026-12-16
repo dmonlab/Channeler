@@ -5,7 +5,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.dmonlab.channeler.data.settings.ThemePalette
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -137,13 +136,14 @@ class ExpressiveThemeTest {
     }
 
     @Test
-    fun blurIsGatedOnAndroid12PlusAndAnimationToggle() {
-        assertFalse(SurfaceEffects.resolveBlurEnabled(animationsEnabled = true, sdkInt = 30))
-        assertFalse(SurfaceEffects.resolveBlurEnabled(animationsEnabled = true, sdkInt = 28))
-        assertTrue(SurfaceEffects.resolveBlurEnabled(animationsEnabled = true, sdkInt = 31))
-        assertTrue(SurfaceEffects.resolveBlurEnabled(animationsEnabled = true, sdkInt = 36))
-        assertFalse(SurfaceEffects.resolveBlurEnabled(animationsEnabled = false, sdkInt = 33))
-        assertFalse(SurfaceEffects(blurEnabled = false).blurEnabled)
-        assertTrue(SurfaceEffects(blurEnabled = true).blurEnabled)
+    fun animationDisabledResolvesInstantMotion() {
+        val disabled = MotionSpecs(enabled = false, speed = 2f)
+        assertEquals(0, disabled.durationMillis(220))
+        assertEquals(0L, disabled.durationMillis(220L))
+        assertEquals(0, disabled.durationMillis(ExpressiveMotionTokens.MEDIUM_MILLIS))
+
+        val enabled = MotionSpecs(enabled = true, speed = 2f)
+        assertEquals(110, enabled.durationMillis(220))
     }
+
 }

@@ -28,17 +28,12 @@ fun BadgeChip(
     textStyle: TextStyle = MaterialTheme.typography.labelSmall,
     maxLines: Int = 1,
 ) {
-    val translucentContainer = if (containerColor.alpha >= 0.999f) {
-        containerColor.copy(alpha = 0.94f)
-    } else {
-        containerColor
-    }
     Surface(
         modifier = modifier,
         shape = ExpressiveShapes.pill,
-        color = translucentContainer,
+        color = containerColor,
         contentColor = contentColor,
-        border = BorderStroke(1.dp, contentColor.copy(alpha = 0.14f)),
+        border = BorderStroke(1.dp, contentColor),
         tonalElevation = 0.dp,
     ) {
         Text(
