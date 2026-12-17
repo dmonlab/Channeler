@@ -107,6 +107,12 @@ def main() -> int:
         graphics_errors.append(
             f"missing {images_dir.relative_to(ROOT)}/featureGraphic.png (1024x500)"
         )
+    elif feature.suffix.lower() == ".png":
+        dimensions = png_dimensions(feature)
+        if dimensions != (1024, 500):
+            graphics_errors.append(
+                f"{feature.relative_to(ROOT)} must be a 1024x500 PNG (got {dimensions})"
+            )
 
     screenshots_dir = images_dir / "phoneScreenshots"
     screenshots = (
