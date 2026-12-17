@@ -47,6 +47,13 @@ class BoardVisibilityTest {
     }
 
     @Test
+    fun isNsfwBoardResolvesNormalizedCode() {
+        assertTrue(BoardVisibility.isNsfwBoard(boards, " /B/ "))
+        assertFalse(BoardVisibility.isNsfwBoard(boards, "g"))
+        assertFalse(BoardVisibility.isNsfwBoard(boards, "unknown"))
+    }
+
+    @Test
     fun nsfwHiddenEvenWhenNotExplicitlyHidden() {
         assertFalse(
             BoardVisibility.isVisible(

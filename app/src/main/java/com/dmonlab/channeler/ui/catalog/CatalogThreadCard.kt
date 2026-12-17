@@ -6,8 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,19 +15,28 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -53,7 +60,6 @@ import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import java.util.Locale
 
 /** Grid card for one catalog thread: thumbnail, excerpt, stats and status badges. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CatalogThreadCard(
     thread: CatalogThread,
@@ -64,6 +70,11 @@ fun CatalogThreadCard(
     filterRuleNames: List<String> = emptyList(),
     onReveal: (() -> Unit)? = null,
     isViewed: Boolean = false,
+    blurPreview: Boolean = false,
+    isWatched: Boolean = false,
+    isArchived: Boolean = false,
+    onToggleWatch: (() -> Unit)? = null,
+    onToggleArchive: (() -> Unit)? = null,
 ) {
     if (isCollapsed) {
         CollapsedCatalogCard(
@@ -98,12 +109,14 @@ fun CatalogThreadCard(
         accentIntensity = 1f,
         contentPadding = PaddingValues(0.dp),
     ) {
-        Column {
-            CatalogThumbnail(
-                thread = thread,
-                modifier = Modifier.padding(6.dp),
-            )
-            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+        Box {
+            Column {
+                CatalogThumbnail(
+                    thread = thread,
+                    blurPreview = blurPreview,
+                    modifier = Modifier.padding(6.dp),
+                )
+                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                 val subject = thread.subject
                 val excerpt = thread.commentExcerpt
                 if (subject != null) {
@@ -138,57 +151,88 @@ fun CatalogThreadCard(
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                Text(
+                    text = listOfNotNull(
+                        stringResource(R.string.catalog_replies_count, thread.replies),
+                        stringResource(R.string.catalog_images_count, thread.images),
+                        stringResource(R.string.thread_post_number, thread.threadId),
+                        stringResource(R.string.catalog_viewed).takeIf { isViewed },
+                    ).joinToString(" · "),
+                    style = LocalAppTextStyles.current.metadata,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                }
+            }
+            if (onToggleWatch != null || onToggleArchive != null) {
+                var menuExpanded by remember { mutableStateOf(false) }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(10.dp),
                 ) {
-                    StatPill(
-                        text = stringResource(R.string.catalog_replies_count, thread.replies),
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                    StatPill(
-                        text = stringResource(R.string.catalog_images_count, thread.images),
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                    BadgeChip(
-                        text = stringResource(R.string.thread_post_number, thread.threadId),
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textStyle = LocalAppTextStyles.current.postNumber,
-                    )
-                    if (isViewed) {
-                        BadgeChip(
-                            text = stringResource(R.string.catalog_viewed),
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    IconButton(
+                        onClick = { menuExpanded = true },
+                        modifier = Modifier
+                            .size(32.dp)
+                            .background(
+                                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                                CircleShape,
+                            ),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.MoreVert,
+                            contentDescription = stringResource(R.string.catalog_thread_menu),
+                            modifier = Modifier.size(18.dp),
                         )
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                    ) {
+                        if (onToggleWatch != null) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            if (isWatched) {
+                                                R.string.thread_action_unwatch
+                                            } else {
+                                                R.string.thread_action_watch
+                                            },
+                                        ),
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onToggleWatch()
+                                },
+                            )
+                        }
+                        if (onToggleArchive != null) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            if (isArchived) {
+                                                R.string.thread_action_unarchive
+                                            } else {
+                                                R.string.thread_action_archive
+                                            },
+                                        ),
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onToggleArchive()
+                                },
+                            )
+                        }
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun StatPill(
-    text: String,
-    containerColor: Color,
-    contentColor: Color,
-) {
-    Surface(
-        shape = ExpressiveShapes.pill,
-        color = containerColor,
-        contentColor = contentColor,
-    ) {
-        Text(
-            text = text,
-            style = LocalAppTextStyles.current.numeric,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-        )
     }
 }
 
@@ -278,6 +322,7 @@ private fun CollapsedCatalogCard(
 private fun CatalogThumbnail(
     thread: CatalogThread,
     modifier: Modifier = Modifier,
+    blurPreview: Boolean = false,
 ) {
     val attachment = thread.attachment
     val shape = ExpressiveShapes.mediaThumb
@@ -296,7 +341,9 @@ private fun CatalogThumbnail(
                     .build(),
                 contentDescription = attachment.fileName,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (blurPreview) Modifier.blur(20.dp) else Modifier),
                 loading = {
                     Box(
                         modifier = Modifier

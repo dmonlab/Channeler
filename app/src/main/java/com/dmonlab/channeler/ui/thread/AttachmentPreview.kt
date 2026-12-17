@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -56,6 +57,7 @@ fun AttachmentPreview(
     modifier: Modifier = Modifier,
     localUri: String? = null,
     isViewed: Boolean = false,
+    blurPreview: Boolean = false,
 ) {
     val aspectRatio = remember(attachment) {
         val width = attachment.width ?: attachment.thumbnailWidth
@@ -92,7 +94,9 @@ fun AttachmentPreview(
                         .build(),
                     contentDescription = attachment.fileName,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (blurPreview) Modifier.blur(20.dp) else Modifier),
                     loading = {
                         Box(
                             modifier = Modifier

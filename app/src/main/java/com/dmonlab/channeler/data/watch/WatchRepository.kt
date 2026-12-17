@@ -55,6 +55,9 @@ interface WatchRepository {
 
     suspend fun recordPostReceipt(boardCode: String, threadId: Long, postId: Long, excerpt: String)
 
+    /** Tracks an existing post so DIRECT_REPLIES watches notify on its replies. */
+    suspend fun trackPost(boardCode: String, threadId: Long, postId: Long, excerpt: String) {}
+
     suspend fun checkThread(boardCode: String, threadId: Long): WatchCheckResult
 
     suspend fun checkDue(nowMillis: Long = System.currentTimeMillis()): WatchSyncSummary
@@ -100,7 +103,9 @@ class RoomWatchRepository(
         isOp: Boolean,
         excerpt: String,
     ) {
+        if (postId <= 0L) return
         val board = normalizeBoard(boardCode)
+        dao.deleteInvalidOwnPosts()
         dao.upsertOwnPost(
             OwnPostEntity(
                 boardCode = board,
@@ -117,7 +122,13 @@ class RoomWatchRepository(
             preferences.autoWatchReplied.value
         }
         if (!shouldWatch) return
-        if (dao.getThread(board, threadId) != null) return
+        val existing = dao.getThread(board, threadId)
+        if (existing != null) {
+            if (existing.lastSeenPostId < postId) {
+                dao.upsertThread(existing.copy(lastSeenPostId = postId))
+            }
+            return
+        }
         val source = if (isOp) WatchSource.CREATED else WatchSource.REPLIED
         val mode = if (isOp) {
             preferences.createdWatchMode.value
@@ -140,6 +151,22 @@ class RoomWatchRepository(
                 lastCheckedAtMillis = 0L,
                 lastError = null,
                 addedAtMillis = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    override suspend fun trackPost(boardCode: String, threadId: Long, postId: Long, excerpt: String) {
+        if (postId <= 0L) return
+        val board = normalizeBoard(boardCode)
+        dao.deleteInvalidOwnPosts()
+        dao.upsertOwnPost(
+            OwnPostEntity(
+                boardCode = board,
+                threadId = threadId,
+                postId = postId,
+                isOp = false,
+                excerpt = excerpt.take(EXCERPT_LIMIT),
+                recordedAtMillis = System.currentTimeMillis(),
             ),
         )
     }
@@ -222,6 +249,7 @@ class RoomWatchRepository(
                     )
                     return WatchCheckResult(WatchCheckOutcome.BASELINE_SET)
                 }
+                dao.deleteInvalidOwnPosts()
                 val ownIds = dao.ownPostIds(board, threadId).toSet()
                 val mode = WatchMode.entries.firstOrNull { it.name == entity.mode } ?: WatchMode.ALL_POSTS
                 val newPosts = thread.posts
@@ -264,14 +292,29 @@ class RoomWatchRepository(
 
             is FetchResult.Failure -> {
                 if (result.error.kind == DataErrorKind.NOT_FOUND) {
-                    dao.upsertThread(
-                        entity.copy(
-                            status = WatchStatus.ENDED.name,
-                            lastCheckedAtMillis = now,
-                            lastError = result.error.message,
-                        ),
-                    )
-                    WatchCheckResult(WatchCheckOutcome.ENDED, error = result.error.message)
+                    val recentlyPosted = (entity.source == WatchSource.CREATED.name ||
+                        entity.source == WatchSource.REPLIED.name) &&
+                        now - entity.addedAtMillis < NEW_POST_VISIBILITY_GRACE_MILLIS
+                    if (recentlyPosted) {
+                        // Freshly created threads/replies can briefly 404 while 4chan
+                        // propagates them; keep watching instead of marking them ended.
+                        dao.upsertThread(
+                            entity.copy(
+                                lastCheckedAtMillis = now,
+                                lastError = result.error.message,
+                            ),
+                        )
+                        WatchCheckResult(WatchCheckOutcome.FAILED, error = result.error.message)
+                    } else {
+                        dao.upsertThread(
+                            entity.copy(
+                                status = WatchStatus.ENDED.name,
+                                lastCheckedAtMillis = now,
+                                lastError = result.error.message,
+                            ),
+                        )
+                        WatchCheckResult(WatchCheckOutcome.ENDED, error = result.error.message)
+                    }
                 } else {
                     dao.upsertThread(
                         entity.copy(
@@ -286,6 +329,7 @@ class RoomWatchRepository(
     }
 
     override suspend fun checkDue(nowMillis: Long): WatchSyncSummary {
+        dao.deleteInvalidOwnPosts()
         var checked = 0
         var newItems = 0
         var failed = 0
@@ -402,5 +446,6 @@ class RoomWatchRepository(
 
     companion object {
         const val EXCERPT_LIMIT = 240
+        const val NEW_POST_VISIBILITY_GRACE_MILLIS = 120_000L
     }
 }

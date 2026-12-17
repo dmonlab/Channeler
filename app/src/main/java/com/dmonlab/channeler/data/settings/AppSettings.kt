@@ -35,6 +35,13 @@ enum class ThreadPostSort {
     TIME,
 }
 
+/** Screen/tab shown when the app opens. */
+enum class StartupScreen {
+    ALL_BOARDS,
+    FAVORITES,
+    LAST_PAGE,
+}
+
 /** Catalog presentation style. */
 enum class LayoutType {
     /** Multi-column adaptive grid. */
@@ -62,6 +69,9 @@ data class AppSettings(
     val videoMutedByDefault: Boolean = true,
     val showNsfwToggleOnHome: Boolean = true,
     val showNsfwBoards: Boolean = true,
+    val blurNsfwMediaPreviews: Boolean = true,
+    val boardCategoriesEnabled: Boolean = true,
+    val customBoardCategories: List<BoardCategory>? = null,
     val hiddenBoardCodes: Set<String> = emptySet(),
     val pinnedBoardCodes: Set<String> = DEFAULT_PINNED_BOARD_CODES,
     val downloadSubfolder: String = DEFAULT_DOWNLOAD_SUBFOLDER,
@@ -71,8 +81,10 @@ data class AppSettings(
     val threadPostSort: ThreadPostSort = ThreadPostSort.POST_ID,
     val threadPostSortDescending: Boolean = false,
     val debugBoardEnabled: Boolean = false,
-    val rememberLastScreen: Boolean = false,
+    val startupScreen: StartupScreen = StartupScreen.FAVORITES,
 ) {
+    /** Legacy boolean view retained for older callers; true means Last page. */
+    val rememberLastScreen: Boolean get() = startupScreen == StartupScreen.LAST_PAGE
     /** Subfolder that is actually used for downloads (falls back to `4Chan` when blank). */
     val effectiveDownloadSubfolder: String get() = sanitizeSubfolder(downloadSubfolder)
 
@@ -96,6 +108,9 @@ data class AppSettings(
         const val MAX_ANIMATION_SPEED = 2f
         const val DEFAULT_DOWNLOAD_SUBFOLDER = "4Chan"
         const val MAX_SUBFOLDER_LENGTH = 40
+        const val MAX_BOARD_CATEGORY_NAME_LENGTH = 32
+        const val MAX_BOARD_CATEGORIES = 24
+        const val DEFAULT_BOARD_CATEGORY = "Miscellaneous"
 
         fun sanitizeScale(value: Float, min: Float, max: Float, fallback: Float): Float =
             if (value.isNaN() || value.isInfinite()) fallback else value.coerceIn(min, max)
@@ -140,6 +155,9 @@ fun AppSettings.sanitize(): AppSettings = copy(
     ),
     hiddenBoardCodes = AppSettings.sanitizeBoardCodes(hiddenBoardCodes),
     pinnedBoardCodes = AppSettings.sanitizeBoardCodes(pinnedBoardCodes),
+    customBoardCategories = customBoardCategories?.let {
+        BoardCategoryResolver.sanitizeCategories(it)
+    },
     downloadSubfolder = sanitizeStoredSubfolder(downloadSubfolder),
     downloadTreeUri = downloadTreeUri?.trim()?.takeIf { it.isNotEmpty() },
 )

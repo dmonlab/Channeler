@@ -5,6 +5,8 @@ import androidx.compose.runtime.Immutable
 import com.dmonlab.channeler.data.auth.PassAuthState
 import com.dmonlab.channeler.data.model.Board
 import com.dmonlab.channeler.data.settings.AppSettings
+import com.dmonlab.channeler.data.settings.BoardCategory
+import com.dmonlab.channeler.data.settings.BoardCategoryResolver
 import com.dmonlab.channeler.data.settings.BoardVisibility
 import com.dmonlab.channeler.data.watch.WatchMode
 
@@ -43,4 +45,20 @@ data class SettingsUiState(
             hiddenBoardCodes = settings.hiddenBoardCodes,
             showNsfwBoards = settings.showNsfwBoards,
         ).size
+
+    val effectiveBoardCategories: List<BoardCategory>
+        get() = BoardCategoryResolver.effectiveCategories(
+            boards = boards,
+            customCategories = settings.customBoardCategories,
+        )
+
+    val assignedBoardCategoryCount: Int
+        get() {
+            val assignedCodes = effectiveBoardCategories
+                .flatMap { it.boardCodes }
+                .toSet()
+            return boards.count { board ->
+                BoardVisibility.normalizeCode(board.code) in assignedCodes
+            }
+        }
 }

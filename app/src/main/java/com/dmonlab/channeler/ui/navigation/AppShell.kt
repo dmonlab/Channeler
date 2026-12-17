@@ -61,7 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dmonlab.channeler.ChannelerApplication
 import com.dmonlab.channeler.data.navigation.SavedLocation
 import com.dmonlab.channeler.data.navigation.SavedLocationKind
-import com.dmonlab.channeler.data.settings.AppSettings
+import com.dmonlab.channeler.data.settings.StartupScreen
 import com.dmonlab.channeler.data.post.ActivePosting
 import com.dmonlab.channeler.data.post.PostingPhase
 import com.dmonlab.channeler.ui.components.PendingStatusSheet
@@ -91,17 +91,13 @@ fun AppShell(
     val container = remember(context) {
         (context.applicationContext as? ChannelerApplication)?.container
     }
-    val settingsFlow = container?.settingsRepository?.settings
-    val appSettings by (
-        settingsFlow?.collectAsStateWithLifecycle()
-            ?: remember { mutableStateOf(AppSettings()) }
-        )
     val initialNotification = remember {
         container?.navigationRequests?.tryReceive()?.getOrNull()
     }
     val initialRestore = remember {
         if (initialNotification == null &&
-            container?.settingsRepository?.settings?.value?.rememberLastScreen == true
+            container?.settingsRepository?.settings?.value?.startupScreen ==
+            StartupScreen.LAST_PAGE
         ) {
             container.lastLocationStore.load()
         } else {
@@ -201,14 +197,9 @@ fun AppShell(
         currentRoute,
         boardCode,
         currentThreadId,
-        appSettings.rememberLastScreen,
         restorePending,
     ) {
         val store = container?.lastLocationStore ?: return@LaunchedEffect
-        if (!appSettings.rememberLastScreen) {
-            store.clear()
-            return@LaunchedEffect
-        }
         if (restorePending) return@LaunchedEffect
         val location = when (currentRoute) {
             AppRoutes.BOARDS -> SavedLocation(SavedLocationKind.BOARDS)

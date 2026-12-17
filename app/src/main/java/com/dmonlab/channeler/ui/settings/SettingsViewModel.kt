@@ -14,8 +14,12 @@ import com.dmonlab.channeler.data.auth.PassLoginResult
 import com.dmonlab.channeler.data.model.Board
 import com.dmonlab.channeler.data.repository.ArchiveRepository
 import com.dmonlab.channeler.data.repository.BoardRepository
+import com.dmonlab.channeler.data.settings.AppSettings
 import com.dmonlab.channeler.data.settings.AppSettingsRepository
+import com.dmonlab.channeler.data.settings.BoardCategory
+import com.dmonlab.channeler.data.settings.BoardVisibility
 import com.dmonlab.channeler.data.settings.LayoutType
+import com.dmonlab.channeler.data.settings.StartupScreen
 import com.dmonlab.channeler.data.settings.ThemeMode
 import com.dmonlab.channeler.data.settings.ThemePalette
 import com.dmonlab.channeler.data.watch.WatchMode
@@ -120,7 +124,7 @@ class SettingsViewModel(
 
     fun setDebugBoardEnabled(enabled: Boolean) = settingsRepository.setDebugBoardEnabled(enabled)
 
-    fun setRememberLastScreen(enabled: Boolean) = settingsRepository.setRememberLastScreen(enabled)
+    fun setStartupScreen(screen: StartupScreen) = settingsRepository.setStartupScreen(screen)
 
     // ----- 4chan Pass -----
 
@@ -201,6 +205,45 @@ class SettingsViewModel(
     fun setShowNsfwToggleOnHome(show: Boolean) = settingsRepository.setShowNsfwToggleOnHome(show)
 
     fun setShowNsfwBoards(show: Boolean) = settingsRepository.setShowNsfwBoards(show)
+
+    fun setBlurNsfwMediaPreviews(blur: Boolean) =
+        settingsRepository.setBlurNsfwMediaPreviews(blur)
+
+    fun setBoardCategoriesEnabled(enabled: Boolean) =
+        settingsRepository.setBoardCategoriesEnabled(enabled)
+
+    fun addBoardCategory(name: String) {
+        val normalized = name.trim().take(AppSettings.MAX_BOARD_CATEGORY_NAME_LENGTH)
+        if (normalized.isEmpty()) return
+        val current = _uiState.value.effectiveBoardCategories
+        if (current.size >= AppSettings.MAX_BOARD_CATEGORIES) return
+        if (current.any { it.name.equals(normalized, ignoreCase = true) }) return
+        settingsRepository.setCustomBoardCategories(current + BoardCategory(normalized))
+    }
+
+    fun removeBoardCategory(name: String) {
+        val current = _uiState.value.effectiveBoardCategories
+        if (current.none { it.name == name }) return
+        settingsRepository.setCustomBoardCategories(current.filterNot { it.name == name })
+    }
+
+    fun toggleBoardInCategory(categoryName: String, boardCode: String) {
+        val current = _uiState.value.effectiveBoardCategories
+        val target = current.firstOrNull { it.name == categoryName } ?: return
+        val code = BoardVisibility.normalizeCode(boardCode)
+        if (code.isEmpty()) return
+        val included = code in target.boardCodes
+        val next = current.map { category ->
+            if (category.name == categoryName && !included) {
+                category.copy(boardCodes = category.boardCodes + code)
+            } else {
+                category.copy(boardCodes = category.boardCodes - code)
+            }
+        }
+        settingsRepository.setCustomBoardCategories(next)
+    }
+
+    fun resetBoardCategories() = settingsRepository.resetBoardCategories()
 
     fun setBoardVisible(boardCode: String, visible: Boolean) =
         settingsRepository.setBoardVisible(boardCode, visible)

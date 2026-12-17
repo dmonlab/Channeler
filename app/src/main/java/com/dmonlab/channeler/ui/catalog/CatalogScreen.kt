@@ -69,6 +69,8 @@ import com.dmonlab.channeler.data.settings.LayoutType
 import com.dmonlab.channeler.ui.components.EmptyState
 import com.dmonlab.channeler.ui.components.ExpressiveSearchField
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
+import com.dmonlab.channeler.ui.components.ExpressiveSortPill
+import com.dmonlab.channeler.ui.components.SortOption
 import com.dmonlab.channeler.ui.components.PendingStatusSheet
 import com.dmonlab.channeler.ui.components.PendingStatusSlot
 import com.dmonlab.channeler.ui.components.FloatingPillButton
@@ -169,6 +171,9 @@ fun CatalogRoute(
             onRetry = viewModel::retry,
             onClearSearch = viewModel::clearSearch,
             onNoticeShown = viewModel::onNoticeShown,
+            onActionMessageShown = viewModel::onActionMessageShown,
+            onToggleWatchThread = viewModel::toggleWatch,
+            onToggleArchiveThread = viewModel::toggleArchive,
             onRevealThread = viewModel::revealThread,
             onThreadClick = onThreadClick,
             onBack = onBack,
@@ -204,6 +209,9 @@ fun CatalogScreen(
     onThreadClick: (Long) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onActionMessageShown: () -> Unit = {},
+    onToggleWatchThread: (Long) -> Unit = {},
+    onToggleArchiveThread: (Long) -> Unit = {},
     onNewThread: () -> Unit = {},
     statusState: PendingStatusState = PendingStatusState(),
     onPostingAction: (ActivePosting) -> Unit = {},
@@ -236,6 +244,16 @@ fun CatalogScreen(
             onNoticeShown()
         }
     }
+    val context = LocalContext.current
+    val actionMessageText = uiState.actionMessage?.let { message ->
+        context.getString(message.messageRes, *message.formatArgs.toTypedArray())
+    }
+    LaunchedEffect(uiState.actionMessage) {
+        if (actionMessageText != null) {
+            snackbarHostState.showSnackbar(actionMessageText)
+            onActionMessageShown()
+        }
+    }
 
     val error = uiState.error
     val showGrid = !uiState.isLoading &&
@@ -254,6 +272,8 @@ fun CatalogScreen(
                 onQueryChange = onQueryChange,
                 onSortSelected = onSortSelected,
                 onToggleSortDirection = onToggleSortDirection,
+                onToggleWatchThread = onToggleWatchThread,
+                onToggleArchiveThread = onToggleArchiveThread,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
@@ -445,71 +465,34 @@ private fun CatalogSortRow(
     onSortSelected: (CatalogSort) -> Unit,
     onToggleSortDirection: () -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    val sortOptions = CatalogSort.entries.map { sort ->
+        SortOption(value = sort, label = stringResource(sort.labelRes))
+    }
+    val selectedLabel = stringResource(
+        R.string.catalog_sort_label,
+        stringResource(uiState.sort.labelRes),
+    )
+    val ascendingLabel = stringResource(R.string.thread_sort_ascending)
+    val descendingLabel = stringResource(R.string.thread_sort_descending)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box {
-            AssistChip(
-                onClick = { expanded = true },
-                shape = ExpressiveShapes.pill,
-                colors = AssistChipDefaults.assistChipColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    leadingIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                ),
-                label = {
-                    Text(
-                        text = stringResource(
-                            R.string.catalog_sort_label,
-                            stringResource(uiState.sort.labelRes),
-                        ),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.List,
-                        contentDescription = null,
-                    )
-                },
-            )
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-            ) {
-                CatalogSort.entries.forEach { sort ->
-                    DropdownMenuItem(
-                        text = { Text(stringResource(sort.labelRes)) },
-                        leadingIcon = {
-                            if (sort == uiState.sort) {
-                                Icon(
-                                    imageVector = Icons.Filled.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        },
-                        onClick = {
-                            onSortSelected(sort)
-                            expanded = false
-                        },
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    )
-                }
-            }
-        }
-        TextButton(onClick = onToggleSortDirection) {
-            Text(
-                text = if (uiState.sortDescending) "\u2193" else "\u2191",
-                style = MaterialTheme.typography.titleMedium,
-            )
-        }
+        ExpressiveSortPill(
+            selected = uiState.sort,
+            options = sortOptions,
+            selectedLabel = selectedLabel,
+            descending = uiState.sortDescending,
+            ascendingLabel = ascendingLabel,
+            descendingLabel = descendingLabel,
+            onSelect = onSortSelected,
+            onDirectionSelected = { descending ->
+                if (descending != uiState.sortDescending) onToggleSortDirection()
+            },
+        )
         Spacer(Modifier.weight(1f))
         Column(
             horizontalAlignment = Alignment.End,
@@ -551,6 +534,8 @@ private fun CatalogGrid(
     onQueryChange: (String) -> Unit,
     onSortSelected: (CatalogSort) -> Unit,
     onToggleSortDirection: () -> Unit,
+    onToggleWatchThread: (Long) -> Unit,
+    onToggleArchiveThread: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val chrome = LocalShellChromeInsets.current
@@ -560,7 +545,9 @@ private fun CatalogGrid(
     val pullEnabled = remember { { canPullState.value } }
     val pullState = rememberPullToRefreshState(enabled = pullEnabled)
     val loadCompletedState = rememberUpdatedState(uiState.loadCompletedVersion)
-    val layoutType = LocalAppSettings.current.layoutType
+    val settings = LocalAppSettings.current
+    val layoutType = settings.layoutType
+    val blurPreviews = settings.blurNsfwMediaPreviews && uiState.isNsfwBoard
     val columns = if (layoutType == LayoutType.LIST) {
         GridCells.Fixed(1)
     } else {
@@ -616,17 +603,23 @@ private fun CatalogGrid(
                     if (item.isCollapsed) "collapsed_catalog" else "catalog_card"
                 },
             ) { item ->
+                val threadKey = ReadingHistoryRepository.threadKey(
+                    uiState.boardCode,
+                    item.thread.threadId,
+                )
                 CatalogThreadCard(
                     thread = item.thread,
                     isCollapsed = item.isCollapsed,
                     isHighlighted = item.isHighlighted,
                     filterRuleNames = item.matchedRuleNames,
-                    isViewed = ReadingHistoryRepository.threadKey(
-                        uiState.boardCode,
-                        item.thread.threadId,
-                    ) in uiState.viewedThreadKeys,
+                    isViewed = threadKey in uiState.viewedThreadKeys,
+                    isWatched = threadKey in uiState.watchedThreadKeys,
+                    isArchived = threadKey in uiState.archivedThreadKeys,
+                    onToggleWatch = { onToggleWatchThread(item.thread.threadId) },
+                    onToggleArchive = { onToggleArchiveThread(item.thread.threadId) },
                     onReveal = { onRevealThread(item.thread.threadId) },
                     onClick = { onThreadClick(item.thread.threadId) },
+                    blurPreview = blurPreviews,
                 )
             }
         }

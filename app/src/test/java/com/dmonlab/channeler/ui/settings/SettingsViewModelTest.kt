@@ -8,6 +8,7 @@ import com.dmonlab.channeler.data.settings.AppSettings
 import com.dmonlab.channeler.data.settings.InMemorySettingsKeyValueStore
 import com.dmonlab.channeler.data.settings.LayoutType
 import com.dmonlab.channeler.data.settings.SharedPreferencesAppSettingsRepository
+import com.dmonlab.channeler.data.settings.StartupScreen
 import com.dmonlab.channeler.data.settings.ThemeMode
 import com.dmonlab.channeler.data.settings.ThemePalette
 import com.dmonlab.channeler.ui.archives.FakeArchiveRepository
@@ -97,6 +98,18 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun forwardsStartupScreenSelection() = runTest {
+        val harness = Harness()
+        assertEquals(StartupScreen.FAVORITES, harness.viewModel.uiState.value.settings.startupScreen)
+
+        harness.viewModel.setStartupScreen(StartupScreen.LAST_PAGE)
+        assertEquals(StartupScreen.LAST_PAGE, harness.viewModel.uiState.value.settings.startupScreen)
+
+        harness.viewModel.setStartupScreen(StartupScreen.ALL_BOARDS)
+        assertEquals(StartupScreen.ALL_BOARDS, harness.viewModel.uiState.value.settings.startupScreen)
+    }
+
+    @Test
     fun forwardsAppearanceAndMediaSettings() = runTest {
         val harness = Harness()
 
@@ -126,15 +139,50 @@ class SettingsViewModelTest {
 
         harness.viewModel.setShowNsfwToggleOnHome(false)
         harness.viewModel.setShowNsfwBoards(false)
+        harness.viewModel.setBlurNsfwMediaPreviews(false)
         harness.viewModel.setBoardVisible("g", false)
 
         val settings = harness.viewModel.uiState.value.settings
         assertFalse(settings.showNsfwToggleOnHome)
         assertFalse(settings.showNsfwBoards)
+        assertFalse(settings.blurNsfwMediaPreviews)
         assertEquals(setOf("g"), settings.hiddenBoardCodes)
 
         harness.viewModel.showAllBoards()
         assertTrue(harness.viewModel.uiState.value.settings.hiddenBoardCodes.isEmpty())
+    }
+
+    @Test
+    fun boardCategoriesCanBeToggledEditedAndReset() = runTest {
+        val harness = Harness()
+
+        harness.viewModel.setBoardCategoriesEnabled(false)
+        assertFalse(harness.viewModel.uiState.value.settings.boardCategoriesEnabled)
+
+        harness.viewModel.addBoardCategory("Favorites")
+        val added = harness.viewModel.uiState.value.effectiveBoardCategories
+        assertTrue(added.any { it.name == "Favorites" })
+
+        harness.viewModel.toggleBoardInCategory("Favorites", "g")
+        assertTrue(
+            harness.viewModel.uiState.value.effectiveBoardCategories
+                .first { it.name == "Favorites" }
+                .boardCodes
+                .contains("g"),
+        )
+
+        harness.viewModel.removeBoardCategory("Favorites")
+        assertFalse(
+            harness.viewModel.uiState.value.effectiveBoardCategories
+                .any { it.name == "Favorites" },
+        )
+
+        harness.viewModel.resetBoardCategories()
+        assertNull(harness.viewModel.uiState.value.settings.customBoardCategories)
+        assertTrue(
+            harness.viewModel.uiState.value.effectiveBoardCategories
+                .any { it.name == "Creative" },
+        )
     }
 
     @Test

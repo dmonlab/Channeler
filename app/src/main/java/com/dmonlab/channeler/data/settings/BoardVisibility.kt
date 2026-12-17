@@ -25,6 +25,12 @@ object BoardVisibility {
         return hiddenBoardCodes.none { hidden -> normalizeCode(hidden) == code }
     }
 
+    /** True when the repository knows [boardCode] and marks it as NSFW. */
+    fun isNsfwBoard(boards: List<Board>, boardCode: String): Boolean {
+        val code = normalizeCode(boardCode)
+        return boards.any { board -> normalizeCode(board.code) == code && board.isNsfw }
+    }
+
     fun apply(
         boards: List<Board>,
         hiddenBoardCodes: Set<String>,

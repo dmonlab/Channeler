@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -80,7 +81,10 @@ import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.auth.PassAuthState
 import com.dmonlab.channeler.data.model.Board
 import com.dmonlab.channeler.data.settings.AppSettings
+import com.dmonlab.channeler.data.settings.BoardCategory
+import com.dmonlab.channeler.data.settings.BoardVisibility
 import com.dmonlab.channeler.data.settings.LayoutType
+import com.dmonlab.channeler.data.settings.StartupScreen
 import com.dmonlab.channeler.data.settings.ThemeMode
 import com.dmonlab.channeler.data.settings.ThemePalette
 import com.dmonlab.channeler.data.watch.WatchMode
@@ -123,9 +127,15 @@ fun SettingsRoute(
         onAnimationSpeedChange = viewModel::setAnimationSpeed,
         onVideoMutedByDefaultChange = viewModel::setVideoMutedByDefault,
         onDebugBoardEnabledChange = viewModel::setDebugBoardEnabled,
-        onRememberLastScreenChange = viewModel::setRememberLastScreen,
+        onStartupScreenChange = viewModel::setStartupScreen,
         onShowNsfwToggleOnHomeChange = viewModel::setShowNsfwToggleOnHome,
         onShowNsfwBoardsChange = viewModel::setShowNsfwBoards,
+        onBlurNsfwMediaPreviewsChange = viewModel::setBlurNsfwMediaPreviews,
+        onBoardCategoriesEnabledChange = viewModel::setBoardCategoriesEnabled,
+        onAddBoardCategory = viewModel::addBoardCategory,
+        onRemoveBoardCategory = viewModel::removeBoardCategory,
+        onToggleBoardInCategory = viewModel::toggleBoardInCategory,
+        onResetBoardCategories = viewModel::resetBoardCategories,
         onBoardVisibleChange = viewModel::setBoardVisible,
         onShowAllBoards = viewModel::showAllBoards,
         onDownloadSubfolderChange = viewModel::setDownloadSubfolder,
@@ -165,9 +175,15 @@ fun SettingsScreen(
     onAnimationSpeedChange: (Float) -> Unit,
     onVideoMutedByDefaultChange: (Boolean) -> Unit,
     onDebugBoardEnabledChange: (Boolean) -> Unit = {},
-    onRememberLastScreenChange: (Boolean) -> Unit = {},
+    onStartupScreenChange: (StartupScreen) -> Unit = {},
     onShowNsfwToggleOnHomeChange: (Boolean) -> Unit,
     onShowNsfwBoardsChange: (Boolean) -> Unit,
+    onBlurNsfwMediaPreviewsChange: (Boolean) -> Unit = {},
+    onBoardCategoriesEnabledChange: (Boolean) -> Unit = {},
+    onAddBoardCategory: (String) -> Unit = {},
+    onRemoveBoardCategory: (String) -> Unit = {},
+    onToggleBoardInCategory: (String, String) -> Unit = { _, _ -> },
+    onResetBoardCategories: () -> Unit = {},
     onBoardVisibleChange: (String, Boolean) -> Unit,
     onShowAllBoards: () -> Unit,
     onDownloadSubfolderChange: (String) -> Unit,
@@ -199,6 +215,7 @@ fun SettingsScreen(
         ActivityResultContracts.RequestPermission(),
     ) { }
     var showBoardsDialog by remember { mutableStateOf(false) }
+    var showCategoriesDialog by remember { mutableStateOf(false) }
     var appearanceExpanded by rememberSaveable { mutableStateOf(false) }
     var typographyExpanded by rememberSaveable { mutableStateOf(false) }
     var motionExpanded by rememberSaveable { mutableStateOf(false) }
@@ -265,11 +282,34 @@ fun SettingsScreen(
                         onSelect = onThemePaletteChange,
                     )
                     SettingsDivider()
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_remember_last_screen),
-                        subtitle = stringResource(R.string.settings_remember_last_screen_help),
-                        checked = uiState.settings.rememberLastScreen,
-                        onCheckedChange = onRememberLastScreenChange,
+                    SegmentedField(
+                        label = stringResource(R.string.settings_startup_screen),
+                        options = StartupScreen.entries,
+                        selected = uiState.settings.startupScreen,
+                        optionLabel = { screen ->
+                            stringResource(
+                                when (screen) {
+                                    StartupScreen.ALL_BOARDS -> R.string.settings_startup_all_boards
+                                    StartupScreen.FAVORITES -> R.string.settings_startup_favorites
+                                    StartupScreen.LAST_PAGE -> R.string.settings_startup_last_page
+                                },
+                            )
+                        },
+                        description = { screen ->
+                            stringResource(
+                                when (screen) {
+                                    StartupScreen.ALL_BOARDS ->
+                                        R.string.settings_startup_all_boards_help
+
+                                    StartupScreen.FAVORITES ->
+                                        R.string.settings_startup_favorites_help
+
+                                    StartupScreen.LAST_PAGE ->
+                                        R.string.settings_startup_last_page_help
+                                },
+                            )
+                        },
+                        onSelect = onStartupScreenChange,
                     )
                 }
             }
@@ -436,6 +476,28 @@ fun SettingsScreen(
                         subtitle = stringResource(R.string.settings_show_nsfw_boards_help),
                         checked = uiState.settings.showNsfwBoards,
                         onCheckedChange = onShowNsfwBoardsChange,
+                    )
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_blur_nsfw_media_previews),
+                        subtitle = stringResource(R.string.settings_blur_nsfw_media_previews_help),
+                        checked = uiState.settings.blurNsfwMediaPreviews,
+                        onCheckedChange = onBlurNsfwMediaPreviewsChange,
+                    )
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_show_board_categories),
+                        subtitle = stringResource(R.string.settings_show_board_categories_help),
+                        checked = uiState.settings.boardCategoriesEnabled,
+                        onCheckedChange = onBoardCategoriesEnabledChange,
+                    )
+                    SettingsActionRow(
+                        title = stringResource(R.string.settings_board_categories),
+                        subtitle = stringResource(
+                            R.string.settings_board_categories_summary,
+                            uiState.effectiveBoardCategories.size,
+                            uiState.assignedBoardCategoryCount,
+                        ),
+                        actionLabel = stringResource(R.string.settings_board_categories_action),
+                        onAction = { showCategoriesDialog = true },
                     )
                     SettingsDivider()
                     SettingsActionRow(
@@ -681,6 +743,18 @@ fun SettingsScreen(
                 onBoardVisibleChange = onBoardVisibleChange,
                 onShowAllBoards = onShowAllBoards,
                 onDismiss = { showBoardsDialog = false },
+            )
+        }
+
+        if (showCategoriesDialog) {
+            BoardCategoriesDialog(
+                boards = uiState.boards,
+                categories = uiState.effectiveBoardCategories,
+                onAddCategory = onAddBoardCategory,
+                onRemoveCategory = onRemoveBoardCategory,
+                onToggleBoardInCategory = onToggleBoardInCategory,
+                onResetCategories = onResetBoardCategories,
+                onDismiss = { showCategoriesDialog = false },
             )
         }
     }
@@ -1177,6 +1251,198 @@ private fun DownloadFolderSection(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         )
     }
+}
+
+@Composable
+private fun BoardCategoriesDialog(
+    boards: List<Board>,
+    categories: List<BoardCategory>,
+    onAddCategory: (String) -> Unit,
+    onRemoveCategory: (String) -> Unit,
+    onToggleBoardInCategory: (String, String) -> Unit,
+    onResetCategories: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var newCategoryName by rememberSaveable { mutableStateOf("") }
+    var selectedCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedCategory = categories.firstOrNull { it.name == selectedCategoryName }
+        ?: categories.firstOrNull()
+
+    ExpressiveAlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.settings_board_categories_dialog_title),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+        },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(R.string.settings_board_categories_dialog_help),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = newCategoryName,
+                        onValueChange = { value ->
+                            newCategoryName = value.take(AppSettings.MAX_BOARD_CATEGORY_NAME_LENGTH)
+                        },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        label = {
+                            Text(stringResource(R.string.settings_board_categories_add_label))
+                        },
+                    )
+                    FilledTonalButton(
+                        onClick = {
+                            val name = newCategoryName.trim()
+                            if (name.isNotEmpty()) {
+                                onAddCategory(name)
+                                selectedCategoryName = name
+                                newCategoryName = ""
+                            }
+                        },
+                        enabled = newCategoryName.isNotBlank(),
+                    ) {
+                        Text(stringResource(R.string.settings_board_categories_add_action))
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = onResetCategories) {
+                        Text(stringResource(R.string.settings_board_categories_reset))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = stringResource(
+                            R.string.settings_board_categories_count,
+                            categories.size,
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (categories.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.settings_board_categories_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                } else {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp),
+                    ) {
+                        items(categories, key = { category -> category.name }) { category ->
+                            ExpressiveFilterChip(
+                                selected = category.name == selectedCategory?.name,
+                                onClick = { selectedCategoryName = category.name },
+                                label = {
+                                    Text("${category.name} (${category.boardCodes.size})")
+                                },
+                            )
+                        }
+                    }
+                    if (selectedCategory != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = selectedCategory.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                onClick = {
+                                    onRemoveCategory(selectedCategory.name)
+                                    selectedCategoryName = null
+                                },
+                            ) {
+                                Text(stringResource(R.string.settings_board_categories_remove))
+                            }
+                        }
+                        Text(
+                            text = stringResource(R.string.settings_board_categories_boards_help),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        LazyColumn(modifier = Modifier.heightIn(max = 240.dp)) {
+                            items(boards, key = { board -> board.code }) { board ->
+                                val code = BoardVisibility.normalizeCode(board.code)
+                                val inCategory = code in selectedCategory.boardCodes
+                                val currentCategory = categories.firstOrNull {
+                                    code in it.boardCodes
+                                }?.name
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            onToggleBoardInCategory(
+                                                selectedCategory.name,
+                                                board.code,
+                                            )
+                                        }
+                                        .padding(vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "/${board.code}/ ${board.name}",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (currentCategory != null &&
+                                            currentCategory != selectedCategory.name
+                                        ) {
+                                            Text(
+                                                text = stringResource(
+                                                    R.string.settings_board_categories_current,
+                                                    currentCategory,
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                    ExpressiveSwitch(
+                                        checked = inCategory,
+                                        onCheckedChange = {
+                                            onToggleBoardInCategory(
+                                                selectedCategory.name,
+                                                board.code,
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.settings_done))
+            }
+        },
+    )
 }
 
 @Composable

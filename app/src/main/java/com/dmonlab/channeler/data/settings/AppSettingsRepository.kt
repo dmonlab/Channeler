@@ -30,6 +30,17 @@ interface AppSettingsRepository {
 
     fun setShowNsfwBoards(show: Boolean)
 
+    fun setBlurNsfwMediaPreviews(blur: Boolean)
+
+    fun setBoardCategoriesEnabled(enabled: Boolean)
+
+    /** Replaces custom category definitions; `null` restores the built-in defaults. */
+    fun setCustomBoardCategories(categories: List<BoardCategory>?)
+
+    fun resetBoardCategories() {
+        setCustomBoardCategories(null)
+    }
+
     /** Shows or hides a single board on the Boards / Home screen and throughout the app. */
     fun setBoardVisible(boardCode: String, visible: Boolean)
 
@@ -53,7 +64,12 @@ interface AppSettingsRepository {
 
     fun setDebugBoardEnabled(enabled: Boolean)
 
-    fun setRememberLastScreen(enabled: Boolean)
+    fun setStartupScreen(screen: StartupScreen)
+
+    /** Legacy bridge: true selects Last page, false selects Favorites. */
+    fun setRememberLastScreen(enabled: Boolean) {
+        setStartupScreen(if (enabled) StartupScreen.LAST_PAGE else StartupScreen.FAVORITES)
+    }
 
     // Convenience bulk helpers used by the Settings screen.
     fun resetAppearance() {

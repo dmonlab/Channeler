@@ -57,6 +57,7 @@ import com.dmonlab.channeler.ui.components.animateOrJumpToItem
 import com.dmonlab.channeler.ui.components.formatDateTime
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
+import com.dmonlab.channeler.ui.theme.LocalAppSettings
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 import com.dmonlab.channeler.ui.media.MediaDownloadViewModel
@@ -142,6 +143,7 @@ fun ArchivedThreadScreen(
 
     val thread = uiState.chanThread
     val filteredPosts = uiState.filteredPosts
+    val blurMediaPreviews = LocalAppSettings.current.blurNsfwMediaPreviews && uiState.isNsfwBoard
 
     // Restore the saved read position once the archived post list is available.
     LaunchedEffect(thread) {
@@ -382,6 +384,7 @@ fun ArchivedThreadScreen(
                                             localMediaUri = uiState.media
                                                 .findSavedMedia(post.postId, post.attachment)
                                                 ?.contentUri,
+                                            blurMediaPreview = blurMediaPreviews,
                                             onQuoteClick = onQuoteClick,
                                             onMediaClick = { attachment ->
                                                 val index = ThreadMediaList.findIndex(

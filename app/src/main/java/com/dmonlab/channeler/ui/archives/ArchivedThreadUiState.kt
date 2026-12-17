@@ -12,6 +12,7 @@ import com.dmonlab.channeler.domain.filter.ThreadFilterResolver
 data class ArchivedThreadUiState(
     val boardCode: String,
     val threadId: Long,
+    val isNsfwBoard: Boolean = false,
     val isLoading: Boolean = true,
     val thread: ArchivedThread? = null,
     val posts: List<Post> = emptyList(),

@@ -4,14 +4,14 @@ Browse boards, catalogs and threads from a.4cdn.org, view images and videos from
 
 Features:
 • Material 3 interface with dynamic colour (Material You) on Android 12+, light, dark and system themes, plus several built-in colour palettes.
-• Board picker with search, categories, pins, board visibility controls and an optional NSFW filter.
-• Catalog and thread viewer with search, sorting, greentext, quote links with jump-to-post highlighting, and archived/closed thread notices.
+• Board picker with All boards and Favorites tabs, search, customizable board categories, pins, board visibility controls and an optional NSFW filter with preview blur.
+• Catalog and thread viewer with search, unified sort controls, greentext, quote links with jump-to-post highlighting, and archived/closed thread notices.
 • Full-screen Media3 (ExoPlayer) image and WebM/MP4 viewer with swipe navigation, pinch-to-zoom, mute controls and safe-area-aware overlays.
 • Single and batch media downloads to device storage via MediaStore, with progress, cancellation, retry and a configurable download folder.
 • Room-backed content filters that hide, collapse or highlight threads, posts and media by keyword or regular expression across comment, subject, author, filename, extension, dimensions and file size fields.
-• WorkManager background thread archival with a Room archive database: watch threads to save posts and downloaded media, sync periodically (optionally Wi-Fi only), view archived threads offline and mark pruned threads as archived (404).
-• Posting with optional media attachments, 4chan Pass encrypted on-device, background captcha cooldowns, posting status/countdowns and retry for failed posts.
-• Lite thread watcher and inbox with per-thread modes, configurable intervals, manual adding and notifications.
-• Remembered sorting, optional Remember last screen restoration, and a Developer settings Debug Board for local posting tests.
+• WorkManager background thread archival with a Room archive database: separate Watch and Archive actions, periodic sync (optionally Wi-Fi only), offline archived threads and archived (404) handling.
+• Posting with optional media attachments, 4chan Pass encrypted on-device, background captcha cooldowns, posting status/countdowns, delayed confirmation polling and retry for failed posts.
+• Lite thread watcher and inbox with per-thread modes, configurable intervals, watch replies to a specific post, manual adding and notifications.
+• Startup screen selector (All boards, Favorites, or Last page), remembered sorting, and a Developer settings Debug Board for local posting tests.
 
 Channeler stores filters, settings and optional archived threads locally on your device. There are no accounts, ads, analytics or tracking libraries.

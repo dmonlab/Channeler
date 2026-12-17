@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -56,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -133,6 +136,64 @@ fun <T> PillSegmentedSelector(
                 )
             }
         }
+    }
+}
+
+/** Compact circular tonal icon chip used by thread action rows. */
+@Composable
+fun ExpressiveCircleIconChip(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    active: Boolean = false,
+    enabled: Boolean = true,
+) {
+    val motion = LocalMotionSpecs.current
+    val scheme = MaterialTheme.colorScheme
+    val containerColor by animateColorAsState(
+        targetValue = if (active) scheme.primaryContainer else scheme.surfaceContainerHigh,
+        animationSpec = motion.smooth(),
+        label = "circleChipContainer",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (active) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+        animationSpec = motion.smooth(),
+        label = "circleChipContent",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (active) scheme.primary else scheme.outlineVariant,
+        animationSpec = motion.smooth(),
+        label = "circleChipBorder",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (active) 1.04f else 1f,
+        animationSpec = motion.quick(),
+        label = "circleChipScale",
+    )
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(CircleShape)
+            .background(containerColor)
+            .border(1.dp, borderColor, CircleShape)
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = contentColor,
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
 

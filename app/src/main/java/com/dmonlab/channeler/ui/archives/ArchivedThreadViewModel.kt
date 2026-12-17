@@ -12,7 +12,9 @@ import com.dmonlab.channeler.data.filter.FilterRule
 import com.dmonlab.channeler.data.model.Post
 import com.dmonlab.channeler.data.reading.ReadingHistoryRepository
 import com.dmonlab.channeler.data.repository.ArchiveRepository
+import com.dmonlab.channeler.data.repository.BoardRepository
 import com.dmonlab.channeler.data.repository.FilterRuleRepository
+import com.dmonlab.channeler.data.settings.BoardVisibility
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +40,7 @@ class ArchivedThreadViewModel(
     private val readingHistoryRepository: ReadingHistoryRepository,
     private val boardCode: String,
     private val threadId: Long,
+    private val boardRepository: BoardRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -51,6 +54,23 @@ class ArchivedThreadViewModel(
 
     init {
         observeArchive()
+        observeBoardNsfw()
+    }
+
+    private fun observeBoardNsfw() {
+        val repository = boardRepository ?: return
+        viewModelScope.launch {
+            try {
+                repository.boards.collect { boards ->
+                    val isNsfw = BoardVisibility.isNsfwBoard(boards, boardCode)
+                    _uiState.update { it.copy(isNsfwBoard = isNsfw) }
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                // Unknown NSFW state leaves previews unblurred.
+            }
+        }
     }
 
     /** Persists the current scroll position for reopening this archived thread later. */
@@ -108,6 +128,7 @@ class ArchivedThreadViewModel(
                     readingHistoryRepository = application.container.readingHistoryRepository,
                     boardCode = boardCode,
                     threadId = threadId,
+                    boardRepository = application.container.boardRepository,
                 )
             }
         }

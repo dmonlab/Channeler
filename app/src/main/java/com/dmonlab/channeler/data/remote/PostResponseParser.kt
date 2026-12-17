@@ -182,8 +182,13 @@ object PostResponseParser {
         metaSuccess: PostResult.Success?,
     ): PostResult.Success? {
         val match = threadMarkerRegex.find(raw) ?: return null
-        val threadId = match.groupValues[1].toLongOrNull() ?: return null
-        val postId = match.groupValues[2].toLongOrNull() ?: threadId
+        val threadId = match.groupValues[1].toLongOrNull()?.takeIf { it > 0L } ?: return null
+        val rawPostId = match.groupValues[2].trim()
+        val postId = if (rawPostId.isEmpty()) {
+            threadId
+        } else {
+            rawPostId.toLongOrNull()?.takeIf { it > 0L } ?: 0L
+        }
         val board = fallbackBoard.ifEmpty { metaSuccess?.boardCode.orEmpty() }
         return PostResult.Success(
             boardCode = board,
@@ -208,8 +213,14 @@ object PostResponseParser {
 
             val threadMatch = threadPathRegex.find(url) ?: return@forEach
             val urlBoard = threadMatch.groupValues[1].lowercase(Locale.US)
-            val threadId = threadMatch.groupValues[2].toLongOrNull() ?: return@forEach
-            val postId = threadMatch.groupValues[3].toLongOrNull() ?: threadId
+            val threadId = threadMatch.groupValues[2].toLongOrNull()
+                ?.takeIf { it > 0L } ?: return@forEach
+            val rawPostId = threadMatch.groupValues[3]
+            val postId = if (rawPostId.isBlank()) {
+                threadId
+            } else {
+                rawPostId.toLongOrNull()?.takeIf { it > 0L } ?: 0L
+            }
             val board = urlBoard.ifEmpty { fallbackBoard }
             return PostResult.Success(
                 boardCode = board,

@@ -81,8 +81,11 @@ interface WatchDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertOwnPost(entity: OwnPostEntity)
 
-    @Query("SELECT postId FROM own_posts WHERE boardCode = :boardCode AND threadId = :threadId")
+    @Query("SELECT postId FROM own_posts WHERE boardCode = :boardCode AND threadId = :threadId AND postId > 0")
     suspend fun ownPostIds(boardCode: String, threadId: Long): List<Long>
+
+    @Query("DELETE FROM own_posts WHERE postId <= 0")
+    suspend fun deleteInvalidOwnPosts()
 
     @Query("DELETE FROM own_posts WHERE boardCode = :boardCode AND threadId = :threadId")
     suspend fun deleteOwnPosts(boardCode: String, threadId: Long)

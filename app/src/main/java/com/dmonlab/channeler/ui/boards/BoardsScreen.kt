@@ -76,6 +76,7 @@ fun BoardsRoute(
     BoardsScreen(
         uiState = uiState,
         onQueryChange = viewModel::onQueryChange,
+        onHomeTabSelected = viewModel::onHomeTabSelected,
         onCategorySelected = viewModel::onCategorySelected,
         onTogglePin = viewModel::onTogglePin,
         onBoardClick = onBoardClick,
@@ -91,6 +92,7 @@ fun BoardsRoute(
 fun BoardsScreen(
     uiState: BoardsUiState,
     onQueryChange: (String) -> Unit,
+    onHomeTabSelected: (BoardHomeTab) -> Unit = {},
     onCategorySelected: (String?) -> Unit,
     onTogglePin: (String) -> Unit,
     onBoardClick: (String) -> Unit,
@@ -115,11 +117,17 @@ fun BoardsScreen(
             onOpenArchives = onOpenArchives,
             onOpenSettings = onOpenSettings,
         )
-        CategoryChips(
-            categories = uiState.categories,
-            selectedCategory = uiState.selectedCategory,
-            onCategorySelected = onCategorySelected,
+        HomeTabChips(
+            selectedTab = uiState.homeTab,
+            onTabSelected = onHomeTabSelected,
         )
+        if (uiState.categoriesEnabled && uiState.categories.isNotEmpty()) {
+            CategoryChips(
+                categories = uiState.categories,
+                selectedCategory = uiState.selectedCategory,
+                onCategorySelected = onCategorySelected,
+            )
+        }
         Spacer(Modifier.height(4.dp))
 
         when {
@@ -131,6 +139,14 @@ fun BoardsScreen(
                     ) {
                         CircularProgressIndicator()
                     }
+                } else if (uiState.isFavoritesEmpty) {
+                    EmptyState(
+                        icon = Icons.Outlined.Star,
+                        title = stringResource(R.string.boards_favorites_empty_title),
+                        message = stringResource(R.string.boards_favorites_empty_message),
+                        actionLabel = stringResource(R.string.boards_favorites_browse_all),
+                        onAction = { onHomeTabSelected(BoardHomeTab.ALL_BOARDS) },
+                    )
                 } else {
                     EmptyBoardsState(
                         hasActiveFilters = uiState.hasActiveFilters,
@@ -285,6 +301,36 @@ private fun CircleIconButton(
 }
 
 @Composable
+private fun HomeTabChips(
+    selectedTab: BoardHomeTab,
+    onTabSelected: (BoardHomeTab) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        BoardHomeTab.entries.forEach { tab ->
+            ExpressiveFilterChip(
+                selected = selectedTab == tab,
+                onClick = { onTabSelected(tab) },
+                label = {
+                    Text(
+                        stringResource(
+                            when (tab) {
+                                BoardHomeTab.ALL_BOARDS -> R.string.boards_tab_all
+                                BoardHomeTab.FAVORITES -> R.string.boards_tab_favorites
+                            },
+                        ),
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
 private fun CategoryChips(
     categories: List<String>,
     selectedCategory: String?,
@@ -343,7 +389,13 @@ private fun BoardsList(
     val pinnedBoards = uiState.pinnedBoards
     val unpinnedBoards = uiState.unpinnedBoards
     val chrome = LocalShellChromeInsets.current
-    val pinnedLabel = stringResource(R.string.boards_section_pinned)
+    val pinnedLabel = stringResource(
+        if (uiState.homeTab == BoardHomeTab.FAVORITES) {
+            R.string.boards_tab_favorites
+        } else {
+            R.string.boards_section_pinned
+        },
+    )
     val allBoardsLabel = stringResource(R.string.boards_section_all)
     val motion = LocalMotionSpecs.current
     val entries = buildList {
@@ -405,6 +457,7 @@ private fun BoardsList(
                     val board = entry.board
                     BoardCard(
                         board = board,
+                        showCategory = uiState.categoriesEnabled,
                         onTogglePin = { onTogglePin(board.code) },
                         onClick = { onBoardClick(board.code) },
                         modifier = placementModifier,
@@ -455,6 +508,7 @@ private fun SectionHeader(
 @Composable
 private fun BoardCard(
     board: Board,
+    showCategory: Boolean,
     onTogglePin: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -527,12 +581,14 @@ private fun BoardCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(6.dp))
-                BadgeChip(
-                    text = board.category,
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
+                if (showCategory && board.category.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    BadgeChip(
+                        text = board.category,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
             }
             IconButton(
                 onClick = onTogglePin,

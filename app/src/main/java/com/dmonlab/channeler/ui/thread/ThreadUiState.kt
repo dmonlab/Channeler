@@ -7,6 +7,7 @@ import com.dmonlab.channeler.data.model.DataError
 import com.dmonlab.channeler.data.model.DataErrorKind
 import com.dmonlab.channeler.data.model.Post
 import com.dmonlab.channeler.data.settings.ThreadPostSort
+import com.dmonlab.channeler.data.watch.WatchStatus
 import com.dmonlab.channeler.domain.filter.FilteredPost
 import com.dmonlab.channeler.domain.filter.ThreadFilterResolver
 import com.dmonlab.channeler.ui.archives.ArchivesMessage
@@ -16,6 +17,7 @@ import com.dmonlab.channeler.ui.components.UiNotice
 data class ThreadUiState(
     val boardCode: String,
     val threadId: Long,
+    val isNsfwBoard: Boolean = false,
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val thread: ChanThread? = null,
@@ -30,6 +32,8 @@ data class ThreadUiState(
     val revealedPostIds: Set<Long> = emptySet(),
     val filteredPosts: List<FilteredPost> = emptyList(),
     val isWatched: Boolean = false,
+    val watchStatus: WatchStatus? = null,
+    val isArchived: Boolean = false,
     val archiveStatus: ArchivedThreadStatus? = null,
     val isArchiveSyncing: Boolean = false,
     val archiveMessage: ArchivesMessage? = null,

@@ -20,12 +20,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -35,7 +40,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -249,6 +257,11 @@ private fun ArchivesHeader(
     modifier: Modifier = Modifier,
 ) {
     val styles = LocalAppTextStyles.current
+    var settingsExpanded by rememberSaveable { mutableStateOf(false) }
+    val intervalLabel = syncIntervalCompactLabel(uiState.syncIntervalMinutes)
+    val networkLabel = stringResource(
+        if (uiState.wifiOnly) R.string.archives_wifi_only else R.string.archives_any_network,
+    )
     FrostedSurface(
         modifier = modifier.fillMaxWidth(),
         shape = ExpressiveShapes.card,
@@ -266,20 +279,32 @@ private fun ArchivesHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = stringResource(
-                        R.string.archives_summary,
-                        uiState.activeCount,
-                        uiState.threads.size,
-                    ),
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontFeatureSettings = "tnum",
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(
+                            R.string.archives_summary,
+                            uiState.activeCount,
+                            uiState.threads.size,
+                        ),
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.archives_settings_compact,
+                            networkLabel,
+                            intervalLabel,
+                        ),
+                        style = styles.metadata,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 FilledTonalButton(
                     onClick = onSyncAll,
                     enabled = !uiState.isSyncingAny && uiState.threads.isNotEmpty(),
@@ -310,38 +335,53 @@ private fun ArchivesHeader(
                         maxLines = 1,
                     )
                 }
+                IconButton(
+                    onClick = { settingsExpanded = !settingsExpanded },
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        imageVector = if (settingsExpanded) {
+                            Icons.Filled.KeyboardArrowUp
+                        } else {
+                            Icons.Filled.KeyboardArrowDown
+                        },
+                        contentDescription = stringResource(R.string.archives_sync_settings_toggle),
+                    )
+                }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                ExpressiveSwitch(
-                    checked = uiState.wifiOnly,
-                    onCheckedChange = onWifiOnlyChange,
-                )
+            if (settingsExpanded) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ExpressiveSwitch(
+                        checked = uiState.wifiOnly,
+                        onCheckedChange = onWifiOnlyChange,
+                    )
+                    Text(
+                        text = stringResource(R.string.archives_wifi_only),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
                 Text(
-                    text = stringResource(R.string.archives_wifi_only),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    text = stringResource(R.string.archives_sync_interval_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                PillSegmentedSelector(
+                    options = SyncIntervalOptions,
+                    selected = uiState.syncIntervalMinutes,
+                    label = { minutes -> syncIntervalCompactLabel(minutes) },
+                    onSelect = onSyncIntervalChange,
                 )
             }
-
-            Text(
-                text = stringResource(R.string.archives_sync_interval_label),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            PillSegmentedSelector(
-                options = SyncIntervalOptions,
-                selected = uiState.syncIntervalMinutes,
-                label = { minutes -> syncIntervalCompactLabel(minutes) },
-                onSelect = onSyncIntervalChange,
-            )
 
             if (uiState.isSyncingAll) {
                 val progress = uiState.syncProgress
@@ -397,6 +437,7 @@ private fun ArchivedThreadCard(
         animationSpec = motion.smooth(),
         label = "archivedCardContainer",
     )
+    var menuExpanded by remember { mutableStateOf(false) }
     ExpressiveCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -410,24 +451,93 @@ private fun ArchivedThreadCard(
         contentPadding = PaddingValues(12.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            FlowRow(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                BadgeChip(
-                    text = "/${thread.boardCode}/",
-                    containerColor = scheme.primaryContainer,
-                    contentColor = scheme.onPrimaryContainer,
-                    textStyle = styles.metadataStrong,
-                )
-                BadgeChip(
-                    text = stringResource(R.string.thread_post_number, thread.threadId),
-                    containerColor = scheme.surfaceContainerHigh,
-                    contentColor = scheme.onSurfaceVariant,
-                    textStyle = styles.postNumber,
-                )
-                StatusBadge(status = thread.status)
+                FlowRow(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    BadgeChip(
+                        text = "/${thread.boardCode}/",
+                        containerColor = scheme.primaryContainer,
+                        contentColor = scheme.onPrimaryContainer,
+                        textStyle = styles.metadataStrong,
+                    )
+                    BadgeChip(
+                        text = stringResource(R.string.thread_post_number, thread.threadId),
+                        containerColor = scheme.surfaceContainerHigh,
+                        contentColor = scheme.onSurfaceVariant,
+                        textStyle = styles.postNumber,
+                    )
+                    StatusBadge(status = thread.status)
+                }
+                Box {
+                    IconButton(
+                        onClick = { menuExpanded = true },
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.MoreVert,
+                            contentDescription = stringResource(R.string.archives_card_menu),
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(
+                                        if (isSyncing) R.string.archives_syncing
+                                        else R.string.archives_sync_now,
+                                    ),
+                                )
+                            },
+                            enabled = actionsEnabled && !isSyncing,
+                            onClick = {
+                                menuExpanded = false
+                                onSyncNow()
+                            },
+                        )
+                        if (thread.status != ArchivedThreadStatus.ARCHIVED_404) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            if (thread.status == ArchivedThreadStatus.PAUSED) {
+                                                R.string.archives_resume
+                                            } else {
+                                                R.string.archives_pause
+                                            },
+                                        ),
+                                    )
+                                },
+                                enabled = actionsEnabled,
+                                onClick = {
+                                    menuExpanded = false
+                                    onTogglePaused()
+                                },
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = stringResource(R.string.archives_delete),
+                                    color = scheme.error,
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onDelete()
+                            },
+                        )
+                    }
+                }
             }
             val subject = thread.subject ?: stringResource(R.string.archives_no_subject)
             Text(
@@ -494,73 +604,6 @@ private fun ArchivedThreadCard(
                 )
             }
 
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (thread.status != ArchivedThreadStatus.ARCHIVED_404) {
-                    TextButton(
-                        onClick = onTogglePaused,
-                        enabled = actionsEnabled,
-                        shape = ExpressiveShapes.pill,
-                    ) {
-                        Text(
-                            text = stringResource(
-                                if (thread.status == ArchivedThreadStatus.PAUSED) {
-                                    R.string.archives_resume
-                                } else {
-                                    R.string.archives_pause
-                                },
-                            ),
-                            maxLines = 1,
-                        )
-                    }
-                }
-                FilledTonalButton(
-                    onClick = onSyncNow,
-                    enabled = actionsEnabled && !isSyncing,
-                    shape = ExpressiveShapes.pill,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                ) {
-                    if (isSyncing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(
-                            if (isSyncing) R.string.archives_syncing else R.string.archives_sync_now,
-                        ),
-                        maxLines = 1,
-                    )
-                }
-                TextButton(
-                    onClick = onDelete,
-                    shape = ExpressiveShapes.pill,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Delete,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = scheme.error,
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = stringResource(R.string.archives_delete),
-                        color = scheme.error,
-                        maxLines = 1,
-                    )
-                }
-            }
         }
     }
 }

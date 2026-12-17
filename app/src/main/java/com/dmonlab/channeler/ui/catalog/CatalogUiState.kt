@@ -9,6 +9,7 @@ import com.dmonlab.channeler.data.model.DataErrorKind
 import com.dmonlab.channeler.data.settings.CatalogSortMode
 import com.dmonlab.channeler.domain.filter.CatalogFilterResolver
 import com.dmonlab.channeler.domain.filter.FilteredCatalogThread
+import com.dmonlab.channeler.ui.archives.ArchivesMessage
 import com.dmonlab.channeler.ui.components.UiNotice
 
 /** Sort modes for the catalog grid. [BUMP] preserves 4chan's default page order. */
@@ -42,6 +43,7 @@ enum class CatalogSort(@StringRes val labelRes: Int) {
 /** Immutable UI state rendered by the board catalog screen. */
 data class CatalogUiState(
     val boardCode: String,
+    val isNsfwBoard: Boolean = false,
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val threads: List<CatalogThread> = emptyList(),
@@ -59,6 +61,9 @@ data class CatalogUiState(
     val hiddenThreadCount: Int = 0,
     val preFilterMatchedCount: Int = 0,
     val viewedThreadKeys: Set<String> = emptySet(),
+    val watchedThreadKeys: Set<String> = emptySet(),
+    val archivedThreadKeys: Set<String> = emptySet(),
+    val actionMessage: ArchivesMessage? = null,
 ) {
     val isNotFound: Boolean get() = error?.kind == DataErrorKind.NOT_FOUND
     val hasContent: Boolean get() = threads.isNotEmpty()

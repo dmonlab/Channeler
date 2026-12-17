@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -19,11 +20,16 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -68,8 +74,12 @@ import com.dmonlab.channeler.data.settings.ThreadPostSort
 import com.dmonlab.channeler.domain.filter.FilteredPost
 import com.dmonlab.channeler.domain.filter.PostFilterState
 import com.dmonlab.channeler.domain.filter.ThreadFilterResolver
+import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.EmptyState
+import com.dmonlab.channeler.ui.components.ExpressiveCircleIconChip
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
+import com.dmonlab.channeler.ui.components.ExpressiveSortPill
+import com.dmonlab.channeler.ui.components.SortOption
 import com.dmonlab.channeler.ui.components.PendingStatusSheet
 import com.dmonlab.channeler.ui.components.PendingStatusSlot
 import com.dmonlab.channeler.ui.components.FloatingPillButton
@@ -81,6 +91,7 @@ import com.dmonlab.channeler.ui.components.animateOrJumpToItem
 import com.dmonlab.channeler.ui.components.refreshContentBottomPadding
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
+import com.dmonlab.channeler.ui.theme.LocalAppSettings
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import com.dmonlab.channeler.ui.media.MediaDownloadViewModel
 import com.dmonlab.channeler.ui.media.MediaViewerRequest
@@ -152,7 +163,10 @@ fun ThreadDetailRoute(
         onCancelDownloadAll = downloadViewModel::cancelBatch,
         onRetryFailedDownloads = downloadViewModel::retryFailedBatch,
         onToggleWatch = viewModel::toggleWatch,
+        onToggleArchive = viewModel::toggleArchive,
+        onSyncWatch = viewModel::syncWatch,
         onSyncArchive = viewModel::syncArchive,
+        onWatchReplies = viewModel::watchRepliesToPost,
         onArchiveMessageShown = viewModel::onArchiveMessageShown,
         onSavePosition = viewModel::saveReadPosition,
         onMarkPostsViewed = viewModel::markPostsViewed,
@@ -186,7 +200,10 @@ fun ThreadDetailScreen(
     onRetryFailedDownloads: () -> Unit = {},
     onRevealPost: (Long) -> Unit = {},
     onToggleWatch: () -> Unit = {},
+    onToggleArchive: () -> Unit = {},
+    onSyncWatch: () -> Unit = {},
     onSyncArchive: () -> Unit = {},
+    onWatchReplies: (Long, String) -> Unit = { _, _ -> },
     onArchiveMessageShown: () -> Unit = {},
     onSavePosition: (Int) -> Unit = {},
     onMarkPostsViewed: (Collection<Long>) -> Unit = {},
@@ -296,6 +313,7 @@ fun ThreadDetailScreen(
     val thread = uiState.thread
     val error = uiState.error
     val filteredPosts = uiState.filteredPosts
+    val blurMediaPreviews = LocalAppSettings.current.blurNsfwMediaPreviews && uiState.isNsfwBoard
 
     // Restore the saved read position once the thread's post list is available.
     LaunchedEffect(thread) {
@@ -347,7 +365,7 @@ fun ThreadDetailScreen(
             ThreadMediaList.fromPosts(thread.boardCode, thread.threadId, visibleMediaPosts)
         }
     }
-    // Header items above the post list: compact watch/download action pills and filter banner.
+    // Header items above the post list: action row and filter banner.
     val topActionsHeaderCount = if (thread != null) 1 else 0
     val filterHeaderCount = if (filteredPosts.any { post ->
             post.state == PostFilterState.HIDDEN || post.state == PostFilterState.COLLAPSED
@@ -479,19 +497,16 @@ fun ThreadDetailScreen(
                 refreshSuccessVersion = uiState.refreshSuccessVersion,
                 listState = listState,
                 highlightedPostId = highlightedPostId,
-                batchDownloadState = batchDownloadState,
                 onRefresh = onRefresh,
                 onMediaClick = onMediaClick,
                 onQuoteClick = onQuoteClick,
                 onRevealPost = onRevealPost,
-                onDownloadAll = onDownloadAll,
-                onCancelDownloadAll = onCancelDownloadAll,
-                onRetryFailedDownloads = onRetryFailedDownloads,
                 isWatched = uiState.isWatched,
+                isArchived = uiState.isArchived,
                 archiveStatus = uiState.archiveStatus,
-                isArchiveSyncing = uiState.isArchiveSyncing,
                 onToggleWatch = onToggleWatch,
-                onSyncArchive = onSyncArchive,
+                onToggleArchive = onToggleArchive,
+                onWatchReplies = onWatchReplies,
                 viewedPostIds = uiState.viewedPostIds,
                 viewedMediaTims = uiState.viewedMediaTims,
                 onReply = { composerOpen = true },
@@ -509,6 +524,7 @@ fun ThreadDetailScreen(
                 onCaptchaAction = onCaptchaAction,
                 onCancelCaptcha = onCancelCaptcha,
                 onOpenPending = { showPendingStatuses = true },
+                blurMediaPreviews = blurMediaPreviews,
             )
 
             else -> EmptyState(
@@ -561,19 +577,16 @@ private fun ThreadContent(
     refreshSuccessVersion: Int,
     listState: LazyListState,
     highlightedPostId: Long?,
-    batchDownloadState: BatchDownloadState,
     onRefresh: () -> Unit,
     onMediaClick: (MediaViewerRequest) -> Unit,
     onQuoteClick: (QuoteReference) -> Unit,
     onRevealPost: (Long) -> Unit,
-    onDownloadAll: (List<ThreadMediaItem>) -> Unit,
-    onCancelDownloadAll: () -> Unit,
-    onRetryFailedDownloads: () -> Unit,
     isWatched: Boolean,
+    isArchived: Boolean,
     archiveStatus: ArchivedThreadStatus?,
-    isArchiveSyncing: Boolean,
     onToggleWatch: () -> Unit,
-    onSyncArchive: () -> Unit,
+    onToggleArchive: () -> Unit,
+    onWatchReplies: (Long, String) -> Unit,
     viewedPostIds: Set<Long>,
     viewedMediaTims: Set<Long>,
     onReply: () -> Unit,
@@ -588,6 +601,7 @@ private fun ThreadContent(
     onCaptchaAction: (CaptchaSession) -> Unit = {},
     onCancelCaptcha: (CaptchaSession) -> Unit = {},
     onOpenPending: () -> Unit = {},
+    blurMediaPreviews: Boolean = false,
 ) {
     val canPullState = rememberUpdatedState(!isRefreshing)
     val pullEnabled = remember { { canPullState.value } }
@@ -635,62 +649,64 @@ private fun ThreadContent(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(key = "thread_top_actions") {
-                FlowRow(
+                val postSortOptions = listOf(
+                    SortOption(
+                        ThreadPostSort.POST_ID,
+                        stringResource(R.string.thread_sort_post_id),
+                    ),
+                    SortOption(
+                        ThreadPostSort.TIME,
+                        stringResource(R.string.thread_sort_time),
+                    ),
+                )
+                val sortLabel = postSortOptions
+                    .firstOrNull { it.value == postSort }
+                    ?.label
+                    .orEmpty()
+                val sortPillLabel = stringResource(R.string.catalog_sort_label, sortLabel)
+                val ascendingLabel = stringResource(R.string.thread_sort_ascending)
+                val descendingLabel = stringResource(R.string.thread_sort_descending)
+                val watchActionLabel = stringResource(
+                    if (isWatched) R.string.thread_action_unwatch else R.string.thread_action_watch,
+                )
+                val archiveActionLabel = stringResource(
+                    if (isArchived) {
+                        R.string.thread_action_unarchive
+                    } else {
+                        R.string.thread_action_archive
+                    },
+                )
+                Row(
                     modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    ThreadArchiveBar(
-                        isWatched = isWatched,
-                        status = archiveStatus,
-                        isSyncing = isArchiveSyncing,
-                        onToggleWatch = onToggleWatch,
-                        onSyncNow = onSyncArchive,
+                    ExpressiveCircleIconChip(
+                        icon = Icons.Filled.Notifications,
+                        contentDescription = watchActionLabel,
+                        active = isWatched,
+                        onClick = onToggleWatch,
                     )
-                    if (mediaItems.isNotEmpty()) {
-                        ThreadMediaDownloadBar(
-                            mediaCount = mediaItems.size,
-                            batchState = batchDownloadState,
-                            threadId = thread.threadId,
-                            onDownloadAll = { onDownloadAll(mediaItems) },
-                            onCancel = onCancelDownloadAll,
-                            onRetryFailed = onRetryFailedDownloads,
-                        )
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TextButton(onClick = {
-                            onPostSortSelected(
-                                if (postSort == ThreadPostSort.POST_ID) {
-                                    ThreadPostSort.TIME
-                                } else {
-                                    ThreadPostSort.POST_ID
-                                },
-                            )
-                        }) {
-                            Text(
-                                stringResource(
-                                    if (postSort == ThreadPostSort.POST_ID) {
-                                        R.string.thread_sort_post_id
-                                    } else {
-                                        R.string.thread_sort_time
-                                    },
-                                ),
-                            )
-                        }
-                        TextButton(onClick = onTogglePostSortDirection) {
-                            Text(
-                                stringResource(
-                                    if (postSortDescending) {
-                                        R.string.thread_sort_descending
-                                    } else {
-                                        R.string.thread_sort_ascending
-                                    },
-                                ),
-                            )
-                        }
-                    }
+                    ExpressiveCircleIconChip(
+                        icon = ThreadHeaderIcons.Archive,
+                        contentDescription = archiveActionLabel,
+                        active = isArchived,
+                        onClick = onToggleArchive,
+                    )
+                    ExpressiveSortPill(
+                        selected = postSort,
+                        options = postSortOptions,
+                        selectedLabel = sortPillLabel,
+                        descending = postSortDescending,
+                        ascendingLabel = ascendingLabel,
+                        descendingLabel = descendingLabel,
+                        onSelect = onPostSortSelected,
+                        onDirectionSelected = { descending ->
+                            if (descending != postSortDescending) {
+                                onTogglePostSortDirection()
+                            }
+                        },
+                    )
                 }
             }
             if (hiddenCount + collapsedCount > 0) {
@@ -733,6 +749,14 @@ private fun ThreadContent(
                         isRevealed = filtered.isRevealed,
                         isViewed = post.postId in viewedPostIds,
                         isMediaViewed = post.attachment?.tim?.let { it in viewedMediaTims } == true,
+                        blurMediaPreview = blurMediaPreviews,
+                        isWatchedThread = isWatched,
+                        isArchivedThread = isArchived,
+                        onToggleWatchThread = onToggleWatch,
+                        onToggleArchiveThread = onToggleArchive,
+                        onWatchReplies = {
+                            onWatchReplies(post.postId, post.parsedComment.plainText)
+                        },
                         onQuoteClick = onQuoteClick,
                         onReply = { onReplyToPost(post.postId) },
                         onMediaClick = { attachment ->

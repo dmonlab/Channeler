@@ -9,7 +9,9 @@ import com.dmonlab.channeler.ChannelerApplication
 import com.dmonlab.channeler.data.model.Board
 import com.dmonlab.channeler.data.repository.BoardRepository
 import com.dmonlab.channeler.data.settings.AppSettingsRepository
+import com.dmonlab.channeler.data.settings.BoardCategoryResolver
 import com.dmonlab.channeler.data.settings.BoardVisibility
+import com.dmonlab.channeler.data.settings.StartupScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,23 +26,48 @@ class BoardsViewModel(
 
     private val searchQuery = MutableStateFlow("")
     private val selectedCategory = MutableStateFlow<String?>(null)
+    private val selectedHomeTab = MutableStateFlow<BoardHomeTab?>(null)
 
     val uiState: StateFlow<BoardsUiState> = combine(
         boardRepository.boards,
         searchQuery,
         selectedCategory,
+        selectedHomeTab,
         settingsRepository.settings,
-    ) { boards, query, category, settings ->
+    ) { boards, query, category, requestedTab, settings ->
         val visibleBoards = BoardVisibility.apply(
             boards = boards,
             hiddenBoardCodes = settings.hiddenBoardCodes,
             showNsfwBoards = settings.showNsfwBoards,
         )
-        val categories = visibleBoards.map { it.category }.distinct()
+        val categorizedBoards = BoardCategoryResolver.applyCategories(
+            boards = visibleBoards,
+            customCategories = settings.customBoardCategories,
+        )
+        val hasFavorites = categorizedBoards.any { it.isPinned }
+        val defaultTab = if (settings.startupScreen == StartupScreen.ALL_BOARDS || !hasFavorites) {
+            BoardHomeTab.ALL_BOARDS
+        } else {
+            BoardHomeTab.FAVORITES
+        }
+        val activeTab = requestedTab ?: defaultTab
+        val tabBoards = if (activeTab == BoardHomeTab.FAVORITES) {
+            categorizedBoards.filter { it.isPinned }
+        } else {
+            categorizedBoards
+        }
+        val categories = if (settings.boardCategoriesEnabled) {
+            tabBoards
+                .map { it.category }
+                .filter { it.isNotBlank() }
+                .distinct()
+        } else {
+            emptyList()
+        }
         val activeCategory = category?.takeIf { it in categories }
         val normalizedQuery = query.trim()
 
-        val filteredBoards = visibleBoards
+        val filteredBoards = tabBoards
             .filter { board ->
                 val matchesCategory = activeCategory == null || board.category == activeCategory
                 val matchesQuery = normalizedQuery.isEmpty() ||
@@ -56,13 +83,16 @@ class BoardsViewModel(
 
         BoardsUiState(
             query = query,
+            homeTab = activeTab,
             selectedCategory = activeCategory,
             categories = categories,
             boards = filteredBoards,
             isLoading = false,
             showNsfwBoards = settings.showNsfwBoards,
             showNsfwToggleOnHome = settings.showNsfwToggleOnHome,
+            categoriesEnabled = settings.boardCategoriesEnabled,
             hiddenBoardCount = boards.size - visibleBoards.size,
+            favoritesAvailable = hasFavorites,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -76,6 +106,10 @@ class BoardsViewModel(
 
     fun onCategorySelected(category: String?) {
         selectedCategory.value = category
+    }
+
+    fun onHomeTabSelected(tab: BoardHomeTab) {
+        selectedHomeTab.value = tab
     }
 
     fun onTogglePin(boardCode: String) {

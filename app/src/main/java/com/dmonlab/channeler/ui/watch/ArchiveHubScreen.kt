@@ -12,14 +12,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -261,8 +266,8 @@ private fun WatchedThreadCard(
     onTogglePaused: () -> Unit,
     onRemove: () -> Unit,
 ) {
-    var modeMenu by remember { mutableStateOf(false) }
-    var intervalMenu by remember { mutableStateOf(false) }
+    var optionsMenu by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
     ExpressiveCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -272,18 +277,101 @@ private fun WatchedThreadCard(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(
-                text = thread.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = thread.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Box {
+                    IconButton(
+                        onClick = { optionsMenu = true },
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.MoreVert,
+                            contentDescription = stringResource(R.string.watcher_options),
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = optionsMenu,
+                        onDismissRequest = { optionsMenu = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(
+                                        if (isChecking) R.string.watcher_syncing
+                                        else R.string.watcher_check_now,
+                                    ),
+                                )
+                            },
+                            enabled = !isChecking && !thread.isEnded,
+                            onClick = {
+                                optionsMenu = false
+                                onCheckNow()
+                            },
+                        )
+                        if (!thread.isEnded) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            if (thread.isPaused) R.string.watcher_resume
+                                            else R.string.watcher_pause,
+                                        ),
+                                    )
+                                },
+                                onClick = {
+                                    optionsMenu = false
+                                    onTogglePaused()
+                                },
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.watcher_settings_title)) },
+                            onClick = {
+                                optionsMenu = false
+                                settingsOpen = true
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.watcher_remove)) },
+                            onClick = {
+                                optionsMenu = false
+                                onRemove()
+                            },
+                        )
+                    }
+                }
+            }
             Text(
                 text = "/${thread.boardCode}/ · #${thread.threadId} · " +
                     "${stringResource(watchSourceLabel(thread.source))} · " +
                     stringResource(watchStatusLabel(thread.status)),
                 style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = listOf(
+                    stringResource(watchModeLabel(thread.mode)),
+                    stringResource(R.string.watcher_interval_value, thread.intervalMinutes),
+                    stringResource(
+                        if (thread.notificationsEnabled) {
+                            R.string.watcher_notifications_on
+                        } else {
+                            R.string.watcher_notifications_off
+                        },
+                    ),
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (thread.lastError != null) {
@@ -306,83 +394,91 @@ private fun WatchedThreadCard(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        }
+    }
+    if (settingsOpen) {
+        WatcherSettingsDialog(
+            thread = thread,
+            onDismiss = { settingsOpen = false },
+            onApply = { mode, interval, notifications ->
+                onSetMode(mode)
+                onSetInterval(interval)
+                onSetNotifications(notifications)
+                settingsOpen = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun WatcherSettingsDialog(
+    thread: WatchedThread,
+    onDismiss: () -> Unit,
+    onApply: (WatchMode, Int, Boolean) -> Unit,
+) {
+    var mode by remember(thread.key) { mutableStateOf(thread.mode) }
+    var interval by remember(thread.key) { mutableStateOf(thread.intervalMinutes) }
+    var notifications by remember(thread.key) { mutableStateOf(thread.notificationsEnabled) }
+    ExpressiveAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.watcher_settings_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    stringResource(R.string.watcher_notifications),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f),
+                    text = stringResource(R.string.watcher_mode_label),
+                    style = MaterialTheme.typography.labelLarge,
                 )
-                ExpressiveSwitch(
-                    checked = thread.notificationsEnabled,
-                    onCheckedChange = onSetNotifications,
-                )
-            }
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box {
-                    TextButton(onClick = { modeMenu = true }) {
-                        Text(stringResource(watchModeLabel(thread.mode)))
-                    }
-                    DropdownMenu(expanded = modeMenu, onDismissRequest = { modeMenu = false }) {
-                        WatchMode.entries.forEach { mode ->
-                            DropdownMenuItem(
-                                text = { Text(stringResource(watchModeLabel(mode))) },
-                                onClick = {
-                                    onSetMode(mode)
-                                    modeMenu = false
-                                },
-                            )
-                        }
-                    }
-                }
-                Box {
-                    TextButton(onClick = { intervalMenu = true }) {
-                        Text(stringResource(R.string.watcher_interval_value, thread.intervalMinutes))
-                    }
-                    DropdownMenu(
-                        expanded = intervalMenu,
-                        onDismissRequest = { intervalMenu = false },
-                    ) {
-                        WatchIntervalOptions.forEach { minutes ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(stringResource(R.string.watcher_interval_value, minutes))
-                                },
-                                onClick = {
-                                    onSetInterval(minutes)
-                                    intervalMenu = false
-                                },
-                            )
-                        }
-                    }
-                }
-                TextButton(onClick = onCheckNow, enabled = !isChecking && !thread.isEnded) {
-                    Text(
-                        if (isChecking) {
-                            stringResource(R.string.watcher_syncing)
-                        } else {
-                            stringResource(R.string.watcher_check_now)
-                        },
-                    )
-                }
-                if (!thread.isEnded) {
-                    TextButton(onClick = onTogglePaused) {
-                        Text(
-                            stringResource(
-                                if (thread.isPaused) R.string.watcher_resume else R.string.watcher_pause,
-                            ),
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    WatchMode.entries.forEach { option ->
+                        FilterChip(
+                            selected = mode == option,
+                            onClick = { mode = option },
+                            label = { Text(stringResource(watchModeLabel(option))) },
                         )
                     }
                 }
-                TextButton(onClick = onRemove) {
-                    Text(stringResource(R.string.watcher_remove))
+                Text(
+                    text = stringResource(R.string.watcher_interval_label),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    WatchIntervalOptions.forEach { option ->
+                        FilterChip(
+                            selected = interval == option,
+                            onClick = { interval = option },
+                            label = { Text("$option min") },
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.watcher_notifications),
+                        modifier = Modifier.weight(1f),
+                    )
+                    ExpressiveSwitch(
+                        checked = notifications,
+                        onCheckedChange = { notifications = it },
+                    )
                 }
             }
-        }
-    }
+        },
+        confirmButton = {
+            TextButton(onClick = { onApply(mode, interval, notifications) }) {
+                Text(stringResource(R.string.settings_done))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.composer_cancel))
+            }
+        },
+    )
 }
 
 @Composable

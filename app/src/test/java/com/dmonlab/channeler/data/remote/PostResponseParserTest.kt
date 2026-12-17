@@ -66,6 +66,20 @@ class PostResponseParserTest {
     }
 
     @Test
+    fun zeroPostIdInMarkerIsReportedAsUnknownNotAValidId() {
+        val html = "<html><body><!-- thread:12345678,no:0 --></body></html>"
+        val result = PostResponseParser.parse(html, "g")
+        assertEquals(PostResult.Success("g", 12345678L, 0L), result)
+    }
+
+    @Test
+    fun zeroThreadIdIsNotTreatedAsSuccess() {
+        val html = "<html><body><!-- thread:0,no:0 --></body></html>"
+        val result = PostResponseParser.parse(html, "g")
+        assertTrue(result is PostResult.NetworkError)
+    }
+
+    @Test
     fun floodCooldownInSeconds() {
         val html = """
             <html><body>

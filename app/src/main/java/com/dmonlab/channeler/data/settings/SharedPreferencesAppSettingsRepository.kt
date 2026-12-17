@@ -33,6 +33,16 @@ class SharedPreferencesAppSettingsRepository(
             videoMutedByDefault = store.getBoolean(KEY_VIDEO_MUTED, defaults.videoMutedByDefault),
             showNsfwToggleOnHome = store.getBoolean(KEY_SHOW_NSFW_TOGGLE, defaults.showNsfwToggleOnHome),
             showNsfwBoards = store.getBoolean(KEY_SHOW_NSFW_BOARDS, defaults.showNsfwBoards),
+            blurNsfwMediaPreviews = store.getBoolean(
+                KEY_BLUR_NSFW_MEDIA_PREVIEWS,
+                defaults.blurNsfwMediaPreviews,
+            ),
+            boardCategoriesEnabled = store.getBoolean(
+                KEY_BOARD_CATEGORIES_ENABLED,
+                defaults.boardCategoriesEnabled,
+            ),
+            customBoardCategories = store.getString(KEY_CUSTOM_BOARD_CATEGORIES)
+                ?.let { BoardCategoryCodec.decode(it) },
             hiddenBoardCodes = store.getStringSet(KEY_HIDDEN_BOARDS)
                 ?.let { AppSettings.sanitizeBoardCodes(it) }
                 ?: defaults.hiddenBoardCodes,
@@ -59,10 +69,7 @@ class SharedPreferencesAppSettingsRepository(
                 KEY_DEBUG_BOARD,
                 defaults.debugBoardEnabled,
             ),
-            rememberLastScreen = store.getBoolean(
-                KEY_REMEMBER_LAST_SCREEN,
-                defaults.rememberLastScreen,
-            ),
+            startupScreen = loadStartupScreen(defaults.startupScreen),
         ).sanitize()
     }
 
@@ -144,6 +151,29 @@ class SharedPreferencesAppSettingsRepository(
         _settings.value = _settings.value.copy(showNsfwBoards = show)
     }
 
+    override fun setBlurNsfwMediaPreviews(blur: Boolean) {
+        if (_settings.value.blurNsfwMediaPreviews == blur) return
+        store.putBoolean(KEY_BLUR_NSFW_MEDIA_PREVIEWS, blur)
+        _settings.value = _settings.value.copy(blurNsfwMediaPreviews = blur)
+    }
+
+    override fun setBoardCategoriesEnabled(enabled: Boolean) {
+        if (_settings.value.boardCategoriesEnabled == enabled) return
+        store.putBoolean(KEY_BOARD_CATEGORIES_ENABLED, enabled)
+        _settings.value = _settings.value.copy(boardCategoriesEnabled = enabled)
+    }
+
+    override fun setCustomBoardCategories(categories: List<BoardCategory>?) {
+        val sanitized = categories?.let { BoardCategoryResolver.sanitizeCategories(it) }
+        if (_settings.value.customBoardCategories == sanitized) return
+        if (sanitized == null) {
+            store.remove(KEY_CUSTOM_BOARD_CATEGORIES)
+        } else {
+            store.putString(KEY_CUSTOM_BOARD_CATEGORIES, BoardCategoryCodec.encode(sanitized))
+        }
+        _settings.value = _settings.value.copy(customBoardCategories = sanitized)
+    }
+
     override fun setBoardVisible(boardCode: String, visible: Boolean) {
         val code = boardCode.trim().trim('/').lowercase(Locale.US)
         if (code.isEmpty()) return
@@ -220,10 +250,23 @@ class SharedPreferencesAppSettingsRepository(
         _settings.value = _settings.value.copy(debugBoardEnabled = enabled)
     }
 
-    override fun setRememberLastScreen(enabled: Boolean) {
-        if (_settings.value.rememberLastScreen == enabled) return
-        store.putBoolean(KEY_REMEMBER_LAST_SCREEN, enabled)
-        _settings.value = _settings.value.copy(rememberLastScreen = enabled)
+    override fun setStartupScreen(screen: StartupScreen) {
+        if (_settings.value.startupScreen == screen) return
+        store.putString(KEY_STARTUP_SCREEN, screen.name)
+        store.remove(KEY_REMEMBER_LAST_SCREEN)
+        _settings.value = _settings.value.copy(startupScreen = screen)
+    }
+
+    private fun loadStartupScreen(default: StartupScreen): StartupScreen {
+        val stored = store.getString(KEY_STARTUP_SCREEN)
+        if (!stored.isNullOrBlank()) {
+            return StartupScreen.entries.firstOrNull { it.name == stored } ?: default
+        }
+        return if (store.getBoolean(KEY_REMEMBER_LAST_SCREEN, false)) {
+            StartupScreen.LAST_PAGE
+        } else {
+            default
+        }
     }
 
     private inline fun <reified T : Enum<T>> enumOrDefault(name: String?, default: T): T {
@@ -244,6 +287,9 @@ class SharedPreferencesAppSettingsRepository(
         private const val KEY_VIDEO_MUTED = "video_muted_by_default"
         private const val KEY_SHOW_NSFW_TOGGLE = "show_nsfw_toggle_on_home"
         private const val KEY_SHOW_NSFW_BOARDS = "show_nsfw_boards"
+        private const val KEY_BLUR_NSFW_MEDIA_PREVIEWS = "blur_nsfw_media_previews"
+        private const val KEY_BOARD_CATEGORIES_ENABLED = "board_categories_enabled"
+        private const val KEY_CUSTOM_BOARD_CATEGORIES = "custom_board_categories"
         private const val KEY_HIDDEN_BOARDS = "hidden_board_codes"
         private const val KEY_PINNED_BOARDS = "pinned_board_codes"
         private const val KEY_DOWNLOAD_SUBFOLDER = "download_subfolder"
@@ -254,6 +300,7 @@ class SharedPreferencesAppSettingsRepository(
         private const val KEY_THREAD_POST_SORT_DESC = "thread_post_sort_descending"
         private const val KEY_DEBUG_BOARD = "debug_board_enabled"
         private const val KEY_REMEMBER_LAST_SCREEN = "remember_last_screen"
+        private const val KEY_STARTUP_SCREEN = "home_startup_screen"
 
         /** Production factory reading/writing the app's SharedPreferences file. */
         fun create(context: Context): SharedPreferencesAppSettingsRepository =

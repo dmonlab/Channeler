@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.dmonlab.channeler.ChannelerApplication
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.archive.ArchivedThreadStatus
+import com.dmonlab.channeler.data.model.ChanThread
 import com.dmonlab.channeler.data.model.DataErrorKind
 import com.dmonlab.channeler.data.model.FetchResult
 import com.dmonlab.channeler.data.reading.ReadingHistoryRepository
@@ -15,13 +16,21 @@ import com.dmonlab.channeler.data.post.PostingCoordinator
 import com.dmonlab.channeler.data.post.PostingPhase
 import com.dmonlab.channeler.data.repository.ArchiveRepository
 import com.dmonlab.channeler.data.repository.ArchiveSyncResult
+import com.dmonlab.channeler.data.repository.BoardRepository
 import com.dmonlab.channeler.data.repository.FilterRuleRepository
 import com.dmonlab.channeler.data.repository.ThreadRepository
 import com.dmonlab.channeler.data.settings.AppSettingsRepository
+import com.dmonlab.channeler.data.settings.BoardVisibility
 import com.dmonlab.channeler.data.settings.ThreadPostSort
+import com.dmonlab.channeler.data.watch.DEFAULT_WATCH_INTERVAL_MINUTES
+import com.dmonlab.channeler.data.watch.WatchCheckOutcome
+import com.dmonlab.channeler.data.watch.WatchMode
+import com.dmonlab.channeler.data.watch.WatchPreferences
+import com.dmonlab.channeler.data.watch.WatchRepository
 import com.dmonlab.channeler.ui.archives.ArchivesMessage
 import com.dmonlab.channeler.ui.components.UiNotice
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +46,9 @@ class ThreadViewModel(
     private val postingCoordinator: PostingCoordinator,
     private val boardCode: String,
     private val threadId: Long,
+    private val boardRepository: BoardRepository? = null,
+    private val watchRepository: WatchRepository? = null,
+    private val watchPreferences: WatchPreferences? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -54,8 +66,10 @@ class ThreadViewModel(
         readingHistoryRepository.markThreadViewed(boardCode, threadId)
         observeReadingHistory()
         observeFilterRules()
+        observeWatchStatus()
         observeArchiveStatus()
         observePosting()
+        observeBoardNsfw()
         loadThread(isRefresh = false)
     }
 
@@ -101,15 +115,122 @@ class ThreadViewModel(
         _uiState.update { it.copy(archiveMessage = null) }
     }
 
-    /** Watches/unwatches this thread in the Room archive from Thread Detail. */
+    /** Adds/removes this thread in the lightweight watcher (independent of archiving). */
     fun toggleWatch() {
-        val current = _uiState.value
-        if (current.isArchiveSyncing) return
-        val wasWatched = current.isWatched
-        _uiState.update { it.copy(isArchiveSyncing = true) }
+        val repository = watchRepository ?: return
+        val wasWatched = _uiState.value.isWatched
         viewModelScope.launch {
             val message = try {
                 if (wasWatched) {
+                    repository.removeThread(boardCode, threadId)
+                    ArchivesMessage(
+                        R.string.thread_watch_removed,
+                        listOf(boardCode, threadId),
+                    )
+                } else {
+                    repository.addManualWatch(
+                        boardCode = boardCode,
+                        threadId = threadId,
+                        mode = watchPreferences?.manualWatchMode?.value ?: WatchMode.ALL_POSTS,
+                        intervalMinutes = watchPreferences?.checkIntervalMinutes?.value
+                            ?: DEFAULT_WATCH_INTERVAL_MINUTES,
+                        notificationsEnabled = watchPreferences?.notificationsEnabled?.value ?: true,
+                    )
+                    ArchivesMessage(
+                        R.string.thread_watch_added,
+                        listOf(boardCode, threadId),
+                    )
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                ArchivesMessage(
+                    R.string.thread_watch_failed,
+                    listOf(error.message.orEmpty()),
+                )
+            }
+            _uiState.update { it.copy(archiveMessage = message) }
+        }
+    }
+
+    /** Checks a watched thread immediately from Thread Detail. */
+    fun syncWatch() {
+        val repository = watchRepository ?: return
+        viewModelScope.launch {
+            val message = try {
+                val result = repository.checkThread(boardCode, threadId)
+                when (result.outcome) {
+                    WatchCheckOutcome.UPDATED -> if (result.newItems.isNotEmpty()) {
+                        ArchivesMessage(
+                            R.string.watcher_checked_new,
+                            listOf(result.newItems.size),
+                        )
+                    } else {
+                        ArchivesMessage(R.string.watcher_checked_none)
+                    }
+
+                    WatchCheckOutcome.BASELINE_SET,
+                    WatchCheckOutcome.NOT_MODIFIED -> ArchivesMessage(R.string.watcher_checked_none)
+
+                    WatchCheckOutcome.PAUSED -> ArchivesMessage(R.string.watch_status_paused)
+                    WatchCheckOutcome.ENDED -> ArchivesMessage(R.string.thread_watch_ended)
+                    WatchCheckOutcome.FAILED -> ArchivesMessage(
+                        R.string.watcher_check_failed,
+                        listOf(result.error.orEmpty()),
+                    )
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                ArchivesMessage(
+                    R.string.watcher_check_failed,
+                    listOf(error.message.orEmpty()),
+                )
+            }
+            _uiState.update { it.copy(archiveMessage = message) }
+        }
+    }
+
+    /** Watches the current thread and notifies on replies to [postId]. */
+    fun watchRepliesToPost(postId: Long, excerpt: String) {
+        val repository = watchRepository ?: return
+        if (postId <= 0L) return
+        viewModelScope.launch {
+            val message = try {
+                val existing = repository.getThread(boardCode, threadId)
+                if (existing == null) {
+                    repository.addManualWatch(
+                        boardCode = boardCode,
+                        threadId = threadId,
+                        mode = WatchMode.DIRECT_REPLIES,
+                        intervalMinutes = watchPreferences?.checkIntervalMinutes?.value
+                            ?: DEFAULT_WATCH_INTERVAL_MINUTES,
+                        notificationsEnabled = watchPreferences?.notificationsEnabled?.value ?: true,
+                    )
+                }
+                repository.trackPost(boardCode, threadId, postId, excerpt)
+                ArchivesMessage(R.string.thread_watch_replies_added, listOf(postId))
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                ArchivesMessage(
+                    R.string.thread_watch_failed,
+                    listOf(error.message.orEmpty()),
+                )
+            }
+            _uiState.update { it.copy(archiveMessage = message) }
+        }
+    }
+
+    /** Archives/unarchives this thread without changing its lightweight watch state. */
+    fun toggleArchive() {
+        val current = _uiState.value
+        if (current.isArchiveSyncing) return
+        val wasArchived = current.isArchived
+        _uiState.update { it.copy(isArchiveSyncing = true) }
+        viewModelScope.launch {
+            val message = try {
+                if (wasArchived) {
                     archiveRepository.unwatchThread(boardCode, threadId)
                     ArchivesMessage(
                         R.string.thread_archive_removed,
@@ -198,16 +319,44 @@ class ThreadViewModel(
         }
     }
 
+    private fun observeBoardNsfw() {
+        val repository = boardRepository ?: return
+        viewModelScope.launch {
+            try {
+                repository.boards.collect { boards ->
+                    val isNsfw = BoardVisibility.isNsfwBoard(boards, boardCode)
+                    _uiState.update { it.copy(isNsfwBoard = isNsfw) }
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                // Unknown NSFW state leaves previews unblurred.
+            }
+        }
+    }
+
     private fun observePosting() {
         viewModelScope.launch {
             try {
                 postingCoordinator.active.collect { active ->
+                    val normalizedBoard = BoardVisibility.normalizeCode(boardCode)
                     val waitingHere = active.any {
-                        it.boardCode.equals(boardCode, ignoreCase = true) &&
+                        it.boardCode == normalizedBoard &&
                             it.threadId == threadId &&
                             it.phase == PostingPhase.WAITING
                     }
-                    if (waitingHere && !_uiState.value.isRefreshing && !_uiState.value.isLoading) {
+                    val confirmedNotLoaded = active.any { posting ->
+                        posting.boardCode == normalizedBoard &&
+                            posting.threadId == threadId &&
+                            posting.phase == PostingPhase.CONFIRMED &&
+                            posting.postId?.let { id ->
+                                _uiState.value.posts.none { post -> post.postId == id }
+                            } == true
+                    }
+                    if ((waitingHere || confirmedNotLoaded) &&
+                        !_uiState.value.isRefreshing &&
+                        !_uiState.value.isLoading
+                    ) {
                         loadThread(isRefresh = true, forceFresh = true, reportSuccess = false)
                     }
                 }
@@ -219,13 +368,33 @@ class ThreadViewModel(
         }
     }
 
+    private fun observeWatchStatus() {
+        val repository = watchRepository ?: return
+        viewModelScope.launch {
+            try {
+                repository.observeThread(boardCode, threadId).collect { watched ->
+                    _uiState.update {
+                        it.copy(
+                            isWatched = watched != null,
+                            watchStatus = watched?.status,
+                        )
+                    }
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                // Watch observation failures leave the watch action available.
+            }
+        }
+    }
+
     private fun observeArchiveStatus() {
         viewModelScope.launch {
             try {
                 archiveRepository.observeThread(boardCode, threadId).collect { archived ->
                     _uiState.update {
                         it.copy(
-                            isWatched = archived != null,
+                            isArchived = archived != null,
                             archiveStatus = archived?.status,
                         )
                     }
@@ -233,7 +402,7 @@ class ThreadViewModel(
             } catch (cancellation: CancellationException) {
                 throw cancellation
             } catch (_: Exception) {
-                // Archive observation failures leave the watch bar in its unwatched state.
+                // Archive observation failures leave the archive action available.
             }
         }
     }
@@ -319,10 +488,28 @@ class ThreadViewModel(
         }
 
         viewModelScope.launch {
-            val result = if (forceFresh) {
-                threadRepository.getThreadFresh(boardCode, threadId)
-            } else {
-                threadRepository.getThread(boardCode, threadId)
+            var retryAttempt = 0
+            var result: FetchResult<ChanThread>
+            while (true) {
+                val attemptResult = if (forceFresh || retryAttempt > 0) {
+                    threadRepository.getThreadFresh(boardCode, threadId)
+                } else {
+                    threadRepository.getThread(boardCode, threadId)
+                }
+                if (attemptResult is FetchResult.Failure &&
+                    attemptResult.error.kind == DataErrorKind.NOT_FOUND &&
+                    retryAttempt < NOT_FOUND_RETRY_DELAYS_MILLIS.size &&
+                    hasUnconfirmedPostingForThread()
+                ) {
+                    // Newly posted threads/replies can take a few seconds to become
+                    // readable; keep waiting instead of flashing or sticking on not-found.
+                    _uiState.update { it.copy(error = null, notice = null) }
+                    delay(NOT_FOUND_RETRY_DELAYS_MILLIS[retryAttempt])
+                    retryAttempt++
+                    continue
+                }
+                result = attemptResult
+                break
             }
             when (result) {
                 is FetchResult.Success -> {
@@ -398,7 +585,27 @@ class ThreadViewModel(
         }
     }
 
+    private fun hasUnconfirmedPostingForThread(): Boolean {
+        val normalizedBoard = BoardVisibility.normalizeCode(boardCode)
+        return postingCoordinator.active.value.any {
+            it.boardCode == normalizedBoard &&
+                it.threadId == threadId &&
+                (it.phase == PostingPhase.WAITING || it.phase == PostingPhase.CONFIRMED)
+        }
+    }
+
     companion object {
+        private val NOT_FOUND_RETRY_DELAYS_MILLIS = listOf(
+            1_000L,
+            1_500L,
+            2_000L,
+            2_500L,
+            3_000L,
+            4_000L,
+            5_000L,
+            5_000L,
+        )
+
         fun factory(boardCode: String, threadId: Long): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val application =
@@ -412,6 +619,9 @@ class ThreadViewModel(
                     postingCoordinator = application.container.postingCoordinator,
                     boardCode = boardCode,
                     threadId = threadId,
+                    boardRepository = application.container.boardRepository,
+                    watchRepository = application.container.watchRepository,
+                    watchPreferences = application.container.watchPreferences,
                 )
             }
         }

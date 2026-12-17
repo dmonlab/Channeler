@@ -17,6 +17,11 @@
     <string name="boards_search_placeholder">Search</string>
     <string name="action_clear_search">Clear search</string>
     <string name="boards_filter_all">All</string>
+    <string name="boards_tab_all">All boards</string>
+    <string name="boards_tab_favorites">Favorites</string>
+    <string name="boards_favorites_empty_title">No favorites yet</string>
+    <string name="boards_favorites_empty_message">Tap the star on any board to add it to Favorites.</string>
+    <string name="boards_favorites_browse_all">Browse all boards</string>
     <string name="boards_section_pinned">Pinned</string>
     <string name="boards_section_all">All boards</string>
     <string name="boards_empty_title">No boards found</string>
@@ -168,8 +173,12 @@
 
     <!-- Archives -->
     <string name="archives_empty_title">No archived threads yet</string>
-    <string name="archives_empty_message">Open a thread and tap Watch &amp; archive to keep its posts and media available offline. Watched threads are checked for new replies in the background.</string>
+    <string name="archives_empty_message">Open a thread and choose Archive to keep its posts and media available offline. Archived threads are checked for new replies in the background.</string>
     <string name="archives_summary">%1$d active · %2$d saved</string>
+    <string name="archives_any_network">Any network</string>
+    <string name="archives_settings_compact">%1$s · Auto sync every %2$s</string>
+    <string name="archives_sync_settings_toggle">Toggle archive sync settings</string>
+    <string name="archives_card_menu">Archive options</string>
     <string name="archives_sync_all">Sync all</string>
     <string name="archives_syncing">Syncing…</string>
     <string name="archives_sync_all_progress">Syncing %1$d / %2$d</string>
@@ -206,7 +215,7 @@
     <string name="archives_message_paused">Paused /%1$s/ No.%2$d</string>
     <string name="archives_message_resumed">Resumed /%1$s/ No.%2$d</string>
     <string name="archives_message_unwatched">Removed /%1$s/ No.%2$d from archives</string>
-    <string name="archives_message_not_watched">/%1$s/ No.%2$d is no longer watched</string>
+    <string name="archives_message_not_watched">/%1$s/ No.%2$d is no longer archived</string>
     <string name="archives_message_sync_all_result">Checked %1$d threads · %2$d new posts · %3$d archived (404) · %4$d failed</string>
     <string name="archives_message_nothing_to_sync">No active threads to sync</string>
     <string name="archives_thread_title">Archived /%1$s/ No.%2$d</string>
@@ -217,12 +226,6 @@
     <string name="archives_thread_no_posts">No posts have been saved for this thread yet.</string>
 
     <!-- Thread archiving actions -->
-    <string name="thread_archive_not_watched">Save this thread for offline reading</string>
-    <string name="thread_archive_watching">Watching this thread (%1$s)</string>
-    <string name="thread_archive_watch">Watch &amp; archive</string>
-    <string name="thread_archive_watching_short">Watching</string>
-    <string name="thread_archive_unwatch">Unwatch</string>
-    <string name="thread_archive_sync_now">Sync now</string>
     <string name="thread_archive_added">Archived /%1$s/ No.%2$d · %3$d posts saved</string>
     <string name="thread_archive_removed">Removed /%1$s/ No.%2$d from archives</string>
     <string name="thread_archive_not_found">/%1$s/ No.%2$d wasn\'t found, so it wasn\'t archived</string>
@@ -232,6 +235,25 @@
     <string name="thread_archive_marked_404">Thread is gone (404) — marked Archived (404)</string>
     <string name="thread_archive_not_watched_error">This thread is not archived</string>
     <string name="thread_archive_sync_failed">Couldn\'t sync archive: %1$s</string>
+    <string name="thread_menu">Thread options</string>
+    <string name="thread_post_menu">Post options</string>
+    <string name="catalog_thread_menu">Thread options</string>
+    <string name="thread_status_watching">Watching</string>
+    <string name="thread_status_archived">Archived</string>
+    <string name="thread_action_watch">Watch thread</string>
+    <string name="thread_action_unwatch">Unwatch thread</string>
+    <string name="thread_action_archive">Archive thread</string>
+    <string name="thread_action_unarchive">Unarchive thread</string>
+    <string name="thread_action_sync_watch">Check watch now</string>
+    <string name="thread_action_sync_archive">Sync archive now</string>
+    <string name="thread_action_watch_replies">Watch replies to this post</string>
+    <string name="thread_action_sort">Sort: %1$s</string>
+    <string name="thread_action_direction">Order: %1$s</string>
+    <string name="thread_watch_added">Watching /%1$s/ No.%2$d</string>
+    <string name="thread_watch_removed">Stopped watching /%1$s/ No.%2$d</string>
+    <string name="thread_watch_failed">Couldn\'t update watch: %1$s</string>
+    <string name="thread_watch_replies_added">Watching replies to No.%1$d</string>
+    <string name="thread_watch_ended">Thread is gone (404) — watch ended</string>
     <string name="badge_saved">Saved</string>
 
     <!-- Filters -->
@@ -351,6 +373,23 @@
     <string name="settings_show_nsfw_toggle_on_home_help">Display the NSFW boards switch on the Boards / Home screen.</string>
     <string name="settings_show_nsfw_boards">Show NSFW boards</string>
     <string name="settings_show_nsfw_boards_help">When off, NSFW boards are hidden from the Boards / Home screen and board pickers.</string>
+    <string name="settings_blur_nsfw_media_previews">Blur NSFW media previews</string>
+    <string name="settings_blur_nsfw_media_previews_help">Blur thumbnails and media previews on NSFW boards until you open them.</string>
+    <string name="settings_show_board_categories">Show category tags</string>
+    <string name="settings_show_board_categories_help">Display category filter chips and board category badges on the Boards screen.</string>
+    <string name="settings_board_categories">Board categories</string>
+    <string name="settings_board_categories_summary">%1$d categories · %2$d boards assigned</string>
+    <string name="settings_board_categories_action">Manage</string>
+    <string name="settings_board_categories_dialog_title">Board categories</string>
+    <string name="settings_board_categories_dialog_help">Add or remove category tags and choose which boards belong to each. Each board belongs to one category.</string>
+    <string name="settings_board_categories_add_label">New category</string>
+    <string name="settings_board_categories_add_action">Add</string>
+    <string name="settings_board_categories_reset">Reset to defaults</string>
+    <string name="settings_board_categories_count">%1$d categories</string>
+    <string name="settings_board_categories_empty">No categories yet. Add one to start organizing boards.</string>
+    <string name="settings_board_categories_remove">Remove category</string>
+    <string name="settings_board_categories_boards_help">Choose boards in this category. Turning a board on moves it here from any other category.</string>
+    <string name="settings_board_categories_current">Currently in %1$s</string>
     <string name="settings_manage_boards">Board visibility</string>
     <string name="settings_manage_boards_summary">%1$d of %2$d boards shown</string>
     <string name="settings_manage_boards_action">Manage</string>
@@ -365,7 +404,7 @@
     <string name="settings_download_subfolder">Default folder name</string>
     <string name="settings_download_subfolder_help">Used under Pictures, Movies and Downloads when no custom folder is selected.</string>
     <string name="settings_archive_background_sync">Background sync</string>
-    <string name="settings_archive_background_sync_help">Periodically check watched threads for new replies in the background.</string>
+    <string name="settings_archive_background_sync_help">Periodically check archived threads for new replies in the background.</string>
     <string name="settings_archive_wifi_only">Wi-Fi only</string>
     <string name="settings_archive_wifi_only_help">Only sync archives when connected to an unmetered network.</string>
     <string name="settings_archive_interval_value">Sync interval: %1$d min</string>
@@ -419,7 +458,13 @@
     <string name="watcher_pause">Pause</string>
     <string name="watcher_resume">Resume</string>
     <string name="watcher_remove">Remove</string>
+    <string name="watcher_options">Watch options</string>
+    <string name="watcher_settings_title">Watch settings</string>
+    <string name="watcher_mode_label">Watch mode</string>
+    <string name="watcher_interval_label">Check interval</string>
     <string name="watcher_notifications">Notifications</string>
+    <string name="watcher_notifications_on">Notifications on</string>
+    <string name="watcher_notifications_off">Notifications off</string>
     <string name="watcher_interval_value">Check every %1$d min</string>
     <string name="watcher_syncing">Checking…</string>
     <string name="watcher_checked_new">%1$d new updates</string>
@@ -478,6 +523,11 @@
     <string name="pending_captcha_target">Captcha for /%1$s/</string>
     <string name="pending_captcha_target_thread">Captcha for /%1$s/ #%2$s</string>
     <string name="pending_action_retry">Retry</string>
-    <string name="settings_remember_last_screen">Remember last screen</string>
-    <string name="settings_remember_last_screen_help">Reopen Channeler on the board, thread, or section you were viewing last.</string>
+    <string name="settings_startup_screen">Startup screen</string>
+    <string name="settings_startup_all_boards">All boards</string>
+    <string name="settings_startup_all_boards_help">Always open the complete board list.</string>
+    <string name="settings_startup_favorites">Favorites</string>
+    <string name="settings_startup_favorites_help">Open your starred boards first, falling back to All boards if you have no favorites.</string>
+    <string name="settings_startup_last_page">Last page</string>
+    <string name="settings_startup_last_page_help">Resume the board, thread, or section you were viewing last.</string>
 </resources>

@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,12 +17,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
@@ -60,6 +68,12 @@ fun ThreadPostCard(
     isViewed: Boolean = false,
     isMediaViewed: Boolean = false,
     onReply: (() -> Unit)? = null,
+    blurMediaPreview: Boolean = false,
+    isWatchedThread: Boolean = false,
+    isArchivedThread: Boolean = false,
+    onToggleWatchThread: (() -> Unit)? = null,
+    onToggleArchiveThread: (() -> Unit)? = null,
+    onWatchReplies: (() -> Unit)? = null,
 ) {
     val motion = LocalMotionSpecs.current
     val scheme = MaterialTheme.colorScheme
@@ -217,6 +231,7 @@ fun ThreadPostCard(
                 onClick = { onMediaClick(attachment) },
                 localUri = localMediaUri,
                 isViewed = isMediaViewed,
+                blurPreview = blurMediaPreview,
             )
         }
 
@@ -241,23 +256,97 @@ fun ThreadPostCard(
             )
         }
 
-        if (onReply != null) {
+        val hasOverflowActions = onToggleWatchThread != null ||
+            onToggleArchiveThread != null ||
+            onWatchReplies != null
+        if (onReply != null || hasOverflowActions) {
             Spacer(Modifier.height(2.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.End,
             ) {
-                TextButton(
-                    onClick = onReply,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Create,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.thread_reply))
+                if (onReply != null) {
+                    TextButton(
+                        onClick = onReply,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Create,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.thread_reply))
+                    }
+                }
+                if (hasOverflowActions) {
+                    var menuExpanded by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(
+                            onClick = { menuExpanded = true },
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.MoreVert,
+                                contentDescription = stringResource(R.string.thread_post_menu),
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false },
+                        ) {
+                            if (onToggleWatchThread != null) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(
+                                                if (isWatchedThread) {
+                                                    R.string.thread_action_unwatch
+                                                } else {
+                                                    R.string.thread_action_watch
+                                                },
+                                            ),
+                                        )
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onToggleWatchThread()
+                                    },
+                                )
+                            }
+                            if (onToggleArchiveThread != null) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(
+                                                if (isArchivedThread) {
+                                                    R.string.thread_action_unarchive
+                                                } else {
+                                                    R.string.thread_action_archive
+                                                },
+                                            ),
+                                        )
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onToggleArchiveThread()
+                                    },
+                                )
+                            }
+                            if (onWatchReplies != null) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(stringResource(R.string.thread_action_watch_replies))
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        onWatchReplies()
+                                    },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

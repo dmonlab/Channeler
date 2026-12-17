@@ -4,7 +4,7 @@ Channeler is an open-source Android 4chan client built with Kotlin, Jetpack Comp
 
 <p align="center">
   <strong>Package:</strong> <code>com.dmonlab.channeler</code> ·
-  <strong>Version:</strong> <code>1.3.0</code> (<code>versionCode 12</code>) ·
+  <strong>Version:</strong> <code>1.4.0</code> (<code>versionCode 13</code>) ·
   <strong>License:</strong> GPL-3.0-or-later
 </p>
 
@@ -12,9 +12,11 @@ Channeler is an open-source Android 4chan client built with Kotlin, Jetpack Comp
 
 ### Browsing and reading
 - Material 3 interface with Android 12+ dynamic colours, light/dark/system modes, custom palettes, UI scaling, font scaling and configurable animation speed.
-- Board picker with search, categories, pinned boards, board visibility controls and an optional NSFW filter.
-- Catalog grid/list layouts with quick search and remembered sorting by bump order, last reply, creation date, reply count or image count, in either direction.
-- Thread viewer with OP-pinned reply sorting by post ID or timestamp, greentext, quote links, jump-to-post highlighting, hidden/collapsed filter placeholders and read indicators.
+- Board picker with **All boards** and **Favorites** tabs, search, customizable categories, pinned boards, board visibility controls and an optional NSFW filter.
+- Board categories can be added, removed and reassigned per board from Settings, with a reset-to-defaults action and a global category-tag visibility switch.
+- Catalog grid/list layouts with quick search and unified sort menus for bump order, last reply, creation date, reply count or image count, plus sort direction.
+- Thread viewer with OP-pinned reply sorting by post ID or timestamp through the same compact sort controls, greentext, quote links, jump-to-post highlighting, hidden/collapsed filter placeholders and read indicators.
+- Optional blur for media previews on NSFW boards.
 - Full-screen media viewer for images, GIFs, WebM and MP4 with swipe navigation, pinch-to-zoom and Media3/ExoPlayer playback.
 - Single and batch downloads through MediaStore or a user-selected SAF folder, with progress, cancellation and retry.
 
@@ -24,9 +26,11 @@ Channeler is an open-source Android 4chan client built with Kotlin, Jetpack Comp
 - Filter-aware downloads and presentation-time filtering for archived threads.
 
 ### Thread archival
-- Room-backed archive of watched threads, post snapshots and linked downloaded media.
+- Room-backed archive of threads, post snapshots and linked downloaded media, independent from lightweight watching.
+- Separate Watch and Archive actions on threads, posts and catalog cards, with compact expressive controls and overflow menus.
 - WorkManager background sync (15-minute minimum) with configurable interval, Wi-Fi-only mode, battery/storage constraints and archive limits.
 - Offline archived-thread viewer, paused/404 states and media-vs-text-only archive mode.
+- Archive management cards use compact overflow actions and a collapsible sync-settings header.
 
 ### Posting and captcha
 - Reply and new-thread composer with optional media attachments.
@@ -35,17 +39,20 @@ Channeler is an open-source Android 4chan client built with Kotlin, Jetpack Comp
 - Smooth composer dismissal and app-wide posting status: posting, waiting for refresh confirmation, a non-auto-scrolling **View your post** countdown, and a Pending activity sheet for multiple concurrent statuses.
 - Failed posts preserve their error reason and can be retried directly from the Pending activity sheet without losing the draft.
 - Post-completion inbox receipts when a post finishes while you are viewing another screen.
+- Delayed post/thread confirmation uses backoff polling over roughly a minute, handles transient 404s while 4chan propagates new posts, and records real post IDs instead of placeholder zero values.
 
 ### Lite thread watcher and inbox
 - Independent from the full archive: watches threads without saving full post bodies or downloading media.
 - Per-thread modes: all new posts, direct replies to your recorded posts, or all new posts except your own.
 - Auto-watch settings for created threads and replied-to threads, plus manual thread adding by URL or `board/threadId`.
-- Per-thread interval, notification toggle and pause/resume controls; configurable background checking and notification master switch.
+- Watch replies to a specific post from any post/reply menu.
+- Per-thread settings in a compact sheet, with check/pause/remove in an overflow menu and background checking/notification master switches.
 - Inbox grouped into **Your posts** and **Watched threads**, with unread state, deep links and Android notifications.
 
 ### Settings and developer tools
 - Download folder, archive, watcher, notification and appearance controls.
-- **Remember last screen**: optionally restores the last board, thread or section on cold launch with a natural back stack.
+- **Startup screen** selector: choose **All boards**, **Favorites** (falls back to All boards when no favorites are pinned), or **Last page** restoration.
+- Board category management, NSFW preview blur, and per-section controls with reset-to-defaults support.
 - **Developer settings → Debug Board**: adds a local `/dbg/` board with placeholder threads where posting and replies work without network, captcha or Pass. The board disappears when disabled.
 
 ## Requirements
@@ -148,7 +155,7 @@ The primary verification command is:
 gradle :app:testDebugUnitTest :app:assembleDebug
 ```
 
-Unit tests cover comment/response parsing, mappers, rate limiting, repositories, media downloads, filters, archive syncing, settings, sorting, posting/retry coordination, captcha queues and timers, watcher input/scheduling, and pending-status behavior.
+Unit tests cover comment/response parsing, mappers, rate limiting, repositories, media downloads, filters, archive syncing, settings/category customization, startup screen migration, sorting, posting/retry coordination and delayed confirmation, captcha queues and timers, watcher input/scheduling, and pending-status behavior.
 
 Manual checks worth repeating after changes:
 
@@ -157,7 +164,7 @@ Manual checks worth repeating after changes:
 3. Trigger a captcha cooldown, minimize it, browse elsewhere, confirm the timer and ready prompt, and solve/finish the post.
 4. Queue multiple pending items and verify the Pending activity sheet, retry of a failed post, and non-overlapping status pill placement.
 5. Test archive sync, lite watcher modes/inbox items, manual thread add, and offline archived-thread viewing.
-6. Toggle **Remember last screen**, close and reopen the app on a board and a thread, and confirm back-stack behavior.
+6. Change **Startup screen** between Favorites, All boards, and Last page, close and reopen the app, and confirm default-tab/fallback and back-stack behavior.
 
 ## License
 

@@ -30,6 +30,12 @@ class SharedPreferencesAppSettingsRepositoryTest {
         repository.setVideoMutedByDefault(false)
         repository.setShowNsfwToggleOnHome(false)
         repository.setShowNsfwBoards(false)
+        repository.setBlurNsfwMediaPreviews(false)
+        repository.setBoardCategoriesEnabled(false)
+        repository.setStartupScreen(StartupScreen.LAST_PAGE)
+        repository.setCustomBoardCategories(
+            listOf(BoardCategory("Favorites", setOf(" /G/ ", "pol"))),
+        )
         repository.setHiddenBoardCodes(setOf(" /G/ ", "pol"))
         repository.setPinnedBoardCodes(setOf(" /G/ ", "pol"))
         repository.setDownloadSubfolder("My Folder")
@@ -46,6 +52,13 @@ class SharedPreferencesAppSettingsRepositoryTest {
         assertFalse(live.videoMutedByDefault)
         assertFalse(live.showNsfwToggleOnHome)
         assertFalse(live.showNsfwBoards)
+        assertFalse(live.blurNsfwMediaPreviews)
+        assertFalse(live.boardCategoriesEnabled)
+        assertEquals(StartupScreen.LAST_PAGE, live.startupScreen)
+        assertEquals(
+            listOf(BoardCategory("Favorites", setOf("g", "pol"))),
+            live.customBoardCategories,
+        )
         assertEquals(setOf("g", "pol"), live.hiddenBoardCodes)
         assertEquals(setOf("g", "pol"), live.pinnedBoardCodes)
         assertEquals("My Folder", live.downloadSubfolder)
@@ -54,6 +67,23 @@ class SharedPreferencesAppSettingsRepositoryTest {
         // A second repository over the same store simulates an app restart.
         val restarted = SharedPreferencesAppSettingsRepository(store).settings.value
         assertEquals(live, restarted)
+    }
+
+    @Test
+    fun customBoardCategoriesCanBeResetToDefaults() {
+        val store = InMemorySettingsKeyValueStore()
+        val repository = SharedPreferencesAppSettingsRepository(store)
+        assertNull(repository.settings.value.customBoardCategories)
+
+        repository.setCustomBoardCategories(listOf(BoardCategory("Favorites", setOf("g"))))
+        assertEquals(
+            listOf(BoardCategory("Favorites", setOf("g"))),
+            repository.settings.value.customBoardCategories,
+        )
+
+        repository.resetBoardCategories()
+        assertNull(repository.settings.value.customBoardCategories)
+        assertNull(store.getString("custom_board_categories"))
     }
 
     @Test
@@ -146,6 +176,29 @@ class SharedPreferencesAppSettingsRepositoryTest {
         assertNull(repository.settings.value.downloadTreeUri)
         assertFalse(repository.settings.value.hasCustomDownloadFolder)
         assertNull(store.getString("download_tree_uri"))
+    }
+
+    @Test
+    fun legacyRememberLastScreenMigratesToStartupScreen() {
+        val legacyTrue = InMemorySettingsKeyValueStore().apply {
+            putBoolean("remember_last_screen", true)
+        }
+        assertEquals(
+            StartupScreen.LAST_PAGE,
+            SharedPreferencesAppSettingsRepository(legacyTrue).settings.value.startupScreen,
+        )
+
+        val legacyFalse = InMemorySettingsKeyValueStore().apply {
+            putBoolean("remember_last_screen", false)
+        }
+        assertEquals(
+            StartupScreen.FAVORITES,
+            SharedPreferencesAppSettingsRepository(legacyFalse).settings.value.startupScreen,
+        )
+
+        val repository = SharedPreferencesAppSettingsRepository(InMemorySettingsKeyValueStore())
+        repository.setStartupScreen(StartupScreen.ALL_BOARDS)
+        assertEquals(StartupScreen.ALL_BOARDS, repository.settings.value.startupScreen)
     }
 
     @Test

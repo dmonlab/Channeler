@@ -6,12 +6,22 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.dmonlab.channeler.ChannelerApplication
+import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.model.DataErrorKind
 import com.dmonlab.channeler.data.model.FetchResult
 import com.dmonlab.channeler.data.reading.ReadingHistoryRepository
+import com.dmonlab.channeler.data.repository.ArchiveRepository
+import com.dmonlab.channeler.data.repository.ArchiveSyncResult
+import com.dmonlab.channeler.data.repository.BoardRepository
 import com.dmonlab.channeler.data.repository.CatalogRepository
 import com.dmonlab.channeler.data.repository.FilterRuleRepository
 import com.dmonlab.channeler.data.settings.AppSettingsRepository
+import com.dmonlab.channeler.data.settings.BoardVisibility
+import com.dmonlab.channeler.data.watch.DEFAULT_WATCH_INTERVAL_MINUTES
+import com.dmonlab.channeler.data.watch.WatchMode
+import com.dmonlab.channeler.data.watch.WatchPreferences
+import com.dmonlab.channeler.data.watch.WatchRepository
+import com.dmonlab.channeler.ui.archives.ArchivesMessage
 import com.dmonlab.channeler.ui.components.UiNotice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +36,10 @@ class CatalogViewModel(
     private val readingHistoryRepository: ReadingHistoryRepository,
     private val settingsRepository: AppSettingsRepository,
     private val boardCode: String,
+    private val boardRepository: BoardRepository? = null,
+    private val watchRepository: WatchRepository? = null,
+    private val archiveRepository: ArchiveRepository? = null,
+    private val watchPreferences: WatchPreferences? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -40,7 +54,145 @@ class CatalogViewModel(
     init {
         observeFilterRules()
         observeViewedThreads()
+        observeBoardNsfw()
+        observeWatchAndArchive()
         loadCatalog(isRefresh = false)
+    }
+
+    fun onActionMessageShown() {
+        _uiState.update { it.copy(actionMessage = null) }
+    }
+
+    fun toggleWatch(threadId: Long) {
+        val repository = watchRepository ?: return
+        val key = ReadingHistoryRepository.threadKey(boardCode, threadId)
+        val wasWatched = key in _uiState.value.watchedThreadKeys
+        viewModelScope.launch {
+            val message = try {
+                if (wasWatched) {
+                    repository.removeThread(boardCode, threadId)
+                    ArchivesMessage(R.string.thread_watch_removed, listOf(boardCode, threadId))
+                } else {
+                    repository.addManualWatch(
+                        boardCode = boardCode,
+                        threadId = threadId,
+                        mode = watchPreferences?.manualWatchMode?.value ?: WatchMode.ALL_POSTS,
+                        intervalMinutes = watchPreferences?.checkIntervalMinutes?.value
+                            ?: DEFAULT_WATCH_INTERVAL_MINUTES,
+                        notificationsEnabled = watchPreferences?.notificationsEnabled?.value ?: true,
+                    )
+                    ArchivesMessage(R.string.thread_watch_added, listOf(boardCode, threadId))
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                ArchivesMessage(R.string.thread_watch_failed, listOf(error.message.orEmpty()))
+            }
+            _uiState.update { it.copy(actionMessage = message) }
+        }
+    }
+
+    fun toggleArchive(threadId: Long) {
+        val repository = archiveRepository ?: return
+        val key = ReadingHistoryRepository.threadKey(boardCode, threadId)
+        val wasArchived = key in _uiState.value.archivedThreadKeys
+        viewModelScope.launch {
+            val message = try {
+                if (wasArchived) {
+                    repository.unwatchThread(boardCode, threadId)
+                    ArchivesMessage(R.string.thread_archive_removed, listOf(boardCode, threadId))
+                } else {
+                    when (val result = repository.watchThread(boardCode, threadId)) {
+                        is ArchiveSyncResult.Success -> ArchivesMessage(
+                            R.string.thread_archive_added,
+                            listOf(boardCode, threadId, result.addedPosts),
+                        )
+
+                        is ArchiveSyncResult.NotFound -> ArchivesMessage(
+                            R.string.thread_archive_not_found,
+                            listOf(boardCode, threadId),
+                        )
+
+                        is ArchiveSyncResult.NotWatched -> ArchivesMessage(
+                            R.string.thread_archive_not_watched_error,
+                        )
+
+                        is ArchiveSyncResult.Failure -> ArchivesMessage(
+                            R.string.thread_archive_failed,
+                            listOf(result.error.message),
+                        )
+                    }
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                ArchivesMessage(R.string.thread_archive_failed, listOf(error.message.orEmpty()))
+            }
+            _uiState.update { it.copy(actionMessage = message) }
+        }
+    }
+
+    private fun observeWatchAndArchive() {
+        watchRepository?.let { repository ->
+            viewModelScope.launch {
+                try {
+                    repository.threads.collect { threads ->
+                        _uiState.update { state ->
+                            state.copy(
+                                watchedThreadKeys = threads.map { thread ->
+                                    ReadingHistoryRepository.threadKey(
+                                        thread.boardCode,
+                                        thread.threadId,
+                                    )
+                                }.toSet(),
+                            )
+                        }
+                    }
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (_: Exception) {
+                    // Watch-state observation failures leave the menu usable.
+                }
+            }
+        }
+        archiveRepository?.let { repository ->
+            viewModelScope.launch {
+                try {
+                    repository.threads.collect { threads ->
+                        _uiState.update { state ->
+                            state.copy(
+                                archivedThreadKeys = threads.map { thread ->
+                                    ReadingHistoryRepository.threadKey(
+                                        thread.boardCode,
+                                        thread.threadId,
+                                    )
+                                }.toSet(),
+                            )
+                        }
+                    }
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (_: Exception) {
+                    // Archive-state observation failures leave the menu usable.
+                }
+            }
+        }
+    }
+
+    private fun observeBoardNsfw() {
+        val repository = boardRepository ?: return
+        viewModelScope.launch {
+            try {
+                repository.boards.collect { boards ->
+                    val isNsfw = BoardVisibility.isNsfwBoard(boards, boardCode)
+                    _uiState.update { it.copy(isNsfwBoard = isNsfw) }
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                // Unknown NSFW state leaves previews unblurred.
+            }
+        }
     }
 
     private fun observeViewedThreads() {
@@ -215,6 +367,10 @@ class CatalogViewModel(
                     readingHistoryRepository = application.container.readingHistoryRepository,
                     settingsRepository = application.container.settingsRepository,
                     boardCode = boardCode,
+                    boardRepository = application.container.boardRepository,
+                    watchRepository = application.container.watchRepository,
+                    archiveRepository = application.container.archiveRepository,
+                    watchPreferences = application.container.watchPreferences,
                 )
             }
         }

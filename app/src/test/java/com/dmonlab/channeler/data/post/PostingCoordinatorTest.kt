@@ -61,9 +61,27 @@ class PostingCoordinatorTest {
         override suspend fun clearAll() = Unit
     }
 
-    private class FakeThreadRepository(private val posts: List<Post>) : ThreadRepository {
+    private class FakeThreadRepository(
+        private val posts: List<Post>,
+        var notFoundResponses: Int = 0,
+    ) : ThreadRepository {
+        var freshCalls = 0
         override suspend fun getThread(boardCode: String, threadId: Long): FetchResult<ChanThread> =
-            FetchResult.Success(
+            getThreadFresh(boardCode, threadId)
+
+        override suspend fun getThreadFresh(boardCode: String, threadId: Long): FetchResult<ChanThread> {
+            freshCalls++
+            if (notFoundResponses > 0) {
+                notFoundResponses--
+                return FetchResult.Failure(
+                    com.dmonlab.channeler.data.model.DataError(
+                        kind = com.dmonlab.channeler.data.model.DataErrorKind.NOT_FOUND,
+                        message = "not yet",
+                        httpCode = 404,
+                    ),
+                )
+            }
+            return FetchResult.Success(
                 ChanThread(
                     boardCode = boardCode,
                     threadId = threadId,
@@ -71,6 +89,7 @@ class PostingCoordinatorTest {
                     replies = posts.drop(1),
                 ),
             )
+        }
     }
 
     private fun post(id: Long) = Post(
@@ -120,6 +139,85 @@ class PostingCoordinatorTest {
 
         assertEquals(PostingPhase.WAITING, coordinator.active.value.single().phase)
         assertFalse(coordinator.active.value.isEmpty())
+    }
+
+    @Test
+    fun slowPropagationEventuallyConfirmsAfterSeveralNotFoundResponses() = runTest {
+        val watch = FakeWatchRepository()
+        val threads = FakeThreadRepository(listOf(post(1L), post(100L)), notFoundResponses = 5)
+        val coordinator = PostingCoordinator(threads, watch, this)
+        coordinator.setVisibleThread("g", 42L)
+        val id = coordinator.beginPosting("g", isNewThread = false, excerpt = "hello")
+        coordinator.accepted(id, "g", 42L, 100L, "hello")
+        advanceUntilIdle()
+
+        assertEquals(PostingPhase.CONFIRMED, coordinator.active.value.single().phase)
+        assertEquals(6, threads.freshCalls)
+    }
+
+    @Test
+    fun checkNowRestartsBackgroundConfirmationWhenStillNotVisible() = runTest {
+        val watch = FakeWatchRepository()
+        val threads = FakeThreadRepository(listOf(post(1L), post(100L)), notFoundResponses = 20)
+        val coordinator = PostingCoordinator(
+            threadRepository = threads,
+            watchRepository = watch,
+            scope = this,
+            confirmationDelaysMillis = listOf(100L),
+        )
+        coordinator.setVisibleThread("g", 42L)
+        val id = coordinator.beginPosting("g", isNewThread = false, excerpt = "hello")
+        coordinator.accepted(id, "g", 42L, 100L, "hello")
+        advanceUntilIdle()
+        assertEquals(PostingPhase.WAITING, coordinator.active.value.single().phase)
+
+        threads.notFoundResponses = 1
+        coordinator.checkNow(id)
+        advanceUntilIdle()
+        assertEquals(PostingPhase.CONFIRMED, coordinator.active.value.single().phase)
+    }
+
+    @Test
+    fun newThreadWithMissingPostIdFallsBackToThreadIdInsteadOfRecordingZero() = runTest {
+        val watch = FakeWatchRepository()
+        val coordinator = PostingCoordinator(
+            FakeThreadRepository(listOf(post(42L), post(100L))),
+            watch,
+            this,
+        )
+        val id = coordinator.beginPosting("g", isNewThread = true, excerpt = "hello")
+        coordinator.accepted(id, "g", 42L, postId = 0L, excerpt = "hello")
+
+        val waiting = coordinator.active.value.single()
+        assertEquals(42L, waiting.postId)
+        advanceUntilIdle()
+        assertEquals(PostingPhase.CONFIRMED, coordinator.active.value.single().phase)
+        assertEquals(listOf(42L), watch.ownPosts)
+        assertFalse(0L in watch.ownPosts)
+    }
+
+    @Test
+    fun replyWithMissingPostIdDefersOwnPostUntilConfirmationFindsRealPost() = runTest {
+        val watch = FakeWatchRepository()
+        val coordinator = PostingCoordinator(
+            FakeThreadRepository(listOf(post(42L), post(100L))),
+            watch,
+            this,
+        )
+        coordinator.setVisibleThread("g", 42L)
+        val id = coordinator.beginPosting("g", isNewThread = false, excerpt = "", threadId = 42L)
+        coordinator.accepted(id, "g", 42L, postId = 0L, excerpt = "")
+
+        val waiting = coordinator.active.value.single()
+        assertNull(waiting.postId)
+        assertTrue(watch.ownPosts.isEmpty())
+
+        advanceUntilIdle()
+        val confirmed = coordinator.active.value.single()
+        assertEquals(PostingPhase.CONFIRMED, confirmed.phase)
+        assertEquals(100L, confirmed.postId)
+        assertEquals(listOf(100L), watch.ownPosts)
+        assertFalse(0L in watch.ownPosts)
     }
 
     @Test
