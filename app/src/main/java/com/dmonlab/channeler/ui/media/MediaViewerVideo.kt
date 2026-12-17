@@ -2,6 +2,7 @@ package com.dmonlab.channeler.ui.media
 
 import android.view.TextureView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -42,8 +43,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
@@ -61,6 +64,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.dmonlab.channeler.R
@@ -90,6 +94,11 @@ fun MediaVideoPage(
     controlsVisible: Boolean = true,
     onToggleControls: () -> Unit = {},
 ) {
+    val zoomState = rememberMediaZoomState(item.playbackUrl)
+    // Reset zoom/pan when leaving the active page or returning to it.
+    LaunchedEffect(isActive) {
+        zoomState.reset()
+    }
     if (!isActive) {
         InactiveVideoPlaceholder(item = item, modifier = modifier)
         return
@@ -101,6 +110,7 @@ fun MediaVideoPage(
         onToggleMute = onToggleMute,
         controlsVisible = controlsVisible,
         onToggleControls = onToggleControls,
+        zoomState = zoomState,
         modifier = modifier,
     )
 }
@@ -168,15 +178,23 @@ private fun VideoPlayerContent(
     onToggleMute: () -> Unit,
     controlsVisible: Boolean,
     onToggleControls: () -> Unit,
+    zoomState: MediaZoomState,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val source = item.playbackUrl
+    val thumbnailSource = item.thumbnailUrl
     val motion = LocalMotionSpecs.current
     val styles = LocalAppTextStyles.current
     val currentOnToggleControls by rememberUpdatedState(onToggleControls)
     val currentControlsVisible by rememberUpdatedState(controlsVisible)
+    val thumbnailRequest = remember(context, thumbnailSource) {
+        ImageRequest.Builder(context)
+            .data(thumbnailSource)
+            .crossfade(true)
+            .build()
+    }
 
     val exoPlayer = remember(source) {
         ExoPlayer.Builder(context).build().apply {
@@ -207,7 +225,10 @@ private fun VideoPlayerContent(
     var isScrubbing by remember(source) { mutableStateOf(false) }
     var scrubPositionMs by remember(source) { mutableStateOf(0L) }
     var wasPlayingBeforeStop by remember(source) { mutableStateOf(false) }
-    var videoAspectRatio by remember(source) { mutableStateOf(16f / 9f) }
+    var hasRenderedFirstFrame by remember(source) { mutableStateOf(false) }
+    var videoAspectRatio by remember(source) {
+        mutableStateOf(mediaAspectRatio(item, fallback = 16f / 9f))
+    }
 
     // Release the player as soon as this page leaves composition (swipe, dismiss, exit).
     DisposableEffect(exoPlayer) {
@@ -229,6 +250,10 @@ private fun VideoPlayerContent(
                         durationMs = duration
                     }
                 }
+            }
+
+            override fun onRenderedFirstFrame() {
+                hasRenderedFirstFrame = true
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -306,10 +331,14 @@ private fun VideoPlayerContent(
     }
 
     Box(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .clipToBounds(),
     ) {
         BoxWithConstraints(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .onSizeChanged { zoomState.onContainerSizeChanged(it) },
             contentAlignment = Alignment.Center,
         ) {
             val containerWidth = maxWidth
@@ -328,58 +357,99 @@ private fun VideoPlayerContent(
                 videoHeight = containerHeight
                 videoWidth = containerHeight * videoAspectRatio
             }
-            AndroidView(
-                factory = { androidContext ->
-                    TextureView(androidContext).also { textureView ->
-                        exoPlayer.setVideoTextureView(textureView)
-                        textureView.setOnClickListener { currentOnToggleControls() }
+            // Both the TextureView and the loading thumbnail share this transform, so
+            // gesture zoom/pan never changes bounds or jumps between preview and video.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .mediaZoomTransform(zoomState),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier.size(videoWidth, videoHeight),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AndroidView(
+                        factory = { androidContext ->
+                            TextureView(androidContext).also { textureView ->
+                                exoPlayer.setVideoTextureView(textureView)
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    // Low-res thread thumbnail fills the video's bounds while ExoPlayer
+                    // prepares/buffers, then fades away once the first frame is rendered.
+                    AnimatedVisibility(
+                        visible = !hasRenderedFirstFrame,
+                        enter = EnterTransition.None,
+                        exit = fadeOut(motion.fade()),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        AsyncImage(
+                            model = thumbnailRequest,
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
-                },
-                update = { textureView ->
-                    // Keep the tap handler current so taps toggle overlay visibility.
-                    textureView.setOnClickListener { currentOnToggleControls() }
-                },
-                modifier = Modifier.size(videoWidth, videoHeight),
-            )
+                }
+            }
         }
+        // Transparent gesture surface above the AndroidView (so Compose reliably receives
+        // touches) but below the controls/error UI, which stay unzoomed and tappable.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .mediaZoomGestures(
+                    state = zoomState,
+                    gestureKey = source,
+                    onTap = { currentOnToggleControls() },
+                ),
+        )
 
         val error = playerError
         if (error != null) {
-            Column(
+            Box(
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .windowInsetsPadding(mediaViewerSafeInsets())
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Warning,
-                    contentDescription = null,
-                    tint = Color.White,
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.media_viewer_video_error_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = stringResource(
-                        R.string.media_viewer_video_error_message,
-                        error.errorCodeName,
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(8.dp))
-                TextButton(onClick = { retryPlayback() }) {
-                    Text(
-                        text = stringResource(R.string.action_retry),
-                        color = Color.White,
+                Column(
+                    modifier = Modifier
+                        .windowInsetsPadding(mediaViewerSafeInsets())
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Warning,
+                        contentDescription = null,
+                        tint = Color.White,
                     )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.media_viewer_video_error_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(
+                            R.string.media_viewer_video_error_message,
+                            error.errorCodeName,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(onClick = { retryPlayback() }) {
+                        Text(
+                            text = stringResource(R.string.action_retry),
+                            color = Color.White,
+                        )
+                    }
                 }
             }
         } else if (playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE) {
@@ -536,4 +606,14 @@ private fun VideoPlayerContent(
             }
         }
     }
+}
+
+/** Aspect ratio from attachment metadata so preview/video bounds match before decoding. */
+private fun mediaAspectRatio(item: ThreadMediaItem, fallback: Float): Float {
+    val attachment = item.attachment
+    val width = attachment.width ?: attachment.thumbnailWidth
+    val height = attachment.height ?: attachment.thumbnailHeight
+    if (width == null || height == null || width <= 0 || height <= 0) return fallback
+    val ratio = width.toFloat() / height.toFloat()
+    return if (ratio.isFinite() && ratio > 0f) ratio else fallback
 }
