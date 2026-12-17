@@ -1,9 +1,8 @@
 Channeler 1.4.0 release.
 
-• New Boards home with All boards and Favorites tabs, plus a Startup screen selector (All boards / Favorites / Last page).
-• Add, remove, and reassign board categories from Settings with reset-to-defaults support.
+• New Boards home with All boards and Favorites tabs and a Startup screen selector (All boards / Favorites / Last page).
+• Add, remove and reassign board categories from Settings with reset-to-defaults.
 • Optional NSFW media preview blur.
-• Separate Watch and Archive actions on threads, posts, and catalog cards with compact expressive controls and unified sort menus.
-• Watch replies to individual posts; cleaner Watcher, Archive, and Catalog cards with overflow menus.
-• More reliable posting confirmation for delayed threads/replies and correct own-post IDs.
-• Redesigned thread actions below the top bar with circular Watch/Archive chips and a shared Sort pill.
+• Separate Watch and Archive actions on threads, posts and catalog cards.
+• Watch replies to individual posts plus overflow menus for Watcher, Archive and Catalog cards.
+• More reliable posting confirmation and correct own-post IDs.

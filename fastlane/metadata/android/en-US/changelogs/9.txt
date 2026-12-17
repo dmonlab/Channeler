@@ -1,6 +1,6 @@
 Channeler 1.1.3 release.
 
-• Lower-profile top app bar across all screens, still clear of status bars and display cutouts in portrait and landscape and robust at large UI/font scales.
-• Pinch-to-zoom, panning and double-tap zoom/reset now work on videos as well as images in the full-screen media viewer.
-• Zoom/pan resets when swiping away from or returning to a media page, and unzoomed horizontal swipes still move between attachments.
-• Video controls remain unzoomed and accessible; loading thumbnail previews share the same bounds and zoom transform as the full-resolution media.
+• Lower-profile top app bar clear of status bars and display cutouts in portrait and landscape, including large UI/font scales.
+• Pinch-to-zoom, panning and double-tap zoom/reset now work on videos as well as images.
+• Zoom and pan reset when swiping between media pages; unzoomed horizontal swipes still navigate.
+• Video controls stay unzoomed and accessible; thumbnails share bounds and zoom with full-resolution media.

@@ -129,6 +129,12 @@ are committed. Never move a release tag or overwrite published release assets.
 To reproduce the release locally, check out the tagged commit in a clean tree,
 restore the same keystore, and run `./gradlew :app:testDebugUnitTest :app:assembleRelease`.
 
+Fastlane text limits, changelog limits and listing graphics can be checked with:
+
+```bash
+python3 scripts/check_fastlane_metadata.py
+```
+
 ## Architecture
 
 ```text

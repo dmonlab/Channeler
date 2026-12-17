@@ -14,4 +14,8 @@ Features:
 • Lite thread watcher and inbox with per-thread modes, configurable intervals, watch replies to a specific post, manual adding and notifications.
 • Startup screen selector (Boards, Pinned, or Last page), remembered sorting, and a Developer settings Debug Board for local posting tests.
 
+Channeler can display NSFW boards and media. NSFW boards are hidden when the optional NSFW toggle is off, and previews on NSFW boards can be blurred until opened.
+
 Channeler stores filters, settings and optional archived threads locally on your device. There are no accounts, ads, analytics or tracking libraries.
+
+Channeler is an unofficial client and is not affiliated with 4chan. It connects to third-party 4chan services (a.4cdn.org, i.4cdn.org, sys.4chan.org and s.4cdn.org) and uses 4chan's captcha system when posting; those services are outside this app's control.

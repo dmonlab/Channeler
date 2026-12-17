@@ -68,6 +68,8 @@ jobs:
             exit 1
           fi
 
+          python3 scripts/check_fastlane_metadata.py
+
           echo "VERSION_NAME=$version_name" >> "$GITHUB_ENV"
           echo "VERSION_CODE=$declared_code" >> "$GITHUB_ENV"
           echo "Validated $tag (versionName=$version_name, versionCode=$declared_code, changelog=$changelog_length chars)"

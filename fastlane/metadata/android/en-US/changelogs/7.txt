@@ -1,7 +1,7 @@
 Channeler 1.1.1 release.
 
-• Persistent, stable top app bar with consistent insets across Boards, Archives, Settings and other screens.
-• Fixed choppy route transitions and the top-slide/snap glitch when opening Archives and Settings; transitions now fade smoothly and respect animation on/off and speed settings without blur.
+• Stable top app bar with consistent insets across Boards, Archives, Settings and other screens.
+• Smoother route transitions and fade animations that respect animation on/off and speed settings.
 • Boards home now includes pinned boards and direct Archives/Settings actions.
-• Settings and Archives open with lightweight initial state and smoother list composition.
-• Preserved filters, archives, media viewer/downloads, reading history and all existing features.
+• Settings and Archives open faster with lighter initial state and list composition.
+• Preserved filters, archives, media viewer/downloads, reading history and existing features.
