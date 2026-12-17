@@ -3,6 +3,7 @@ package com.dmonlab.channeler.ui.boards
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -312,6 +313,26 @@ private fun CategoryChips(
     }
 }
 
+/** Flat lazy-list row model so pinned and unpinned boards share one key space. */
+private sealed interface BoardsListEntry {
+    val key: String
+
+    data class Header(
+        override val key: String,
+        val title: String,
+        val count: Int,
+    ) : BoardsListEntry
+
+    data class BoardRow(
+        val board: Board,
+    ) : BoardsListEntry {
+        // The key depends only on the board code, so pinning/unpinning moves the same
+        // keyed item between the pinned and all-boards sections instead of recreating it.
+        override val key: String = "board_${board.code}"
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BoardsList(
     uiState: BoardsUiState,
@@ -322,6 +343,31 @@ private fun BoardsList(
     val pinnedBoards = uiState.pinnedBoards
     val unpinnedBoards = uiState.unpinnedBoards
     val chrome = LocalShellChromeInsets.current
+    val pinnedLabel = stringResource(R.string.boards_section_pinned)
+    val allBoardsLabel = stringResource(R.string.boards_section_all)
+    val motion = LocalMotionSpecs.current
+    val entries = buildList {
+        if (pinnedBoards.isNotEmpty()) {
+            add(
+                BoardsListEntry.Header(
+                    key = "header_pinned",
+                    title = pinnedLabel,
+                    count = pinnedBoards.size,
+                ),
+            )
+            pinnedBoards.forEach { board -> add(BoardsListEntry.BoardRow(board)) }
+        }
+        if (unpinnedBoards.isNotEmpty()) {
+            add(
+                BoardsListEntry.Header(
+                    key = "header_all",
+                    title = uiState.selectedCategory ?: allBoardsLabel,
+                    count = unpinnedBoards.size,
+                ),
+            )
+            unpinnedBoards.forEach { board -> add(BoardsListEntry.BoardRow(board)) }
+        }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -333,42 +379,37 @@ private fun BoardsList(
         ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (pinnedBoards.isNotEmpty()) {
-            item(key = "header_pinned") {
-                SectionHeader(
-                    title = stringResource(R.string.boards_section_pinned),
-                    count = pinnedBoards.size,
-                )
-            }
-            items(
-                items = pinnedBoards,
-                key = { board -> "pinned_${board.code}" },
-            ) { board ->
-                BoardCard(
-                    board = board,
-                    onTogglePin = { onTogglePin(board.code) },
-                    onClick = { onBoardClick(board.code) },
-                )
-            }
-        }
+        items(
+            items = entries,
+            key = { entry -> entry.key },
+            contentType = { entry ->
+                when (entry) {
+                    is BoardsListEntry.Header -> "header"
+                    is BoardsListEntry.BoardRow -> "board"
+                }
+            },
+        ) { entry ->
+            val placementModifier = Modifier.animateItemPlacement(
+                animationSpec = motion.emphasized(),
+            )
+            when (entry) {
+                is BoardsListEntry.Header -> {
+                    SectionHeader(
+                        title = entry.title,
+                        count = entry.count,
+                        modifier = placementModifier,
+                    )
+                }
 
-        if (unpinnedBoards.isNotEmpty()) {
-            item(key = "header_all") {
-                SectionHeader(
-                    title = uiState.selectedCategory
-                        ?: stringResource(R.string.boards_section_all),
-                    count = unpinnedBoards.size,
-                )
-            }
-            items(
-                items = unpinnedBoards,
-                key = { board -> "board_${board.code}" },
-            ) { board ->
-                BoardCard(
-                    board = board,
-                    onTogglePin = { onTogglePin(board.code) },
-                    onClick = { onBoardClick(board.code) },
-                )
+                is BoardsListEntry.BoardRow -> {
+                    val board = entry.board
+                    BoardCard(
+                        board = board,
+                        onTogglePin = { onTogglePin(board.code) },
+                        onClick = { onBoardClick(board.code) },
+                        modifier = placementModifier,
+                    )
+                }
             }
         }
     }

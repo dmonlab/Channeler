@@ -1,0 +1,5 @@
+Channeler 1.1.2 release.
+
+• Smooth Boards animations: pinning or unpinning a board now glides it between the Pinned and All Boards sections instead of vanishing abruptly.
+• Stable board row keys across sections, plus animated section headers.
+• Board move animations respect the app's animation on/off toggle and animation speed setting.
