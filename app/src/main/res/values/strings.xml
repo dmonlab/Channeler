@@ -82,6 +82,34 @@
     <string name="thread_filter_banner">%1$d hidden · %2$d collapsed by filters</string>
     <string name="thread_filter_revealed">Revealed</string>
     <string name="thread_filter_highlighted">Filter: %1$s</string>
+    <string name="thread_reply">Reply</string>
+
+    <!-- Post composer -->
+    <string name="catalog_new_thread">New thread</string>
+    <string name="composer_reply_title">Reply to /%1$s/ No.%2$d</string>
+    <string name="composer_new_thread_title">New thread on /%1$s/</string>
+    <string name="composer_auth_pass">4chan Pass</string>
+    <string name="composer_auth_captcha">Captcha required</string>
+    <string name="composer_auth_expired">Captcha required · Pass expired</string>
+    <string name="composer_identity_toggle_show">Add name</string>
+    <string name="composer_identity_toggle_hide">Hide name</string>
+    <string name="composer_name_label">Name</string>
+    <string name="composer_subject_label">Subject</string>
+    <string name="composer_comment_label">Comment</string>
+    <string name="composer_comment_placeholder_reply">Write your reply…</string>
+    <string name="composer_comment_placeholder_thread">Start a new thread…</string>
+    <string name="composer_attach">Attach file</string>
+    <string name="composer_remove_attachment">Remove</string>
+    <string name="composer_cancel">Cancel</string>
+    <string name="composer_submit_reply">Post reply</string>
+    <string name="composer_submit_thread">Create thread</string>
+    <string name="composer_submitting">Posting…</string>
+    <string name="composer_retry_in">Retry in %1$ds</string>
+    <string name="composer_cooldown">Flood limit — retry in %1$ds</string>
+    <string name="composer_error_banned">You are banned from posting on this board.</string>
+    <string name="composer_error_rejected">Post rejected: %1$s</string>
+    <string name="composer_error_auth_expired">Your 4chan Pass expired. Sign in from Settings or post with a captcha.</string>
+    <string name="composer_error_network">Couldn\'t post: %1$s</string>
 
     <!-- Badges -->
     <string name="badge_sticky">Sticky</string>
@@ -275,6 +303,22 @@
     <string name="settings_section_motion_effects">Motion &amp; animation</string>
     <string name="settings_section_media_playback">Media &amp; playback</string>
     <string name="settings_section_filters">Content filters</string>
+    <string name="settings_section_pass">4chan Pass</string>
+    <string name="settings_pass_status_signed_out">Not signed in</string>
+    <string name="settings_pass_status_active">Signed in · expires %1$s</string>
+    <string name="settings_pass_status_expired">Session expired</string>
+    <string name="settings_pass_help">Sign in to post without captchas. Channeler stores only the encrypted session cookie, never your token or PIN.</string>
+    <string name="settings_pass_token_label">Pass token</string>
+    <string name="settings_pass_pin_label">PIN</string>
+    <string name="settings_pass_sign_in">Sign in</string>
+    <string name="settings_pass_sign_out">Sign out</string>
+    <string name="settings_pass_credentials_help">Your token and PIN are sent only to 4chan while signing in.</string>
+    <string name="settings_pass_error_missing">Enter both your 4chan Pass token and PIN.</string>
+    <string name="settings_pass_error_invalid">Invalid 4chan Pass token or PIN.</string>
+    <string name="settings_pass_error_rate_limited">Too many sign-in attempts. Try again later.</string>
+    <string name="settings_pass_error_rate_limited_seconds">Too many sign-in attempts. Try again in %1$ds.</string>
+    <string name="settings_pass_error_network">Couldn\'t sign in: %1$s</string>
+    <string name="settings_pass_error_sign_out">Couldn\'t sign out: %1$s</string>
     <string name="settings_filters_title">Filters</string>
     <string name="settings_filters_summary">Hide, collapse or highlight threads, posts and media. Manage filter rules.</string>
     <string name="settings_filters_action">Open</string>
@@ -339,7 +383,5 @@
     <string name="settings_archive_pruned">Pruned %1$d archived threads</string>
     <string name="settings_archive_no_prune">Nothing to prune</string>
     <string name="settings_archive_prune_failed">Couldn\'t prune archives</string>
-    <string name="settings_about_version">Channeler 1.1.1</string>
-    <string name="settings_about_note">Open-source, read-only 4chan reader, filter and thread archive. Built with Kotlin, Jetpack Compose and Material 3 with AI-assisted development.</string>
     <string name="boards_show_nsfw">Show NSFW boards</string>
 </resources>

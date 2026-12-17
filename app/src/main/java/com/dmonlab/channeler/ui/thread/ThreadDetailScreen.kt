@@ -16,10 +16,12 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
@@ -71,6 +73,9 @@ import com.dmonlab.channeler.ui.media.MediaDownloadViewModel
 import com.dmonlab.channeler.ui.media.MediaViewerRequest
 import com.dmonlab.channeler.ui.media.ThreadMediaDownloadBar
 import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
+import com.dmonlab.channeler.ui.post.ComposerMode
+import com.dmonlab.channeler.ui.post.PostComposerSheet
+import com.dmonlab.channeler.ui.post.PostComposerViewModel
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
@@ -147,8 +152,18 @@ fun ThreadDetailScreen(
     var highlightedPostId by remember { mutableStateOf<Long?>(null) }
     var pendingScrollPostId by remember { mutableStateOf<Long?>(null) }
     var restoredPosition by remember { mutableStateOf(false) }
+    var composerOpen by remember { mutableStateOf(false) }
     val currentOnSavePosition by rememberUpdatedState(onSavePosition)
     val currentOnMarkPostsViewed by rememberUpdatedState(onMarkPostsViewed)
+    val composerViewModel: PostComposerViewModel = viewModel(
+        key = "post_composer_reply_${uiState.boardCode}_${uiState.threadId}",
+        factory = PostComposerViewModel.factory(
+            mode = ComposerMode.Reply(
+                boardCode = uiState.boardCode,
+                threadId = uiState.threadId,
+            ),
+        ),
+    )
 
     LaunchedEffect(highlightedPostId) {
         val id = highlightedPostId
@@ -378,6 +393,11 @@ fun ThreadDetailScreen(
                 onSyncArchive = onSyncArchive,
                 viewedPostIds = uiState.viewedPostIds,
                 viewedMediaTims = uiState.viewedMediaTims,
+                onReply = { composerOpen = true },
+                onReplyToPost = { postId ->
+                    composerViewModel.addQuote(postId)
+                    composerOpen = true
+                },
             )
 
             else -> EmptyState(
@@ -398,6 +418,17 @@ fun ThreadDetailScreen(
                 .padding(bottom = chrome.scrollContentBottomPadding(FloatingRefreshLayout.SnackbarBottomPadding)),
         ) { data ->
             ExpressiveSnackbar(data = data)
+        }
+        if (composerOpen) {
+            PostComposerSheet(
+                viewModel = composerViewModel,
+                onDismiss = { composerOpen = false },
+                onSubmitted = { submitted ->
+                    composerOpen = false
+                    onRefresh()
+                    pendingScrollPostId = submitted.postId
+                },
+            )
         }
     }
 }
@@ -427,6 +458,8 @@ private fun ThreadContent(
     onSyncArchive: () -> Unit,
     viewedPostIds: Set<Long>,
     viewedMediaTims: Set<Long>,
+    onReply: () -> Unit,
+    onReplyToPost: (Long) -> Unit,
 ) {
     val canPullState = rememberUpdatedState(!isRefreshing)
     val pullEnabled = remember { { canPullState.value } }
@@ -529,6 +562,7 @@ private fun ThreadContent(
                         isViewed = post.postId in viewedPostIds,
                         isMediaViewed = post.attachment?.tim?.let { it in viewedMediaTims } == true,
                         onQuoteClick = onQuoteClick,
+                        onReply = { onReplyToPost(post.postId) },
                         onMediaClick = { attachment ->
                             val index = ThreadMediaList.findIndex(
                                 items = mediaItems,
@@ -571,6 +605,24 @@ private fun ThreadContent(
                     end = FloatingRefreshLayout.EdgeMargin,
                     bottom = chrome.scrollContentBottomPadding(FloatingRefreshLayout.EdgeMargin),
                 ),
+        )
+        ExtendedFloatingActionButton(
+            onClick = onReply,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(
+                    start = FloatingRefreshLayout.EdgeMargin,
+                    bottom = chrome.scrollContentBottomPadding(FloatingRefreshLayout.EdgeMargin),
+                ),
+            icon = {
+                Icon(
+                    imageVector = Icons.Filled.Create,
+                    contentDescription = null,
+                )
+            },
+            text = { Text(stringResource(R.string.thread_reply)) },
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         )
     }
 }

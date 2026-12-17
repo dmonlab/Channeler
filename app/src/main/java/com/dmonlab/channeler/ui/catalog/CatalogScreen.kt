@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
@@ -28,6 +29,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +65,9 @@ import com.dmonlab.channeler.ui.components.FloatingRefreshLayout
 import com.dmonlab.channeler.ui.components.UiNotice
 import com.dmonlab.channeler.ui.components.refreshContentBottomPadding
 import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
+import com.dmonlab.channeler.ui.post.ComposerMode
+import com.dmonlab.channeler.ui.post.PostComposerSheet
+import com.dmonlab.channeler.ui.post.PostComposerViewModel
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.LocalAppSettings
 import kotlinx.coroutines.flow.first
@@ -79,20 +84,41 @@ fun CatalogRoute(
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
-    CatalogScreen(
-        uiState = uiState,
-        onQueryChange = viewModel::onQueryChange,
-        onSortSelected = viewModel::onSortSelected,
-        onRefresh = viewModel::refresh,
-        onRetry = viewModel::retry,
-        onClearSearch = viewModel::clearSearch,
-        onNoticeShown = viewModel::onNoticeShown,
-        onRevealThread = viewModel::revealThread,
-        onThreadClick = onThreadClick,
-        onBack = onBack,
-        modifier = modifier,
+    val composerViewModel: PostComposerViewModel = viewModel(
+        key = "post_composer_new_$boardCode",
+        factory = PostComposerViewModel.factory(
+            mode = ComposerMode.NewThread(boardCode = boardCode),
+        ),
     )
+    var composerOpen by remember { mutableStateOf(false) }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        CatalogScreen(
+            uiState = uiState,
+            onQueryChange = viewModel::onQueryChange,
+            onSortSelected = viewModel::onSortSelected,
+            onRefresh = viewModel::refresh,
+            onRetry = viewModel::retry,
+            onClearSearch = viewModel::clearSearch,
+            onNoticeShown = viewModel::onNoticeShown,
+            onRevealThread = viewModel::revealThread,
+            onThreadClick = onThreadClick,
+            onBack = onBack,
+            onNewThread = { composerOpen = true },
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (composerOpen) {
+            PostComposerSheet(
+                viewModel = composerViewModel,
+                onDismiss = { composerOpen = false },
+                onSubmitted = { submitted ->
+                    composerOpen = false
+                    viewModel.refresh()
+                    onThreadClick(submitted.threadId)
+                },
+            )
+        }
+    }
 }
 
 @Composable
@@ -108,6 +134,7 @@ fun CatalogScreen(
     onThreadClick: (Long) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onNewThread: () -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val chrome = LocalShellChromeInsets.current
@@ -232,6 +259,26 @@ fun CatalogScreen(
                 .padding(bottom = chrome.scrollContentBottomPadding(FloatingRefreshLayout.SnackbarBottomPadding)),
         ) { data ->
             ExpressiveSnackbar(data = data)
+        }
+        if (!uiState.isNotFound) {
+            ExtendedFloatingActionButton(
+                onClick = onNewThread,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(
+                        start = FloatingRefreshLayout.EdgeMargin,
+                        bottom = chrome.scrollContentBottomPadding(FloatingRefreshLayout.EdgeMargin),
+                    ),
+                icon = {
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = null,
+                    )
+                },
+                text = { Text(stringResource(R.string.catalog_new_thread)) },
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
         }
     }
 }

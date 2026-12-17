@@ -13,8 +13,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -54,6 +59,7 @@ fun ThreadPostCard(
     localMediaUri: String? = null,
     isViewed: Boolean = false,
     isMediaViewed: Boolean = false,
+    onReply: (() -> Unit)? = null,
 ) {
     val motion = LocalMotionSpecs.current
     val scheme = MaterialTheme.colorScheme
@@ -233,6 +239,27 @@ fun ThreadPostCard(
                 style = LocalAppTextStyles.current.numeric,
                 color = scheme.onSurfaceVariant,
             )
+        }
+
+        if (onReply != null) {
+            Spacer(Modifier.height(2.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(
+                    onClick = onReply,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Create,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.thread_reply))
+                }
+            }
         }
     }
 }

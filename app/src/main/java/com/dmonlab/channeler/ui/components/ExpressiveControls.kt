@@ -1,7 +1,12 @@
 package com.dmonlab.channeler.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -24,6 +29,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FilterChip
@@ -179,24 +186,37 @@ fun ExpressiveFilterChip(
 
 /**
  * Grouped Material 3 Expressive tonal card: an icon pill + section title above a rounded
- * surface-container card that holds the section's controls.
+ * surface-container card that holds the section's controls. Pass [onExpandedChange] to make
+ * the section header toggle the card content.
  */
 @Composable
 fun ExpressiveSectionCard(
     title: String,
     icon: ImageVector,
     modifier: Modifier = Modifier,
+    expanded: Boolean = true,
+    onExpandedChange: ((Boolean) -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val motion = LocalMotionSpecs.current
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
+        val headerModifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp)
+            .padding(bottom = if (expanded) 8.dp else 0.dp)
+            .then(
+                if (onExpandedChange != null) {
+                    Modifier.clickable { onExpandedChange(!expanded) }
+                } else {
+                    Modifier
+                },
+            )
         Row(
-            modifier = Modifier
-                .padding(horizontal = 4.dp)
-                .padding(bottom = 8.dp),
+            modifier = headerModifier,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
@@ -218,15 +238,35 @@ fun ExpressiveSectionCard(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            if (onExpandedChange != null) {
+                Icon(
+                    imageVector = if (expanded) {
+                        Icons.Filled.KeyboardArrowUp
+                    } else {
+                        Icons.Filled.KeyboardArrowDown
+                    },
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(animationSpec = motion.emphasized()) +
+                fadeIn(animationSpec = motion.fade()),
+            exit = shrinkVertically(animationSpec = motion.snappy()) +
+                fadeOut(animationSpec = motion.fade()),
+        ) {
+            ExpressiveCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = ExpressiveShapes.card,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentPadding = PaddingValues(vertical = 6.dp),
+                content = { content() },
             )
         }
-        ExpressiveCard(
-            modifier = Modifier.fillMaxWidth(),
-            shape = ExpressiveShapes.card,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            contentPadding = PaddingValues(vertical = 6.dp),
-            content = content,
-        )
     }
 }
 

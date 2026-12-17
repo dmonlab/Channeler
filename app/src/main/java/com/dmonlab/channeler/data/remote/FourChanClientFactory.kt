@@ -70,11 +70,12 @@ object FourChanClientFactory {
     /**
      * Dedicated OkHttp client for posting to sys.4chan.org.
      *
-     * Reuses the descriptive [USER_AGENT] and has upload-friendly timeouts. It is
-     * intentionally separate from both the rate-limited JSON client and the media
-     * download client, and has no HTTP/conditional-response cache wired in.
+     * Uses the WebView's browser user agent by default so Cloudflare clearance cookies
+     * collected by the captcha WebView remain valid for the posting request, plus the
+     * browser form headers 4chan expects. It is intentionally separate from both the
+     * rate-limited JSON client and the media download client, and has no HTTP cache.
      */
-    fun createPostClient(): OkHttpClient = OkHttpClient.Builder()
+    fun createPostClient(userAgent: String = USER_AGENT): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)
@@ -84,11 +85,25 @@ object FourChanClientFactory {
         .followSslRedirects(true)
         .cache(null)
         .addInterceptor { chain ->
-            val request = chain.request().newBuilder()
-                .header("User-Agent", USER_AGENT)
-                .header("Accept", "text/html,application/xhtml+xml")
-                .build()
-            chain.proceed(request)
+            val original = chain.request()
+            val board = original.url.pathSegments.firstOrNull().orEmpty()
+            val builder = original.newBuilder()
+                .header("User-Agent", userAgent)
+                .header(
+                    "Accept",
+                    "text/html,application/xhtml+xml,application/xml;q=0.9," +
+                        "image/avif,image/webp,*/*;q=0.8",
+                )
+                .header("Accept-Language", "en-US,en;q=0.5")
+                .header("Origin", "https://boards.4chan.org")
+                .header("Sec-Fetch-Dest", "document")
+                .header("Sec-Fetch-Mode", "navigate")
+                .header("Sec-Fetch-Site", "same-site")
+                .header("Sec-Fetch-User", "?1")
+            if (original.header("Referer").isNullOrBlank() && board.isNotBlank()) {
+                builder.header("Referer", "https://boards.4chan.org/$board/")
+            }
+            chain.proceed(builder.build())
         }
         .build()
 

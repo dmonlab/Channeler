@@ -8,6 +8,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.dmonlab.channeler.ChannelerApplication
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.archive.ArchiveSyncPreferences
+import com.dmonlab.channeler.data.auth.PassAuthRepository
+import com.dmonlab.channeler.data.auth.PassAuthState
+import com.dmonlab.channeler.data.auth.PassLoginResult
 import com.dmonlab.channeler.data.model.Board
 import com.dmonlab.channeler.data.repository.ArchiveRepository
 import com.dmonlab.channeler.data.repository.BoardRepository
@@ -23,15 +26,33 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Login/logout and observable session state for 4chan Pass in Settings. */
+interface PassAccountController {
+    val authState: StateFlow<PassAuthState>
+    suspend fun login(token: String, pin: String): PassLoginResult
+    suspend fun logout()
+}
+
+private class PassAuthRepositoryController(
+    private val repository: PassAuthRepository,
+) : PassAccountController {
+    override val authState: StateFlow<PassAuthState> get() = repository.authState
+    override suspend fun login(token: String, pin: String): PassLoginResult =
+        repository.login(token, pin)
+
+    override suspend fun logout() = repository.logout()
+}
+
 /**
  * Owns the Settings screen: general app appearance/behaviour settings, board visibility,
- * download folder preferences and archival behaviour controls.
+ * download folder preferences, archival behaviour controls and 4chan Pass sign-in.
  */
 class SettingsViewModel(
     private val settingsRepository: AppSettingsRepository,
     private val archiveSyncPreferences: ArchiveSyncPreferences,
     private val archiveRepository: ArchiveRepository,
     private val boardRepository: BoardRepository,
+    private val passAccount: PassAccountController,
     private val onArchivePreferencesChanged: () -> Unit = {},
 ) : ViewModel() {
 
@@ -44,6 +65,7 @@ class SettingsViewModel(
             syncIntervalMinutes = archiveSyncPreferences.syncIntervalMinutes.value,
             maxArchivedThreads = archiveSyncPreferences.maxArchivedThreads.value,
             saveAttachmentMedia = archiveSyncPreferences.saveAttachmentMedia.value,
+            passAuthState = passAccount.authState.value,
         ),
     )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
@@ -52,6 +74,7 @@ class SettingsViewModel(
         observeSettings()
         observeBoards()
         observeArchivePreferences()
+        observePassAuth()
     }
 
     fun onMessageShown() {
@@ -77,6 +100,80 @@ class SettingsViewModel(
     // ----- Media -----
 
     fun setVideoMutedByDefault(muted: Boolean) = settingsRepository.setVideoMutedByDefault(muted)
+
+    // ----- 4chan Pass -----
+
+    /** Signs in with the supplied token/PIN. Credentials are never stored or logged. */
+    fun signInPass(token: String, pin: String) {
+        val trimmedToken = token.trim()
+        val trimmedPin = pin.trim()
+        if (trimmedToken.isEmpty() || trimmedPin.isEmpty()) {
+            _uiState.update {
+                it.copy(passError = SettingsMessage(R.string.settings_pass_error_missing))
+            }
+            return
+        }
+        if (_uiState.value.isPassBusy) return
+        _uiState.update { it.copy(isPassBusy = true, passError = null) }
+        viewModelScope.launch {
+            val result = try {
+                passAccount.login(trimmedToken, trimmedPin)
+            } catch (cancellation: CancellationException) {
+                _uiState.update { it.copy(isPassBusy = false) }
+                throw cancellation
+            } catch (error: Exception) {
+                PassLoginResult.NetworkError(error.message ?: "Sign in failed.")
+            }
+            val error = when (result) {
+                is PassLoginResult.Success -> null
+                PassLoginResult.InvalidCredentials -> SettingsMessage(
+                    R.string.settings_pass_error_invalid,
+                )
+
+                is PassLoginResult.RateLimited -> {
+                    val seconds = result.retryAfterSeconds
+                    if (seconds != null && seconds > 0L) {
+                        SettingsMessage(
+                            R.string.settings_pass_error_rate_limited_seconds,
+                            listOf(seconds),
+                        )
+                    } else {
+                        SettingsMessage(R.string.settings_pass_error_rate_limited)
+                    }
+                }
+
+                is PassLoginResult.NetworkError -> SettingsMessage(
+                    R.string.settings_pass_error_network,
+                    listOf(result.message),
+                )
+            }
+            _uiState.update { it.copy(isPassBusy = false, passError = error) }
+        }
+    }
+
+    fun signOutPass() {
+        if (_uiState.value.isPassBusy) return
+        _uiState.update { it.copy(isPassBusy = true, passError = null) }
+        viewModelScope.launch {
+            try {
+                passAccount.logout()
+                _uiState.update { it.copy(isPassBusy = false) }
+            } catch (cancellation: CancellationException) {
+                _uiState.update { it.copy(isPassBusy = false) }
+                throw cancellation
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isPassBusy = false,
+                        passError = SettingsMessage(
+                            R.string.settings_pass_error_sign_out,
+                            listOf(error.message ?: "Sign out failed."),
+                        ),
+                    )
+                }
+            }
+        }
+    }
 
     // ----- Boards -----
 
@@ -184,6 +281,14 @@ class SettingsViewModel(
         }
     }
 
+    private fun observePassAuth() {
+        viewModelScope.launch {
+            passAccount.authState.collect { authState ->
+                _uiState.update { it.copy(passAuthState = authState) }
+            }
+        }
+    }
+
     private fun observeArchivePreferences() {
         viewModelScope.launch {
             combine(
@@ -233,6 +338,7 @@ class SettingsViewModel(
                     archiveSyncPreferences = container.archiveSyncPreferences,
                     archiveRepository = container.archiveRepository,
                     boardRepository = container.boardRepository,
+                    passAccount = PassAuthRepositoryController(container.passAuthRepository),
                     onArchivePreferencesChanged = {
                         com.dmonlab.channeler.data.work.ArchiveSyncScheduler.schedulePeriodic(
                             application,

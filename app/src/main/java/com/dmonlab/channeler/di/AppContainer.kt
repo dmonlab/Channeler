@@ -1,11 +1,16 @@
 package com.dmonlab.channeler.di
 
 import android.content.Context
+import android.webkit.WebSettings
 import com.dmonlab.channeler.data.archive.ArchiveDatabase
 import com.dmonlab.channeler.data.archive.ArchiveDownloadedMediaObserver
 import com.dmonlab.channeler.data.archive.ArchiveSyncPreferences
 import com.dmonlab.channeler.data.archive.RoomArchiveRepository
 import com.dmonlab.channeler.data.archive.SharedPreferencesArchiveSyncPreferences
+import com.dmonlab.channeler.data.auth.HybridPostAuthProvider
+import com.dmonlab.channeler.data.auth.KeystorePassSessionStore
+import com.dmonlab.channeler.data.auth.PassAuthRepository
+import com.dmonlab.channeler.data.auth.PassSessionStore
 import com.dmonlab.channeler.data.filter.ArchivePolicyDownloadFilter
 import com.dmonlab.channeler.data.filter.FilterBackedDownloadFilter
 import com.dmonlab.channeler.data.filter.FilterDatabase
@@ -31,7 +36,7 @@ import com.dmonlab.channeler.data.repository.NetworkBoardRepository
 import com.dmonlab.channeler.data.repository.NetworkCatalogRepository
 import com.dmonlab.channeler.data.repository.NetworkPostRepository
 import com.dmonlab.channeler.data.repository.NetworkThreadRepository
-import com.dmonlab.channeler.data.repository.NoPostAuthProvider
+import com.dmonlab.channeler.data.repository.PostAuthProvider
 import com.dmonlab.channeler.data.repository.PostRepository
 import com.dmonlab.channeler.data.repository.ThreadRepository
 import com.dmonlab.channeler.data.reading.ReadingHistoryRepository
@@ -72,8 +77,12 @@ class AppContainer(context: Context) {
     private val rateLimiter = ApiRateLimiter()
     private val fourChanApi = FourChanClientFactory.createApi(rateLimiter)
     // Dedicated posting stack: separate client, no conditional-response cache, and
-    // separate from the unthrottled media download client.
-    private val postClient = FourChanClientFactory.createPostClient()
+    // separate from the unthrottled media download client. Use the same default browser
+    // user agent as the captcha WebView so cf_clearance/captcha cookies stay valid.
+    private val postingUserAgent = runCatching {
+        WebSettings.getDefaultUserAgent(appContext)
+    }.getOrNull() ?: FourChanClientFactory.USER_AGENT
+    private val postClient = FourChanClientFactory.createPostClient(postingUserAgent)
     private val fourChanPostApi = FourChanClientFactory.createPostApi(postClient)
     private val mediaClient = FourChanClientFactory.createMediaClient()
     private val filterDatabase = FilterDatabase.getInstance(appContext)
@@ -161,12 +170,23 @@ class AppContainer(context: Context) {
     val batchMediaDownloader: BatchMediaDownloader = BatchMediaDownloader(mediaDownloader)
 
     // Posting foundation: media staging helper plus the sys.4chan.org repository.
-    // Pass cookie auth and CAPTCHA challenge handling plug in through PostAuthProvider.
+    // Dual-mode auth uses an active 4chan Pass cookie when present and otherwise relies
+    // on a captcha token supplied by the posting UI.
     val uploadMediaPreparer: UploadMediaPreparer = AndroidUploadMediaPreparer(appContext)
+
+    val passSessionStore: PassSessionStore =
+        KeystorePassSessionStore.create(appContext)
+
+    val passAuthRepository: PassAuthRepository = PassAuthRepository(
+        client = postClient,
+        sessionStore = passSessionStore,
+    )
+
+    private val postAuthProvider: PostAuthProvider = HybridPostAuthProvider(passSessionStore)
 
     val postRepository: PostRepository = NetworkPostRepository(
         api = fourChanPostApi,
-        authProvider = NoPostAuthProvider,
+        authProvider = postAuthProvider,
         cleanupAttachment = uploadMediaPreparer::cleanup,
     )
 }

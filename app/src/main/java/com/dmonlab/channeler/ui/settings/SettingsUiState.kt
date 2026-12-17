@@ -2,6 +2,7 @@ package com.dmonlab.channeler.ui.settings
 
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
+import com.dmonlab.channeler.data.auth.PassAuthState
 import com.dmonlab.channeler.data.model.Board
 import com.dmonlab.channeler.data.settings.AppSettings
 import com.dmonlab.channeler.data.settings.BoardVisibility
@@ -22,6 +23,9 @@ data class SettingsUiState(
     val syncIntervalMinutes: Int = 30,
     val maxArchivedThreads: Int = 100,
     val saveAttachmentMedia: Boolean = true,
+    val passAuthState: PassAuthState = PassAuthState.SignedOut,
+    val isPassBusy: Boolean = false,
+    val passError: SettingsMessage? = null,
     val message: SettingsMessage? = null,
 ) {
     val visibleBoardCount: Int

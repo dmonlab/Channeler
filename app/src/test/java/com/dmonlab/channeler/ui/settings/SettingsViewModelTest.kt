@@ -1,6 +1,8 @@
 package com.dmonlab.channeler.ui.settings
 
 import com.dmonlab.channeler.R
+import com.dmonlab.channeler.data.auth.PassAuthState
+import com.dmonlab.channeler.data.auth.PassLoginResult
 import com.dmonlab.channeler.data.fake.FakeBoardRepository
 import com.dmonlab.channeler.data.settings.AppSettings
 import com.dmonlab.channeler.data.settings.InMemorySettingsKeyValueStore
@@ -12,6 +14,8 @@ import com.dmonlab.channeler.ui.archives.FakeArchiveRepository
 import com.dmonlab.channeler.ui.archives.FakeArchiveSyncPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -37,18 +41,42 @@ class SettingsViewModelTest {
         Dispatchers.resetMain()
     }
 
+    private class FakePassAccountController : PassAccountController {
+        private val _authState = MutableStateFlow<PassAuthState>(PassAuthState.SignedOut)
+        override val authState: StateFlow<PassAuthState> = _authState
+        val loginCalls = mutableListOf<Pair<String, String>>()
+        var logoutCalls = 0
+        var loginResult: PassLoginResult = PassLoginResult.InvalidCredentials
+
+        override suspend fun login(token: String, pin: String): PassLoginResult {
+            loginCalls += token to pin
+            val result = loginResult
+            if (result is PassLoginResult.Success) {
+                _authState.value = PassAuthState.Active(result.expiresAt)
+            }
+            return result
+        }
+
+        override suspend fun logout() {
+            logoutCalls++
+            _authState.value = PassAuthState.SignedOut
+        }
+    }
+
     private class Harness {
         val store = InMemorySettingsKeyValueStore()
         val settingsRepository = SharedPreferencesAppSettingsRepository(store)
         val archivePreferences = FakeArchiveSyncPreferences()
         val archiveRepository = FakeArchiveRepository()
         val boardRepository = FakeBoardRepository()
+        val passAccount = FakePassAccountController()
         var archivePreferenceChanges = 0
         val viewModel = SettingsViewModel(
             settingsRepository = settingsRepository,
             archiveSyncPreferences = archivePreferences,
             archiveRepository = archiveRepository,
             boardRepository = boardRepository,
+            passAccount = passAccount,
             onArchivePreferencesChanged = { archivePreferenceChanges++ },
         )
     }
@@ -164,5 +192,64 @@ class SettingsViewModelTest {
             harness.viewModel.uiState.value.message?.messageRes,
         )
         assertTrue(harness.archiveRepository.pruneLimitCalls.isEmpty())
+    }
+
+    @Test
+    fun passSignInSurfacesValidationAndServerErrors() = runTest {
+        val harness = Harness()
+
+        harness.viewModel.signInPass("", "")
+        assertEquals(
+            R.string.settings_pass_error_missing,
+            harness.viewModel.uiState.value.passError?.messageRes,
+        )
+        assertTrue(harness.passAccount.loginCalls.isEmpty())
+
+        harness.passAccount.loginResult = PassLoginResult.InvalidCredentials
+        harness.viewModel.signInPass(" token ", "1234")
+        assertEquals(listOf("token" to "1234"), harness.passAccount.loginCalls)
+        assertEquals(
+            R.string.settings_pass_error_invalid,
+            harness.viewModel.uiState.value.passError?.messageRes,
+        )
+        assertFalse(harness.viewModel.uiState.value.isPassBusy)
+
+        harness.passAccount.loginResult = PassLoginResult.RateLimited(retryAfterSeconds = 42L)
+        harness.viewModel.signInPass("token", "1234")
+        val rateLimited = harness.viewModel.uiState.value.passError
+        assertEquals(R.string.settings_pass_error_rate_limited_seconds, rateLimited?.messageRes)
+        assertEquals(listOf(42L), rateLimited?.formatArgs)
+
+        harness.passAccount.loginResult = PassLoginResult.NetworkError("offline")
+        harness.viewModel.signInPass("token", "1234")
+        val networkError = harness.viewModel.uiState.value.passError
+        assertEquals(R.string.settings_pass_error_network, networkError?.messageRes)
+        assertEquals(listOf("offline"), networkError?.formatArgs)
+    }
+
+    @Test
+    fun passSignInAndSignOutUpdateObservedSessionState() = runTest {
+        val harness = Harness()
+        val expiresAt = 1_800_000_000_000L
+        harness.passAccount.loginResult = PassLoginResult.Success(
+            cookieHeader = "pass_id=secret",
+            expiresAt = expiresAt,
+        )
+
+        harness.viewModel.signInPass("token", "1234")
+
+        assertTrue(harness.viewModel.uiState.value.passAuthState is PassAuthState.Active)
+        assertEquals(
+            expiresAt,
+            (harness.viewModel.uiState.value.passAuthState as PassAuthState.Active).expiresAt,
+        )
+        assertNull(harness.viewModel.uiState.value.passError)
+        assertFalse(harness.viewModel.uiState.value.isPassBusy)
+
+        harness.viewModel.signOutPass()
+
+        assertEquals(1, harness.passAccount.logoutCalls)
+        assertEquals(PassAuthState.SignedOut, harness.viewModel.uiState.value.passAuthState)
+        assertFalse(harness.viewModel.uiState.value.isPassBusy)
     }
 }

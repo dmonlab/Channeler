@@ -1,5 +1,6 @@
 package com.dmonlab.channeler.data.repository
 
+import com.dmonlab.channeler.data.auth.CaptchaToken
 import com.dmonlab.channeler.data.remote.PostResult
 import java.io.File
 
@@ -19,6 +20,7 @@ data class NewThreadRequest(
     val email: String? = null,
     val password: String? = null,
     val attachment: PostAttachment? = null,
+    val captchaToken: CaptchaToken? = null,
 )
 
 /** A reply to an existing thread (4chan `mode=reply` with `resto=threadId`). */
@@ -31,6 +33,7 @@ data class ReplyRequest(
     val subject: String? = null,
     val password: String? = null,
     val attachment: PostAttachment? = null,
+    val captchaToken: CaptchaToken? = null,
 )
 
 /**

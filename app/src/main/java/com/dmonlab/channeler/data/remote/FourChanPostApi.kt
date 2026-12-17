@@ -10,6 +10,7 @@ import retrofit2.http.Part
 import retrofit2.http.PartMap
 import retrofit2.http.POST
 import retrofit2.http.Path
+import kotlin.jvm.JvmSuppressWildcards
 
 /**
  * Write-only 4chan posting API surface targeting `sys.4chan.org`.
@@ -26,6 +27,7 @@ interface FourChanPostApi {
 
     @Multipart
     @POST("{board}/post")
+    @JvmSuppressWildcards
     suspend fun post(
         @Path("board") board: String,
         @Part("mode") mode: RequestBody?,
@@ -38,5 +40,6 @@ interface FourChanPostApi {
         @Part upfile: MultipartBody.Part?,
         @PartMap challengeFields: Map<String, RequestBody>,
         @Header("Cookie") cookie: String?,
+        @Header("Referer") referer: String?,
     ): Response<ResponseBody>
 }

@@ -36,10 +36,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +57,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,11 +68,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dmonlab.channeler.R
+import com.dmonlab.channeler.data.auth.PassAuthState
 import com.dmonlab.channeler.data.model.Board
 import com.dmonlab.channeler.data.settings.AppSettings
 import com.dmonlab.channeler.data.settings.LayoutType
@@ -81,8 +87,8 @@ import com.dmonlab.channeler.ui.components.ExpressiveSectionCard
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.ExpressiveSwitch
 import com.dmonlab.channeler.ui.components.PillSegmentedSelector
+import com.dmonlab.channeler.ui.components.formatDateTime
 import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
-import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import com.dmonlab.channeler.ui.theme.staticColorSchemeFor
@@ -126,6 +132,8 @@ fun SettingsRoute(
         onSaveAttachmentMediaChange = viewModel::setSaveAttachmentMedia,
         onPruneArchivedThreads = viewModel::pruneArchivedThreads,
         onMessageShown = viewModel::onMessageShown,
+        onPassSignIn = viewModel::signInPass,
+        onPassSignOut = viewModel::signOutPass,
         onOpenFilters = onOpenFilters,
         modifier = modifier,
     )
@@ -155,12 +163,22 @@ fun SettingsScreen(
     onSaveAttachmentMediaChange: (Boolean) -> Unit,
     onPruneArchivedThreads: () -> Unit,
     onMessageShown: () -> Unit,
+    onPassSignIn: (String, String) -> Unit = { _, _ -> },
+    onPassSignOut: () -> Unit = {},
     onOpenFilters: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     var showBoardsDialog by remember { mutableStateOf(false) }
+    var appearanceExpanded by rememberSaveable { mutableStateOf(false) }
+    var typographyExpanded by rememberSaveable { mutableStateOf(false) }
+    var motionExpanded by rememberSaveable { mutableStateOf(false) }
+    var mediaExpanded by rememberSaveable { mutableStateOf(false) }
+    var passExpanded by rememberSaveable { mutableStateOf(false) }
+    var filtersExpanded by rememberSaveable { mutableStateOf(false) }
+    var boardsExpanded by rememberSaveable { mutableStateOf(false) }
+    var downloadsExpanded by rememberSaveable { mutableStateOf(false) }
 
     val treePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
@@ -201,6 +219,8 @@ fun SettingsScreen(
                 ExpressiveSectionCard(
                     title = stringResource(R.string.settings_section_appearance_palette),
                     icon = Icons.Filled.Star,
+                    expanded = appearanceExpanded,
+                    onExpandedChange = { appearanceExpanded = it },
                 ) {
                     SegmentedField(
                         label = stringResource(R.string.settings_theme_mode),
@@ -221,6 +241,8 @@ fun SettingsScreen(
                 ExpressiveSectionCard(
                     title = stringResource(R.string.settings_section_typography_layout),
                     icon = Icons.AutoMirrored.Filled.List,
+                    expanded = typographyExpanded,
+                    onExpandedChange = { typographyExpanded = it },
                 ) {
                     SettingsSlider(
                         title = stringResource(
@@ -268,6 +290,8 @@ fun SettingsScreen(
                 ExpressiveSectionCard(
                     title = stringResource(R.string.settings_section_motion_effects),
                     icon = Icons.Filled.Refresh,
+                    expanded = motionExpanded,
+                    onExpandedChange = { motionExpanded = it },
                 ) {
                     SettingsSwitchRow(
                         title = stringResource(R.string.settings_animations_enable),
@@ -296,6 +320,8 @@ fun SettingsScreen(
                 ExpressiveSectionCard(
                     title = stringResource(R.string.settings_section_media_playback),
                     icon = Icons.Filled.PlayArrow,
+                    expanded = mediaExpanded,
+                    onExpandedChange = { mediaExpanded = it },
                 ) {
                     SegmentedField(
                         label = stringResource(R.string.settings_video_audio),
@@ -322,10 +348,29 @@ fun SettingsScreen(
                 }
             }
 
+            item(key = "section_pass", contentType = "section_pass") {
+                ExpressiveSectionCard(
+                    title = stringResource(R.string.settings_section_pass),
+                    icon = Icons.Filled.Email,
+                    expanded = passExpanded,
+                    onExpandedChange = { passExpanded = it },
+                ) {
+                    PassAccountSection(
+                        authState = uiState.passAuthState,
+                        isBusy = uiState.isPassBusy,
+                        error = uiState.passError,
+                        onSignIn = onPassSignIn,
+                        onSignOut = onPassSignOut,
+                    )
+                }
+            }
+
             item(key = "section_filters", contentType = "section_filters") {
                 ExpressiveSectionCard(
                     title = stringResource(R.string.settings_section_filters),
                     icon = Icons.AutoMirrored.Filled.List,
+                    expanded = filtersExpanded,
+                    onExpandedChange = { filtersExpanded = it },
                 ) {
                     SettingsActionRow(
                         title = stringResource(R.string.settings_filters_title),
@@ -340,6 +385,8 @@ fun SettingsScreen(
                 ExpressiveSectionCard(
                     title = stringResource(R.string.settings_section_boards_nsfw),
                     icon = Icons.Filled.Home,
+                    expanded = boardsExpanded,
+                    onExpandedChange = { boardsExpanded = it },
                 ) {
                     SettingsSwitchRow(
                         title = stringResource(R.string.settings_show_nsfw_toggle_on_home),
@@ -371,6 +418,8 @@ fun SettingsScreen(
                 ExpressiveSectionCard(
                     title = stringResource(R.string.settings_section_downloads_archival),
                     icon = Icons.Filled.DateRange,
+                    expanded = downloadsExpanded,
+                    onExpandedChange = { downloadsExpanded = it },
                 ) {
                     DownloadFolderSection(
                         settings = uiState.settings,
@@ -468,28 +517,6 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "about", contentType = "about") {
-                ExpressiveCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = ExpressiveShapes.card,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    contentPadding = PaddingValues(16.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_about_version),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.settings_about_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
         }
 
         SnackbarHost(
@@ -575,6 +602,117 @@ private fun <T> SegmentedField(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PassAccountSection(
+    authState: PassAuthState,
+    isBusy: Boolean,
+    error: SettingsMessage?,
+    onSignIn: (String, String) -> Unit,
+    onSignOut: () -> Unit,
+) {
+    // Credentials stay local to the composition and are never placed in UI state.
+    var token by remember { mutableStateOf("") }
+    var pin by remember { mutableStateOf("") }
+    LaunchedEffect(authState) {
+        if (authState is PassAuthState.Active) {
+            token = ""
+            pin = ""
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val statusText = when (authState) {
+            is PassAuthState.Active -> stringResource(
+                R.string.settings_pass_status_active,
+                formatDateTime(authState.expiresAt),
+            )
+
+            PassAuthState.Expired -> stringResource(R.string.settings_pass_status_expired)
+            PassAuthState.SignedOut -> stringResource(R.string.settings_pass_status_signed_out)
+        }
+        Text(
+            text = statusText,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = stringResource(R.string.settings_pass_help),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        if (authState is PassAuthState.Active) {
+            FilledTonalButton(
+                onClick = onSignOut,
+                enabled = !isBusy,
+            ) {
+                if (isBusy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(stringResource(R.string.settings_pass_sign_out))
+            }
+        } else {
+            OutlinedTextField(
+                value = token,
+                onValueChange = { token = it },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !isBusy,
+                singleLine = true,
+                label = { Text(stringResource(R.string.settings_pass_token_label)) },
+            )
+            OutlinedTextField(
+                value = pin,
+                onValueChange = { pin = it },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !isBusy,
+                singleLine = true,
+                label = { Text(stringResource(R.string.settings_pass_pin_label)) },
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.NumberPassword,
+                    imeAction = ImeAction.Done,
+                ),
+            )
+            FilledTonalButton(
+                onClick = { onSignIn(token, pin) },
+                enabled = !isBusy && token.isNotBlank() && pin.isNotBlank(),
+            ) {
+                if (isBusy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(stringResource(R.string.settings_pass_sign_in))
+            }
+            Text(
+                text = stringResource(R.string.settings_pass_credentials_help),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        if (error != null) {
+            Text(
+                text = stringResource(error.messageRes, *error.formatArgs.toTypedArray()),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
             )
         }
     }
