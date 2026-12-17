@@ -6,6 +6,7 @@ import com.dmonlab.channeler.data.model.ChanThread
 import com.dmonlab.channeler.data.model.DataError
 import com.dmonlab.channeler.data.model.DataErrorKind
 import com.dmonlab.channeler.data.model.Post
+import com.dmonlab.channeler.data.settings.ThreadPostSort
 import com.dmonlab.channeler.domain.filter.FilteredPost
 import com.dmonlab.channeler.domain.filter.ThreadFilterResolver
 import com.dmonlab.channeler.ui.archives.ArchivesMessage
@@ -22,7 +23,10 @@ data class ThreadUiState(
     val servedFromCache: Boolean = false,
     val notice: UiNotice? = null,
     val loadCompletedVersion: Int = 0,
+    val refreshSuccessVersion: Int = 0,
     val filterRules: List<FilterRule> = emptyList(),
+    val postSort: ThreadPostSort = ThreadPostSort.POST_ID,
+    val postSortDescending: Boolean = false,
     val revealedPostIds: Set<Long> = emptySet(),
     val filteredPosts: List<FilteredPost> = emptyList(),
     val isWatched: Boolean = false,
@@ -44,9 +48,18 @@ data class ThreadUiState(
     fun derive(): ThreadUiState {
         val currentThread = thread ?: return copy(filteredPosts = emptyList())
         val board = currentThread.boardCode.ifBlank { boardCode }
+        val comparator = when (postSort) {
+            ThreadPostSort.POST_ID -> compareBy<Post> { it.postId }
+            ThreadPostSort.TIME -> compareBy<Post> { it.timestampSeconds }
+                .thenBy { it.postId }
+        }
+        val orderedReplies = currentThread.posts
+            .filterNot { it.isOp }
+            .sortedWith(if (postSortDescending) comparator.reversed() else comparator)
+        val orderedPosts = currentThread.posts.filter { it.isOp } + orderedReplies
         return copy(
             filteredPosts = ThreadFilterResolver.resolve(
-                posts = currentThread.posts,
+                posts = orderedPosts,
                 boardCode = board,
                 rules = filterRules,
                 revealedPostIds = revealedPostIds,

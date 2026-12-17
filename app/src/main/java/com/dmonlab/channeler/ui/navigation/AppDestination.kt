@@ -34,8 +34,9 @@ object AppRoutes {
 
     const val BOARD_CODE_ARG = "boardCode"
     const val THREAD_ID_ARG = "threadId"
+    const val POST_ID_ARG = "postId"
     const val THREAD_LIST = "threads/{$BOARD_CODE_ARG}"
-    const val THREAD_DETAIL = "thread/{$BOARD_CODE_ARG}/{$THREAD_ID_ARG}"
+    const val THREAD_DETAIL = "thread/{$BOARD_CODE_ARG}/{$THREAD_ID_ARG}?$POST_ID_ARG={$POST_ID_ARG}"
     const val ARCHIVED_THREAD = "archive_thread/{$BOARD_CODE_ARG}/{$THREAD_ID_ARG}"
 
     /** Builds the board catalog route (`/{board}/`). */
@@ -44,6 +45,10 @@ object AppRoutes {
     /** Builds the thread detail route (`/{board}/thread/{threadId}`). */
     fun threadDetail(boardCode: String, threadId: Long): String =
         "thread/${encodeBoardCode(boardCode)}/$threadId"
+
+    /** Thread detail with an optional post target (notification, inbox, or post jump). */
+    fun threadDetailAtPost(boardCode: String, threadId: Long, postId: Long): String =
+        "${threadDetail(boardCode, threadId)}?$POST_ID_ARG=$postId"
 
     /** Builds the offline archived thread viewer route. */
     fun archivedThread(boardCode: String, threadId: Long): String =

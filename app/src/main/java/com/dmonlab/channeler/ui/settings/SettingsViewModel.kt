@@ -18,6 +18,9 @@ import com.dmonlab.channeler.data.settings.AppSettingsRepository
 import com.dmonlab.channeler.data.settings.LayoutType
 import com.dmonlab.channeler.data.settings.ThemeMode
 import com.dmonlab.channeler.data.settings.ThemePalette
+import com.dmonlab.channeler.data.watch.WatchMode
+import com.dmonlab.channeler.data.watch.WatchPreferences
+import com.dmonlab.channeler.data.watch.WatchRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -54,6 +57,9 @@ class SettingsViewModel(
     private val boardRepository: BoardRepository,
     private val passAccount: PassAccountController,
     private val onArchivePreferencesChanged: () -> Unit = {},
+    private val watchPreferences: WatchPreferences? = null,
+    private val watchRepository: WatchRepository? = null,
+    private val onWatchPreferencesChanged: () -> Unit = {},
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -65,6 +71,14 @@ class SettingsViewModel(
             syncIntervalMinutes = archiveSyncPreferences.syncIntervalMinutes.value,
             maxArchivedThreads = archiveSyncPreferences.maxArchivedThreads.value,
             saveAttachmentMedia = archiveSyncPreferences.saveAttachmentMedia.value,
+            watchBackgroundChecksEnabled = watchPreferences?.backgroundChecksEnabled?.value ?: true,
+            watchIntervalMinutes = watchPreferences?.checkIntervalMinutes?.value ?: 30,
+            watchNotificationsEnabled = watchPreferences?.notificationsEnabled?.value ?: true,
+            watchAutoCreated = watchPreferences?.autoWatchCreated?.value ?: true,
+            watchAutoReplied = watchPreferences?.autoWatchReplied?.value ?: true,
+            watchCreatedMode = watchPreferences?.createdWatchMode?.value ?: WatchMode.ALL_POSTS,
+            watchRepliedMode = watchPreferences?.repliedWatchMode?.value ?: WatchMode.DIRECT_REPLIES,
+            watchManualMode = watchPreferences?.manualWatchMode?.value ?: WatchMode.ALL_POSTS,
             passAuthState = passAccount.authState.value,
         ),
     )
@@ -74,6 +88,7 @@ class SettingsViewModel(
         observeSettings()
         observeBoards()
         observeArchivePreferences()
+        observeWatchPreferences()
         observePassAuth()
     }
 
@@ -100,6 +115,12 @@ class SettingsViewModel(
     // ----- Media -----
 
     fun setVideoMutedByDefault(muted: Boolean) = settingsRepository.setVideoMutedByDefault(muted)
+
+    // ----- Developer -----
+
+    fun setDebugBoardEnabled(enabled: Boolean) = settingsRepository.setDebugBoardEnabled(enabled)
+
+    fun setRememberLastScreen(enabled: Boolean) = settingsRepository.setRememberLastScreen(enabled)
 
     // ----- 4chan Pass -----
 
@@ -233,6 +254,43 @@ class SettingsViewModel(
         archiveSyncPreferences.setSaveAttachmentMedia(enabled)
     }
 
+    fun setWatchBackgroundChecksEnabled(enabled: Boolean) {
+        watchPreferences?.setBackgroundChecksEnabled(enabled)
+        onWatchPreferencesChanged()
+    }
+
+    fun setWatchInterval(minutes: Int) {
+        watchPreferences?.setCheckIntervalMinutes(minutes)
+        onWatchPreferencesChanged()
+    }
+
+    fun setWatchNotificationsEnabled(enabled: Boolean) = watchPreferences?.setNotificationsEnabled(enabled)
+
+    fun setWatchAutoCreated(enabled: Boolean) = watchPreferences?.setAutoWatchCreated(enabled)
+
+    fun setWatchAutoReplied(enabled: Boolean) = watchPreferences?.setAutoWatchReplied(enabled)
+
+    fun setWatchCreatedMode(mode: WatchMode) = watchPreferences?.setCreatedWatchMode(mode)
+
+    fun setWatchRepliedMode(mode: WatchMode) = watchPreferences?.setRepliedWatchMode(mode)
+
+    fun setWatchManualMode(mode: WatchMode) = watchPreferences?.setManualWatchMode(mode)
+
+    fun clearWatchData() {
+        viewModelScope.launch {
+            try {
+                watchRepository?.clearAll()
+                _uiState.update {
+                    it.copy(message = SettingsMessage(R.string.settings_watcher_cleared))
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                _uiState.update { it.copy(message = SettingsMessage(R.string.settings_watcher_clear_help)) }
+            }
+        }
+    }
+
     fun pruneArchivedThreads() {
         viewModelScope.launch {
             try {
@@ -280,6 +338,49 @@ class SettingsViewModel(
             }
         }
     }
+
+    private fun observeWatchPreferences() {
+        val prefs = watchPreferences ?: return
+        viewModelScope.launch {
+            combine(
+                prefs.backgroundChecksEnabled,
+                prefs.checkIntervalMinutes,
+                prefs.notificationsEnabled,
+                prefs.autoWatchCreated,
+            ) { background, interval, notifications, autoCreated ->
+                WatchPrefsA(background, interval, notifications, autoCreated)
+            }.combine(prefs.autoWatchReplied) { a, autoReplied ->
+                a.copy(autoReplied = autoReplied)
+            }.combine(prefs.createdWatchMode) { a, mode -> a.copy(createdMode = mode) }
+                .combine(prefs.repliedWatchMode) { a, mode -> a.copy(repliedMode = mode) }
+                .combine(prefs.manualWatchMode) { a, mode -> a.copy(manualMode = mode) }
+                .collect { a ->
+                    _uiState.update {
+                        it.copy(
+                            watchBackgroundChecksEnabled = a.background,
+                            watchIntervalMinutes = a.interval,
+                            watchNotificationsEnabled = a.notifications,
+                            watchAutoCreated = a.autoCreated,
+                            watchAutoReplied = a.autoReplied,
+                            watchCreatedMode = a.createdMode,
+                            watchRepliedMode = a.repliedMode,
+                            watchManualMode = a.manualMode,
+                        )
+                    }
+                }
+        }
+    }
+
+    private data class WatchPrefsA(
+        val background: Boolean,
+        val interval: Int,
+        val notifications: Boolean,
+        val autoCreated: Boolean,
+        val autoReplied: Boolean = true,
+        val createdMode: WatchMode = WatchMode.ALL_POSTS,
+        val repliedMode: WatchMode = WatchMode.DIRECT_REPLIES,
+        val manualMode: WatchMode = WatchMode.ALL_POSTS,
+    )
 
     private fun observePassAuth() {
         viewModelScope.launch {
@@ -344,6 +445,11 @@ class SettingsViewModel(
                             application,
                             container.archiveSyncPreferences,
                         )
+                    },
+                    watchPreferences = container.watchPreferences,
+                    watchRepository = container.watchRepository,
+                    onWatchPreferencesChanged = {
+                        com.dmonlab.channeler.data.work.WatchSyncScheduler.schedulePeriodic(application)
                     },
                 )
             }

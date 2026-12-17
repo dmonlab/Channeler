@@ -28,4 +28,10 @@ class NetworkThreadRepository(
                 map = { dto -> mapper.toDomain(code, threadId, dto) },
             )
         }
+
+    override suspend fun getThreadFresh(boardCode: String, threadId: Long): FetchResult<ChanThread> {
+        val code = boardCode.trim().lowercase(Locale.US)
+        cache.remove("thread:$code:$threadId")
+        return getThread(code, threadId)
+    }
 }

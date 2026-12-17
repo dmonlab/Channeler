@@ -11,10 +11,14 @@ import com.dmonlab.channeler.data.archive.ArchivedThreadStatus
 import com.dmonlab.channeler.data.model.DataErrorKind
 import com.dmonlab.channeler.data.model.FetchResult
 import com.dmonlab.channeler.data.reading.ReadingHistoryRepository
+import com.dmonlab.channeler.data.post.PostingCoordinator
+import com.dmonlab.channeler.data.post.PostingPhase
 import com.dmonlab.channeler.data.repository.ArchiveRepository
 import com.dmonlab.channeler.data.repository.ArchiveSyncResult
 import com.dmonlab.channeler.data.repository.FilterRuleRepository
 import com.dmonlab.channeler.data.repository.ThreadRepository
+import com.dmonlab.channeler.data.settings.AppSettingsRepository
+import com.dmonlab.channeler.data.settings.ThreadPostSort
 import com.dmonlab.channeler.ui.archives.ArchivesMessage
 import com.dmonlab.channeler.ui.components.UiNotice
 import kotlinx.coroutines.CancellationException
@@ -29,6 +33,8 @@ class ThreadViewModel(
     private val filterRuleRepository: FilterRuleRepository,
     private val archiveRepository: ArchiveRepository,
     private val readingHistoryRepository: ReadingHistoryRepository,
+    private val settingsRepository: AppSettingsRepository,
+    private val postingCoordinator: PostingCoordinator,
     private val boardCode: String,
     private val threadId: Long,
 ) : ViewModel() {
@@ -38,6 +44,8 @@ class ThreadViewModel(
             boardCode = boardCode,
             threadId = threadId,
             initialReadIndex = readingHistoryRepository.readPosition(boardCode, threadId),
+            postSort = settingsRepository.settings.value.threadPostSort,
+            postSortDescending = settingsRepository.settings.value.threadPostSortDescending,
         ),
     )
     val uiState: StateFlow<ThreadUiState> = _uiState.asStateFlow()
@@ -47,6 +55,7 @@ class ThreadViewModel(
         observeReadingHistory()
         observeFilterRules()
         observeArchiveStatus()
+        observePosting()
         loadThread(isRefresh = false)
     }
 
@@ -59,6 +68,19 @@ class ThreadViewModel(
     fun markPostsViewed(postIds: Collection<Long>) {
         if (postIds.isEmpty()) return
         readingHistoryRepository.markPostsViewed(boardCode, threadId, postIds)
+    }
+
+    fun onPostSortSelected(sort: ThreadPostSort) {
+        val state = _uiState.value
+        settingsRepository.setThreadPostSort(sort, state.postSortDescending)
+        _uiState.update { it.copy(postSort = sort).derive() }
+    }
+
+    fun togglePostSortDirection() {
+        val state = _uiState.value
+        val descending = !state.postSortDescending
+        settingsRepository.setThreadPostSort(state.postSort, descending)
+        _uiState.update { it.copy(postSortDescending = descending).derive() }
     }
 
     fun refresh() {
@@ -176,6 +198,27 @@ class ThreadViewModel(
         }
     }
 
+    private fun observePosting() {
+        viewModelScope.launch {
+            try {
+                postingCoordinator.active.collect { active ->
+                    val waitingHere = active.any {
+                        it.boardCode.equals(boardCode, ignoreCase = true) &&
+                            it.threadId == threadId &&
+                            it.phase == PostingPhase.WAITING
+                    }
+                    if (waitingHere && !_uiState.value.isRefreshing && !_uiState.value.isLoading) {
+                        loadThread(isRefresh = true, forceFresh = true, reportSuccess = false)
+                    }
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                // Posting observation is best-effort; manual refresh still confirms posts.
+            }
+        }
+    }
+
     private fun observeArchiveStatus() {
         viewModelScope.launch {
             try {
@@ -260,7 +303,11 @@ class ThreadViewModel(
         }
     }
 
-    private fun loadThread(isRefresh: Boolean) {
+    private fun loadThread(
+        isRefresh: Boolean,
+        forceFresh: Boolean = false,
+        reportSuccess: Boolean = true,
+    ) {
         val current = _uiState.value
         if (current.isRefreshing) return
         if (isRefresh && current.isLoading) return
@@ -272,8 +319,15 @@ class ThreadViewModel(
         }
 
         viewModelScope.launch {
-            when (val result = threadRepository.getThread(boardCode, threadId)) {
+            val result = if (forceFresh) {
+                threadRepository.getThreadFresh(boardCode, threadId)
+            } else {
+                threadRepository.getThread(boardCode, threadId)
+            }
+            when (result) {
                 is FetchResult.Success -> {
+                    postingCoordinator.confirmFromThread(boardCode, result.data)
+                    val refreshSucceeded = isRefresh && reportSuccess && (result.notModified || !result.servedFromCache)
                     _uiState.update { state ->
                         state.copy(
                             isLoading = false,
@@ -281,12 +335,17 @@ class ThreadViewModel(
                             thread = result.data,
                             error = null,
                             servedFromCache = result.servedFromCache,
-                            notice = when {
-                                result.notModified -> UiNotice.UpToDate
-                                result.servedFromCache -> UiNotice.ShowingCached
-                                else -> null
+                            notice = if (result.servedFromCache && !result.notModified) {
+                                UiNotice.ShowingCached
+                            } else {
+                                null
                             },
                             loadCompletedVersion = state.loadCompletedVersion + 1,
+                            refreshSuccessVersion = if (refreshSucceeded) {
+                                state.refreshSuccessVersion + 1
+                            } else {
+                                state.refreshSuccessVersion
+                            },
                         ).derive()
                     }
                 }
@@ -349,6 +408,8 @@ class ThreadViewModel(
                     filterRuleRepository = application.container.filterRuleRepository,
                     archiveRepository = application.container.archiveRepository,
                     readingHistoryRepository = application.container.readingHistoryRepository,
+                    settingsRepository = application.container.settingsRepository,
+                    postingCoordinator = application.container.postingCoordinator,
                     boardCode = boardCode,
                     threadId = threadId,
                 )

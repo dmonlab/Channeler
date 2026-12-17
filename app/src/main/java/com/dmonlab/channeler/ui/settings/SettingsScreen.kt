@@ -1,7 +1,9 @@
 package com.dmonlab.channeler.ui.settings
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -81,6 +83,7 @@ import com.dmonlab.channeler.data.settings.AppSettings
 import com.dmonlab.channeler.data.settings.LayoutType
 import com.dmonlab.channeler.data.settings.ThemeMode
 import com.dmonlab.channeler.data.settings.ThemePalette
+import com.dmonlab.channeler.data.watch.WatchMode
 import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
 import com.dmonlab.channeler.ui.components.ExpressiveFilterChip
 import com.dmonlab.channeler.ui.components.ExpressiveSectionCard
@@ -119,6 +122,8 @@ fun SettingsRoute(
         onAnimationsEnabledChange = viewModel::setAnimationsEnabled,
         onAnimationSpeedChange = viewModel::setAnimationSpeed,
         onVideoMutedByDefaultChange = viewModel::setVideoMutedByDefault,
+        onDebugBoardEnabledChange = viewModel::setDebugBoardEnabled,
+        onRememberLastScreenChange = viewModel::setRememberLastScreen,
         onShowNsfwToggleOnHomeChange = viewModel::setShowNsfwToggleOnHome,
         onShowNsfwBoardsChange = viewModel::setShowNsfwBoards,
         onBoardVisibleChange = viewModel::setBoardVisible,
@@ -131,6 +136,15 @@ fun SettingsRoute(
         onMaxArchivedThreadsChange = viewModel::setMaxArchivedThreads,
         onSaveAttachmentMediaChange = viewModel::setSaveAttachmentMedia,
         onPruneArchivedThreads = viewModel::pruneArchivedThreads,
+        onWatchBackgroundChecksChange = viewModel::setWatchBackgroundChecksEnabled,
+        onWatchIntervalChange = viewModel::setWatchInterval,
+        onWatchNotificationsChange = viewModel::setWatchNotificationsEnabled,
+        onWatchAutoCreatedChange = viewModel::setWatchAutoCreated,
+        onWatchAutoRepliedChange = viewModel::setWatchAutoReplied,
+        onWatchCreatedModeChange = viewModel::setWatchCreatedMode,
+        onWatchRepliedModeChange = viewModel::setWatchRepliedMode,
+        onWatchManualModeChange = viewModel::setWatchManualMode,
+        onClearWatchData = viewModel::clearWatchData,
         onMessageShown = viewModel::onMessageShown,
         onPassSignIn = viewModel::signInPass,
         onPassSignOut = viewModel::signOutPass,
@@ -150,6 +164,8 @@ fun SettingsScreen(
     onAnimationsEnabledChange: (Boolean) -> Unit,
     onAnimationSpeedChange: (Float) -> Unit,
     onVideoMutedByDefaultChange: (Boolean) -> Unit,
+    onDebugBoardEnabledChange: (Boolean) -> Unit = {},
+    onRememberLastScreenChange: (Boolean) -> Unit = {},
     onShowNsfwToggleOnHomeChange: (Boolean) -> Unit,
     onShowNsfwBoardsChange: (Boolean) -> Unit,
     onBoardVisibleChange: (String, Boolean) -> Unit,
@@ -163,6 +179,15 @@ fun SettingsScreen(
     onSaveAttachmentMediaChange: (Boolean) -> Unit,
     onPruneArchivedThreads: () -> Unit,
     onMessageShown: () -> Unit,
+    onWatchBackgroundChecksChange: (Boolean) -> Unit = {},
+    onWatchIntervalChange: (Int) -> Unit = {},
+    onWatchNotificationsChange: (Boolean) -> Unit = {},
+    onWatchAutoCreatedChange: (Boolean) -> Unit = {},
+    onWatchAutoRepliedChange: (Boolean) -> Unit = {},
+    onWatchCreatedModeChange: (WatchMode) -> Unit = {},
+    onWatchRepliedModeChange: (WatchMode) -> Unit = {},
+    onWatchManualModeChange: (WatchMode) -> Unit = {},
+    onClearWatchData: () -> Unit = {},
     onPassSignIn: (String, String) -> Unit = { _, _ -> },
     onPassSignOut: () -> Unit = {},
     onOpenFilters: () -> Unit = {},
@@ -170,6 +195,9 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { }
     var showBoardsDialog by remember { mutableStateOf(false) }
     var appearanceExpanded by rememberSaveable { mutableStateOf(false) }
     var typographyExpanded by rememberSaveable { mutableStateOf(false) }
@@ -178,7 +206,9 @@ fun SettingsScreen(
     var passExpanded by rememberSaveable { mutableStateOf(false) }
     var filtersExpanded by rememberSaveable { mutableStateOf(false) }
     var boardsExpanded by rememberSaveable { mutableStateOf(false) }
+    var watcherExpanded by rememberSaveable { mutableStateOf(false) }
     var downloadsExpanded by rememberSaveable { mutableStateOf(false) }
+    var developerExpanded by rememberSaveable { mutableStateOf(false) }
 
     val treePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
@@ -233,6 +263,13 @@ fun SettingsScreen(
                     PaletteChoiceGrid(
                         selected = uiState.settings.themePalette,
                         onSelect = onThemePaletteChange,
+                    )
+                    SettingsDivider()
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_remember_last_screen),
+                        subtitle = stringResource(R.string.settings_remember_last_screen_help),
+                        checked = uiState.settings.rememberLastScreen,
+                        onCheckedChange = onRememberLastScreenChange,
                     )
                 }
             }
@@ -517,6 +554,115 @@ fun SettingsScreen(
                 }
             }
 
+            item(key = "section_watcher", contentType = "section_watcher") {
+                ExpressiveSectionCard(
+                    title = stringResource(R.string.settings_watcher_section),
+                    icon = Icons.Filled.Email,
+                    expanded = watcherExpanded,
+                    onExpandedChange = { watcherExpanded = it },
+                ) {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_watcher_background),
+                        subtitle = stringResource(R.string.settings_watcher_background_help),
+                        checked = uiState.watchBackgroundChecksEnabled,
+                        onCheckedChange = onWatchBackgroundChecksChange,
+                    )
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_watcher_notifications),
+                        subtitle = stringResource(R.string.settings_watcher_notifications_help),
+                        checked = uiState.watchNotificationsEnabled,
+                        onCheckedChange = { enabled ->
+                            onWatchNotificationsChange(enabled)
+                            if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        },
+                    )
+                    SettingsDivider()
+                    SettingsChipRow(
+                        title = stringResource(
+                            R.string.settings_watcher_interval,
+                            uiState.watchIntervalMinutes,
+                        ),
+                        options = SyncIntervalOptions,
+                        selected = uiState.watchIntervalMinutes,
+                        label = { minutes ->
+                            stringResource(R.string.watcher_interval_value, minutes)
+                        },
+                        onSelect = onWatchIntervalChange,
+                    )
+                    SettingsDivider()
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_watcher_auto_created),
+                        subtitle = stringResource(R.string.watch_mode_all),
+                        checked = uiState.watchAutoCreated,
+                        onCheckedChange = onWatchAutoCreatedChange,
+                    )
+                    SettingsChipRow(
+                        title = stringResource(R.string.settings_watcher_created_mode),
+                        options = WatchMode.entries,
+                        selected = uiState.watchCreatedMode,
+                        label = { mode -> stringResource(watchModeLabelRes(mode)) },
+                        onSelect = onWatchCreatedModeChange,
+                    )
+                    SettingsDivider()
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_watcher_auto_replied),
+                        subtitle = stringResource(R.string.watch_mode_direct),
+                        checked = uiState.watchAutoReplied,
+                        onCheckedChange = onWatchAutoRepliedChange,
+                    )
+                    SettingsChipRow(
+                        title = stringResource(R.string.settings_watcher_replied_mode),
+                        options = WatchMode.entries,
+                        selected = uiState.watchRepliedMode,
+                        label = { mode -> stringResource(watchModeLabelRes(mode)) },
+                        onSelect = onWatchRepliedModeChange,
+                    )
+                    SettingsDivider()
+                    SettingsChipRow(
+                        title = stringResource(R.string.settings_watcher_manual_mode),
+                        options = WatchMode.entries,
+                        selected = uiState.watchManualMode,
+                        label = { mode -> stringResource(watchModeLabelRes(mode)) },
+                        onSelect = onWatchManualModeChange,
+                    )
+                    SettingsDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_watcher_clear_help),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(onClick = onClearWatchData) {
+                            Text(stringResource(R.string.settings_watcher_clear))
+                        }
+                    }
+                }
+            }
+
+            item(key = "section_developer", contentType = "section_developer") {
+                ExpressiveSectionCard(
+                    title = stringResource(R.string.settings_section_developer),
+                    icon = Icons.Filled.PlayArrow,
+                    expanded = developerExpanded,
+                    onExpandedChange = { developerExpanded = it },
+                ) {
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_debug_board),
+                        subtitle = stringResource(R.string.settings_debug_board_help),
+                        checked = uiState.settings.debugBoardEnabled,
+                        onCheckedChange = onDebugBoardEnabledChange,
+                    )
+                }
+            }
         }
 
         SnackbarHost(
@@ -538,6 +684,12 @@ fun SettingsScreen(
             )
         }
     }
+}
+
+private fun watchModeLabelRes(mode: WatchMode): Int = when (mode) {
+    WatchMode.ALL_POSTS -> R.string.watch_mode_all
+    WatchMode.DIRECT_REPLIES -> R.string.watch_mode_direct
+    WatchMode.ALL_EXCEPT_OWN -> R.string.watch_mode_all_except_own
 }
 
 private fun themeModeLabelRes(mode: ThemeMode): Int = when (mode) {
@@ -936,12 +1088,12 @@ private fun SettingsSlider(
 }
 
 @Composable
-private fun SettingsChipRow(
+private fun <T> SettingsChipRow(
     title: String,
-    options: List<Int>,
-    selected: Int,
-    label: @Composable (Int) -> String,
-    onSelect: (Int) -> Unit,
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth().padding(vertical = 2.dp)) {

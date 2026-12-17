@@ -14,4 +14,8 @@ interface ThreadRepository {
      * deleted, pruned, or archived.
      */
     suspend fun getThread(boardCode: String, threadId: Long): FetchResult<ChanThread>
+
+    /** Fetches without reusing a conditional cache entry; used after posting. */
+    suspend fun getThreadFresh(boardCode: String, threadId: Long): FetchResult<ChanThread> =
+        getThread(boardCode, threadId)
 }

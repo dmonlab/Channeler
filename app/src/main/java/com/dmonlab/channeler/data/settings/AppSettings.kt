@@ -20,6 +20,21 @@ enum class ThemePalette {
     MONOCHROME,
 }
 
+/** Remembered board-catalog sort key. */
+enum class CatalogSortMode {
+    BUMP,
+    LAST_REPLY,
+    CREATED,
+    REPLIES,
+    IMAGES,
+}
+
+/** Remembered sort key for posts inside a thread. */
+enum class ThreadPostSort {
+    POST_ID,
+    TIME,
+}
+
 /** Catalog presentation style. */
 enum class LayoutType {
     /** Multi-column adaptive grid. */
@@ -51,6 +66,12 @@ data class AppSettings(
     val pinnedBoardCodes: Set<String> = DEFAULT_PINNED_BOARD_CODES,
     val downloadSubfolder: String = DEFAULT_DOWNLOAD_SUBFOLDER,
     val downloadTreeUri: String? = null,
+    val catalogSort: CatalogSortMode = CatalogSortMode.BUMP,
+    val catalogSortDescending: Boolean = true,
+    val threadPostSort: ThreadPostSort = ThreadPostSort.POST_ID,
+    val threadPostSortDescending: Boolean = false,
+    val debugBoardEnabled: Boolean = false,
+    val rememberLastScreen: Boolean = false,
 ) {
     /** Subfolder that is actually used for downloads (falls back to `4Chan` when blank). */
     val effectiveDownloadSubfolder: String get() = sanitizeSubfolder(downloadSubfolder)

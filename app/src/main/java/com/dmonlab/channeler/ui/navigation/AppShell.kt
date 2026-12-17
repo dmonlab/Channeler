@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -25,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,6 +40,39 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.zIndex
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dmonlab.channeler.ChannelerApplication
+import com.dmonlab.channeler.data.navigation.SavedLocation
+import com.dmonlab.channeler.data.navigation.SavedLocationKind
+import com.dmonlab.channeler.data.settings.AppSettings
+import com.dmonlab.channeler.data.post.ActivePosting
+import com.dmonlab.channeler.data.post.PostingPhase
+import com.dmonlab.channeler.ui.components.PendingStatusSheet
+import com.dmonlab.channeler.ui.components.PendingStatusSlot
+import com.dmonlab.channeler.ui.components.FloatingRefreshLayout
+import com.dmonlab.channeler.ui.post.CaptchaHostOverlay
+import com.dmonlab.channeler.ui.theme.ExpressiveShapes
+import kotlinx.coroutines.delay
+import kotlin.math.ceil
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.dmonlab.channeler.R
@@ -51,6 +87,56 @@ fun AppShell(
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
+    val context = LocalContext.current
+    val container = remember(context) {
+        (context.applicationContext as? ChannelerApplication)?.container
+    }
+    val settingsFlow = container?.settingsRepository?.settings
+    val appSettings by (
+        settingsFlow?.collectAsStateWithLifecycle()
+            ?: remember { mutableStateOf(AppSettings()) }
+        )
+    val initialNotification = remember {
+        container?.navigationRequests?.tryReceive()?.getOrNull()
+    }
+    val initialRestore = remember {
+        if (initialNotification == null &&
+            container?.settingsRepository?.settings?.value?.rememberLastScreen == true
+        ) {
+            container.lastLocationStore.load()
+        } else {
+            null
+        }
+    }
+    var restorePending by remember { mutableStateOf(initialRestore != null) }
+    val statusFlow = container?.statusCenter?.state
+    val statusState by (
+        statusFlow?.collectAsStateWithLifecycle()
+            ?: remember { mutableStateOf(com.dmonlab.channeler.data.status.PendingStatusState()) }
+        )
+    val localSlotFlow = container?.statusCenter?.localSlotCount
+    val localSlotCount by (
+        localSlotFlow?.collectAsStateWithLifecycle()
+            ?: remember { mutableStateOf(0) }
+        )
+    var showPendingStatuses by remember { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, container) {
+        val center = container?.statusCenter
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> center?.setForeground(true)
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> center?.setForeground(false)
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        center?.setForeground(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            center?.setForeground(false)
+        }
+    }
     val downloadViewModel: MediaDownloadViewModel = viewModel(
         factory = MediaDownloadViewModel.factory(),
     )
@@ -60,6 +146,32 @@ fun AppShell(
     val currentRoute = backStackEntry?.destination?.route
     val boardCode = backStackEntry?.arguments?.getString(AppRoutes.BOARD_CODE_ARG)
     val canNavigateBack = ShellTopBar.canNavigateBack(currentRoute)
+
+    LaunchedEffect(container, navController) {
+        initialNotification?.let { request ->
+            navController.navigate(
+                AppRoutes.threadDetailAtPost(request.boardCode, request.threadId, request.postId),
+            ) {
+                launchSingleTop = true
+            }
+        }
+        container?.navigationRequests?.receiveAsFlow()?.collect { request ->
+            navController.navigate(
+                AppRoutes.threadDetailAtPost(request.boardCode, request.threadId, request.postId),
+            ) {
+                launchSingleTop = true
+            }
+        }
+    }
+
+    LaunchedEffect(navController, container) {
+        if (restorePending) {
+            initialRestore?.let { location ->
+                restoreLocation(navController, container, location)
+            }
+            restorePending = false
+        }
+    }
 
     val title = when {
         currentRoute == AppRoutes.BOARDS -> stringResource(R.string.nav_boards)
@@ -81,6 +193,62 @@ fun AppShell(
 
         else -> stringResource(R.string.app_name)
     }
+
+    val overlayBottomPadding = WindowInsets.navigationBars.asPaddingValues()
+        .calculateBottomPadding() + FloatingRefreshLayout.EdgeMargin
+    val currentThreadId = backStackEntry?.arguments?.getLong(AppRoutes.THREAD_ID_ARG) ?: 0L
+    LaunchedEffect(
+        currentRoute,
+        boardCode,
+        currentThreadId,
+        appSettings.rememberLastScreen,
+        restorePending,
+    ) {
+        val store = container?.lastLocationStore ?: return@LaunchedEffect
+        if (!appSettings.rememberLastScreen) {
+            store.clear()
+            return@LaunchedEffect
+        }
+        if (restorePending) return@LaunchedEffect
+        val location = when (currentRoute) {
+            AppRoutes.BOARDS -> SavedLocation(SavedLocationKind.BOARDS)
+            AppRoutes.THREAD_LIST -> boardCode?.takeIf { it.isNotBlank() }
+                ?.let { SavedLocation(SavedLocationKind.CATALOG, boardCode = it) }
+
+            AppRoutes.THREAD_DETAIL -> boardCode?.takeIf { it.isNotBlank() && currentThreadId > 0L }
+                ?.let { SavedLocation(SavedLocationKind.THREAD, it, currentThreadId) }
+
+            AppRoutes.ARCHIVES -> SavedLocation(SavedLocationKind.ARCHIVES)
+            AppRoutes.ARCHIVED_THREAD -> boardCode?.takeIf { it.isNotBlank() && currentThreadId > 0L }
+                ?.let { SavedLocation(SavedLocationKind.ARCHIVED_THREAD, it, currentThreadId) }
+
+            AppRoutes.FILTERS -> SavedLocation(SavedLocationKind.FILTERS)
+            AppRoutes.SETTINGS -> SavedLocation(SavedLocationKind.SETTINGS)
+            else -> null
+        }
+        if (location != null) store.save(location)
+    }
+    val onPostingAction: (ActivePosting) -> Unit = { posting ->
+        when (posting.phase) {
+            PostingPhase.WAITING -> container?.postingCoordinator?.checkNow(posting.id)
+            PostingPhase.CONFIRMED -> {
+                val threadId = posting.threadId
+                val postId = posting.postId
+                if (threadId != null && postId != null) {
+                    navController.navigate(
+                        AppRoutes.threadDetailAtPost(posting.boardCode, threadId, postId),
+                    )
+                }
+                container?.postingCoordinator?.dismiss(posting.id)
+            }
+
+            PostingPhase.FAILED -> container?.postingCoordinator?.retry(posting.id)
+            PostingPhase.POSTING -> Unit
+        }
+    }
+    val screenOwnsStatusSlot = localSlotCount > 0 ||
+        currentRoute == AppRoutes.THREAD_DETAIL ||
+        currentRoute == AppRoutes.THREAD_LIST
 
     Box(modifier = modifier.fillMaxSize()) {
         Scaffold(
@@ -121,6 +289,22 @@ fun AppShell(
             }
         }
 
+        if (!screenOwnsStatusSlot && statusState.primary != null) {
+            PendingStatusSlot(
+                state = statusState,
+                onPostingAction = onPostingAction,
+                onCaptchaAction = { session ->
+                    container?.captchaCoordinator?.expand(session.id)
+                },
+                onOpenPending = { showPendingStatuses = true },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = overlayBottomPadding)
+                    .height(52.dp),
+            )
+        }
+
         // Full-screen viewer overlays the whole window (including the app bars) so it can
         // draw edge-to-edge and drive immersive system bars cleanly. Leaving composition
         // (dismiss) discards the viewer session, resetting video mute to the Settings default.
@@ -133,6 +317,32 @@ fun AppShell(
                     readingHistory?.markMediaViewed(item.boardCode, item.attachment.tim)
                 },
                 modifier = Modifier.fillMaxSize(),
+            )
+        }
+        if (showPendingStatuses) {
+            PendingStatusSheet(
+                state = statusState,
+                onDismiss = { showPendingStatuses = false },
+                onPostingAction = onPostingAction,
+                onDismissPosting = { posting -> container?.postingCoordinator?.dismiss(posting.id) },
+                onCaptchaAction = { session -> container?.captchaCoordinator?.expand(session.id) },
+                onCancelCaptcha = { session -> container?.captchaCoordinator?.cancel(session.id) },
+            )
+        }
+        if (restorePending) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .zIndex(15f),
+            )
+        }
+        container?.let { appContainer ->
+            CaptchaHostOverlay(
+                coordinator = appContainer.captchaCoordinator,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(20f),
             )
         }
     }
@@ -206,4 +416,49 @@ object ShellTopBar {
 
     fun canNavigateBack(route: String?): Boolean =
         route != null && route != AppRoutes.BOARDS
+}
+
+
+
+
+private suspend fun restoreLocation(
+    navController: androidx.navigation.NavHostController,
+    container: com.dmonlab.channeler.di.AppContainer?,
+    location: SavedLocation,
+) {
+    if (container == null) return
+    val board = location.boardCode
+    when (location.kind) {
+        SavedLocationKind.BOARDS -> Unit
+        SavedLocationKind.CATALOG -> {
+            if (board != null && container.boardRepository.getBoard(board) != null) {
+                navController.navigate(AppRoutes.threadList(board)) { launchSingleTop = true }
+            }
+        }
+
+        SavedLocationKind.THREAD -> {
+            val threadId = location.threadId
+            if (board != null && threadId != null && container.boardRepository.getBoard(board) != null) {
+                navController.navigate(AppRoutes.threadList(board)) { launchSingleTop = true }
+                navController.navigate(AppRoutes.threadDetail(board, threadId)) { launchSingleTop = true }
+            }
+        }
+
+        SavedLocationKind.ARCHIVES ->
+            navController.navigate(AppRoutes.ARCHIVES) { launchSingleTop = true }
+
+        SavedLocationKind.ARCHIVED_THREAD -> {
+            val threadId = location.threadId
+            if (board != null && threadId != null) {
+                navController.navigate(AppRoutes.ARCHIVES) { launchSingleTop = true }
+                navController.navigate(AppRoutes.archivedThread(board, threadId)) { launchSingleTop = true }
+            }
+        }
+
+        SavedLocationKind.FILTERS ->
+            navController.navigate(AppRoutes.FILTERS) { launchSingleTop = true }
+
+        SavedLocationKind.SETTINGS ->
+            navController.navigate(AppRoutes.SETTINGS) { launchSingleTop = true }
+    }
 }

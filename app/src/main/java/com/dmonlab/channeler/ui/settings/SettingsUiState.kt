@@ -6,6 +6,7 @@ import com.dmonlab.channeler.data.auth.PassAuthState
 import com.dmonlab.channeler.data.model.Board
 import com.dmonlab.channeler.data.settings.AppSettings
 import com.dmonlab.channeler.data.settings.BoardVisibility
+import com.dmonlab.channeler.data.watch.WatchMode
 
 /** One-shot message shown as a snackbar on the Settings screen. */
 data class SettingsMessage(
@@ -23,6 +24,14 @@ data class SettingsUiState(
     val syncIntervalMinutes: Int = 30,
     val maxArchivedThreads: Int = 100,
     val saveAttachmentMedia: Boolean = true,
+    val watchBackgroundChecksEnabled: Boolean = true,
+    val watchIntervalMinutes: Int = 30,
+    val watchNotificationsEnabled: Boolean = true,
+    val watchAutoCreated: Boolean = true,
+    val watchAutoReplied: Boolean = true,
+    val watchCreatedMode: WatchMode = WatchMode.ALL_POSTS,
+    val watchRepliedMode: WatchMode = WatchMode.DIRECT_REPLIES,
+    val watchManualMode: WatchMode = WatchMode.ALL_POSTS,
     val passAuthState: PassAuthState = PassAuthState.SignedOut,
     val isPassBusy: Boolean = false,
     val passError: SettingsMessage? = null,

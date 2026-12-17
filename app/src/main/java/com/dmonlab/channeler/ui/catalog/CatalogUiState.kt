@@ -6,6 +6,7 @@ import com.dmonlab.channeler.data.filter.FilterRule
 import com.dmonlab.channeler.data.model.CatalogThread
 import com.dmonlab.channeler.data.model.DataError
 import com.dmonlab.channeler.data.model.DataErrorKind
+import com.dmonlab.channeler.data.settings.CatalogSortMode
 import com.dmonlab.channeler.domain.filter.CatalogFilterResolver
 import com.dmonlab.channeler.domain.filter.FilteredCatalogThread
 import com.dmonlab.channeler.ui.components.UiNotice
@@ -15,7 +16,27 @@ enum class CatalogSort(@StringRes val labelRes: Int) {
     BUMP(R.string.catalog_sort_bump),
     LAST_REPLY(R.string.catalog_sort_last_reply),
     CREATION(R.string.catalog_sort_creation),
+    REPLY_COUNT(R.string.catalog_sort_replies),
     IMAGE_COUNT(R.string.catalog_sort_images),
+    ;
+
+    fun toSetting(): CatalogSortMode = when (this) {
+        BUMP -> CatalogSortMode.BUMP
+        LAST_REPLY -> CatalogSortMode.LAST_REPLY
+        CREATION -> CatalogSortMode.CREATED
+        REPLY_COUNT -> CatalogSortMode.REPLIES
+        IMAGE_COUNT -> CatalogSortMode.IMAGES
+    }
+
+    companion object {
+        fun fromSetting(mode: CatalogSortMode): CatalogSort = when (mode) {
+            CatalogSortMode.BUMP -> BUMP
+            CatalogSortMode.LAST_REPLY -> LAST_REPLY
+            CatalogSortMode.CREATED -> CREATION
+            CatalogSortMode.REPLIES -> REPLY_COUNT
+            CatalogSortMode.IMAGES -> IMAGE_COUNT
+        }
+    }
 }
 
 /** Immutable UI state rendered by the board catalog screen. */
@@ -26,10 +47,12 @@ data class CatalogUiState(
     val threads: List<CatalogThread> = emptyList(),
     val query: String = "",
     val sort: CatalogSort = CatalogSort.BUMP,
+    val sortDescending: Boolean = true,
     val error: DataError? = null,
     val servedFromCache: Boolean = false,
     val notice: UiNotice? = null,
     val loadCompletedVersion: Int = 0,
+    val refreshSuccessVersion: Int = 0,
     val filterRules: List<FilterRule> = emptyList(),
     val revealedThreadIds: Set<Long> = emptySet(),
     val items: List<FilteredCatalogThread> = emptyList(),
@@ -63,14 +86,24 @@ data class CatalogUiState(
         } else {
             threads.filter { thread -> thread.matchesQuery(normalizedQuery) }
         }
-        val sorted = when (sort) {
-            CatalogSort.BUMP -> searchMatches
-            CatalogSort.LAST_REPLY -> searchMatches.sortedByDescending { it.lastModifiedSeconds }
-            CatalogSort.CREATION -> searchMatches.sortedByDescending { it.createdAtSeconds }
-            CatalogSort.IMAGE_COUNT -> searchMatches.sortedWith(
-                compareByDescending<CatalogThread> { it.images }
-                    .thenByDescending { it.replies }
-                    .thenByDescending { it.lastModifiedSeconds },
+        val comparator: Comparator<CatalogThread> = when (sort) {
+            CatalogSort.BUMP -> compareBy<CatalogThread> { it.threadId }
+            CatalogSort.LAST_REPLY -> compareBy<CatalogThread> { it.lastModifiedSeconds }
+                .thenBy { it.threadId }
+            CatalogSort.CREATION -> compareBy<CatalogThread> { it.createdAtSeconds }
+                .thenBy { it.threadId }
+            CatalogSort.REPLY_COUNT -> compareBy<CatalogThread> { it.replies }
+                .thenBy { it.lastModifiedSeconds }
+                .thenBy { it.threadId }
+            CatalogSort.IMAGE_COUNT -> compareBy<CatalogThread> { it.images }
+                .thenBy { it.replies }
+                .thenBy { it.lastModifiedSeconds }
+        }
+        val sorted = when {
+            // Bump order is the server order; its default direction keeps that order.
+            sort == CatalogSort.BUMP -> if (sortDescending) searchMatches else searchMatches.reversed()
+            else -> searchMatches.sortedWith(
+                if (sortDescending) comparator.reversed() else comparator,
             )
         }
         val filterResult = CatalogFilterResolver.apply(

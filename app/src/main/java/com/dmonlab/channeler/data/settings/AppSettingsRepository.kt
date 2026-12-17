@@ -47,6 +47,14 @@ interface AppSettingsRepository {
     /** Sets or clears the SAF tree URI for custom download folders. */
     fun setDownloadTreeUri(treeUri: String?)
 
+    fun setCatalogSort(sort: CatalogSortMode, descending: Boolean)
+
+    fun setThreadPostSort(sort: ThreadPostSort, descending: Boolean)
+
+    fun setDebugBoardEnabled(enabled: Boolean)
+
+    fun setRememberLastScreen(enabled: Boolean)
+
     // Convenience bulk helpers used by the Settings screen.
     fun resetAppearance() {
         setThemeMode(ThemeMode.SYSTEM)

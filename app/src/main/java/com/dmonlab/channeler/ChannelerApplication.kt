@@ -5,6 +5,7 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import com.dmonlab.channeler.data.remote.FourChanClientFactory
 import com.dmonlab.channeler.data.work.ArchiveSyncScheduler
+import com.dmonlab.channeler.data.work.WatchSyncScheduler
 import com.dmonlab.channeler.di.AppContainer
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
@@ -18,6 +19,7 @@ class ChannelerApplication : Application(), ImageLoaderFactory {
         // Milestone 5: schedule the periodic constrained archive sync worker. Re-enqueueing
         // with UPDATE keeps the interval/constraints aligned with saved preferences.
         ArchiveSyncScheduler.schedulePeriodic(this, container.archiveSyncPreferences)
+        WatchSyncScheduler.schedulePeriodic(this)
     }
 
     /**

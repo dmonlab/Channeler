@@ -18,21 +18,26 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -427,11 +432,18 @@ fun ExpressiveSnackbar(
  * It uses an opaque Material 3 tonal container with a crisp accent border and reserves a
  * 52 dp touch target that matches [FloatingRefreshLayout.ButtonSize].
  */
+enum class RefreshButtonState {
+    IDLE,
+    REFRESHING,
+    SUCCEEDED,
+}
+
 @Composable
 fun FloatingRefreshButton(
     onClick: () -> Unit,
     contentDescription: String,
     modifier: Modifier = Modifier,
+    state: RefreshButtonState = RefreshButtonState.IDLE,
 ) {
     val shape = ExpressiveShapes.pill
     val scheme = MaterialTheme.colorScheme
@@ -439,14 +451,22 @@ fun FloatingRefreshButton(
         modifier = modifier
             .size(FloatingRefreshLayout.ButtonSize)
             .clip(shape)
-            .clickable(onClick = onClick),
+            .clickable(enabled = state != RefreshButtonState.REFRESHING, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         FrostedSurface(
             modifier = Modifier.fillMaxSize(),
             shape = shape,
-            containerColor = scheme.primaryContainer,
-            contentColor = scheme.onPrimaryContainer,
+            containerColor = if (state == RefreshButtonState.SUCCEEDED) {
+                scheme.tertiaryContainer
+            } else {
+                scheme.primaryContainer
+            },
+            contentColor = if (state == RefreshButtonState.SUCCEEDED) {
+                scheme.onTertiaryContainer
+            } else {
+                scheme.onPrimaryContainer
+            },
             borderColor = scheme.outline,
             accentBorder = true,
             accentIntensity = 0.7f,
@@ -455,11 +475,83 @@ fun FloatingRefreshButton(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
+                when (state) {
+                    RefreshButtonState.REFRESHING -> CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp,
+                        color = scheme.onPrimaryContainer,
+                    )
+
+                    RefreshButtonState.SUCCEEDED -> Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = stringResource(R.string.refresh_complete),
+                        tint = scheme.onTertiaryContainer,
+                        modifier = Modifier.size(24.dp),
+                    )
+
+                    RefreshButtonState.IDLE -> Icon(
+                        imageVector = Icons.Filled.Refresh,
+                        contentDescription = contentDescription,
+                        tint = scheme.onPrimaryContainer,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Oblong pill companion for [FloatingRefreshButton] using the same tonal container,
+ * outline and accent treatment. Used for primary thread actions such as Reply.
+ */
+@Composable
+fun FloatingPillButton(
+    onClick: () -> Unit,
+    icon: ImageVector,
+    text: String,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+) {
+    val shape = ExpressiveShapes.pill
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = modifier
+            .height(FloatingRefreshLayout.ButtonSize)
+            .clip(shape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        FrostedSurface(
+            modifier = Modifier
+                .fillMaxHeight()
+                .wrapContentWidth(),
+            shape = shape,
+            containerColor = scheme.primaryContainer,
+            contentColor = scheme.onPrimaryContainer,
+            borderColor = scheme.outline,
+            accentBorder = true,
+            accentIntensity = 0.7f,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Icon(
-                    imageVector = Icons.Filled.Refresh,
+                    imageVector = icon,
                     contentDescription = contentDescription,
                     tint = scheme.onPrimaryContainer,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(22.dp),
+                )
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onPrimaryContainer,
+                    maxLines = 1,
                 )
             }
         }

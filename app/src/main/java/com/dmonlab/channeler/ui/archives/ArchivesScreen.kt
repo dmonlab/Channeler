@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -67,6 +68,7 @@ private val SyncIntervalOptions = listOf(15, 30, 60, 120, 240)
 fun ArchivesRoute(
     onThreadClick: (boardCode: String, threadId: Long) -> Unit,
     modifier: Modifier = Modifier,
+    contentTopInset: Dp? = null,
     viewModel: ArchivesViewModel = viewModel(factory = ArchivesViewModel.factory()),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -85,6 +87,7 @@ fun ArchivesRoute(
         onWifiOnlyChange = viewModel::setWifiOnly,
         onSyncIntervalChange = viewModel::setSyncInterval,
         modifier = modifier,
+        contentTopInset = contentTopInset,
     )
 }
 
@@ -103,10 +106,12 @@ fun ArchivesScreen(
     onWifiOnlyChange: (Boolean) -> Unit,
     onSyncIntervalChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    contentTopInset: Dp? = null,
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val chrome = LocalShellChromeInsets.current
+    val topInset = contentTopInset ?: chrome.top
     val messageText = uiState.message?.let { message ->
         context.getString(message.messageRes, *message.formatArgs.toTypedArray())
     }
@@ -123,7 +128,7 @@ fun ArchivesScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(top = chrome.top, bottom = chrome.bottom),
+                        .padding(top = topInset, bottom = chrome.bottom),
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator()
@@ -136,13 +141,13 @@ fun ArchivesScreen(
                 message = stringResource(R.string.archives_error_message, uiState.error),
                 actionLabel = stringResource(R.string.action_retry),
                 onAction = onRetry,
-                modifier = Modifier.padding(top = chrome.top, bottom = chrome.bottom),
+                modifier = Modifier.padding(top = topInset, bottom = chrome.bottom),
             )
 
             uiState.isEmpty -> Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = chrome.top, bottom = chrome.bottom),
+                    .padding(top = topInset, bottom = chrome.bottom),
             ) {
                 ArchivesHeader(
                     uiState = uiState,
@@ -163,7 +168,7 @@ fun ArchivesScreen(
                 contentPadding = PaddingValues(
                     start = 12.dp,
                     end = 12.dp,
-                    top = chrome.top + 4.dp,
+                    top = topInset + 4.dp,
                     bottom = chrome.scrollContentBottomPadding(24.dp),
                 ),
                 verticalArrangement = Arrangement.spacedBy(10.dp),

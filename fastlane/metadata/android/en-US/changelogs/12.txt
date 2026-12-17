@@ -1,0 +1,7 @@
+Channeler 1.3.0
+• Posting, captcha cooldowns and background captcha queueing
+• Pending activity sheet with retry for failed posts
+• Lite thread watcher and inbox with configurable modes and intervals
+• Remembered board/thread sorting and optional Remember last screen
+• Debug Board for local posting tests
+• Animations, status pills and settings polish

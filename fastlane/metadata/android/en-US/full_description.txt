@@ -1,6 +1,6 @@
-Channeler is an open-source, read-only 4chan reader for Android, built with Kotlin, Jetpack Compose and Material 3.
+Channeler is an open-source 4chan client for Android, built with Kotlin, Jetpack Compose and Material 3.
 
-Browse boards, catalogs and threads from a.4cdn.org and view images and videos served by i.4cdn.org. Channeler only performs read-only GET requests and never posts, replies or votes. Requests go through a client-side rate limiter with conditional caching (If-Modified-Since / HTTP 304), so repeat visits and offline fallbacks stay light on the network and battery.
+Browse boards, catalogs and threads from a.4cdn.org, view images and videos from i.4cdn.org, and post replies or new threads through 4chan Pass or the in-app captcha challenge. Requests go through a client-side rate limiter with conditional caching (If-Modified-Since / HTTP 304), so repeat visits and offline fallbacks stay light on the network and battery.
 
 Features:
 • Material 3 interface with dynamic colour (Material You) on Android 12+, light, dark and system themes, plus several built-in colour palettes.
@@ -10,5 +10,8 @@ Features:
 • Single and batch media downloads to device storage via MediaStore, with progress, cancellation, retry and a configurable download folder.
 • Room-backed content filters that hide, collapse or highlight threads, posts and media by keyword or regular expression across comment, subject, author, filename, extension, dimensions and file size fields.
 • WorkManager background thread archival with a Room archive database: watch threads to save posts and downloaded media, sync periodically (optionally Wi-Fi only), view archived threads offline and mark pruned threads as archived (404).
+• Posting with optional media attachments, 4chan Pass encrypted on-device, background captcha cooldowns, posting status/countdowns and retry for failed posts.
+• Lite thread watcher and inbox with per-thread modes, configurable intervals, manual adding and notifications.
+• Remembered sorting, optional Remember last screen restoration, and a Developer settings Debug Board for local posting tests.
 
 Channeler stores filters, settings and optional archived threads locally on your device. There are no accounts, ads, analytics or tracking libraries.

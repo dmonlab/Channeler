@@ -10,7 +10,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.dmonlab.channeler.ui.archives.ArchivedThreadRoute
-import com.dmonlab.channeler.ui.archives.ArchivesRoute
+import com.dmonlab.channeler.ui.watch.ArchiveHubRoute
 import com.dmonlab.channeler.ui.boards.BoardsRoute
 import com.dmonlab.channeler.ui.catalog.CatalogRoute
 import com.dmonlab.channeler.ui.filters.FiltersRoute
@@ -84,9 +84,17 @@ fun AppNavHost(
             }
             composable(AppRoutes.ARCHIVES) {
                 RouteSurface {
-                    ArchivesRoute(
+                    ArchiveHubRoute(
                         onThreadClick = { boardCode, threadId ->
+                            navController.navigate(AppRoutes.threadDetail(boardCode, threadId))
+                        },
+                        onOpenArchivedThread = { boardCode, threadId ->
                             navController.navigate(AppRoutes.archivedThread(boardCode, threadId))
+                        },
+                        onOpenLivePost = { boardCode, threadId, postId ->
+                            navController.navigate(
+                                AppRoutes.threadDetailAtPost(boardCode, threadId, postId),
+                            )
                         },
                     )
                 }
@@ -123,6 +131,9 @@ fun AppNavHost(
                         onThreadClick = { threadId ->
                             navController.navigate(AppRoutes.threadDetail(boardCode, threadId))
                         },
+                        onOpenPost = { code, id, postId ->
+                            navController.navigate(AppRoutes.threadDetailAtPost(code, id, postId))
+                        },
                         onBack = { navController.popBackStack() },
                     )
                 }
@@ -132,6 +143,10 @@ fun AppNavHost(
                 arguments = listOf(
                     navArgument(AppRoutes.BOARD_CODE_ARG) { type = NavType.StringType },
                     navArgument(AppRoutes.THREAD_ID_ARG) { type = NavType.LongType },
+                    navArgument(AppRoutes.POST_ID_ARG) {
+                        type = NavType.LongType
+                        defaultValue = -1L
+                    },
                 ),
             ) { backStackEntry ->
                 RouteSurface {
@@ -141,9 +156,16 @@ fun AppNavHost(
                     val threadId = backStackEntry.arguments
                         ?.getLong(AppRoutes.THREAD_ID_ARG)
                         ?: 0L
+                    val targetPostId = backStackEntry.arguments
+                        ?.getLong(AppRoutes.POST_ID_ARG)
+                        ?.takeIf { it > 0L }
                     ThreadDetailRoute(
                         boardCode = boardCode,
                         threadId = threadId,
+                        initialTargetPostId = targetPostId,
+                        onOpenPost = { code, id, postId ->
+                            navController.navigate(AppRoutes.threadDetailAtPost(code, id, postId))
+                        },
                         downloadViewModel = downloadViewModel,
                         onBack = { navController.popBackStack() },
                         onMediaClick = onMediaClick,

@@ -42,6 +42,27 @@ class SharedPreferencesAppSettingsRepository(
             downloadSubfolder = store.getString(KEY_DOWNLOAD_SUBFOLDER)
                 ?: defaults.downloadSubfolder,
             downloadTreeUri = store.getString(KEY_DOWNLOAD_TREE_URI),
+            catalogSort = enumOrDefault(store.getString(KEY_CATALOG_SORT), defaults.catalogSort),
+            catalogSortDescending = store.getBoolean(
+                KEY_CATALOG_SORT_DESC,
+                defaults.catalogSortDescending,
+            ),
+            threadPostSort = enumOrDefault(
+                store.getString(KEY_THREAD_POST_SORT),
+                defaults.threadPostSort,
+            ),
+            threadPostSortDescending = store.getBoolean(
+                KEY_THREAD_POST_SORT_DESC,
+                defaults.threadPostSortDescending,
+            ),
+            debugBoardEnabled = store.getBoolean(
+                KEY_DEBUG_BOARD,
+                defaults.debugBoardEnabled,
+            ),
+            rememberLastScreen = store.getBoolean(
+                KEY_REMEMBER_LAST_SCREEN,
+                defaults.rememberLastScreen,
+            ),
         ).sanitize()
     }
 
@@ -171,6 +192,40 @@ class SharedPreferencesAppSettingsRepository(
         _settings.value = _settings.value.copy(downloadTreeUri = sanitized)
     }
 
+    override fun setCatalogSort(sort: CatalogSortMode, descending: Boolean) {
+        val current = _settings.value
+        if (current.catalogSort == sort && current.catalogSortDescending == descending) return
+        store.putString(KEY_CATALOG_SORT, sort.name)
+        store.putBoolean(KEY_CATALOG_SORT_DESC, descending)
+        _settings.value = current.copy(
+            catalogSort = sort,
+            catalogSortDescending = descending,
+        )
+    }
+
+    override fun setThreadPostSort(sort: ThreadPostSort, descending: Boolean) {
+        val current = _settings.value
+        if (current.threadPostSort == sort && current.threadPostSortDescending == descending) return
+        store.putString(KEY_THREAD_POST_SORT, sort.name)
+        store.putBoolean(KEY_THREAD_POST_SORT_DESC, descending)
+        _settings.value = current.copy(
+            threadPostSort = sort,
+            threadPostSortDescending = descending,
+        )
+    }
+
+    override fun setDebugBoardEnabled(enabled: Boolean) {
+        if (_settings.value.debugBoardEnabled == enabled) return
+        store.putBoolean(KEY_DEBUG_BOARD, enabled)
+        _settings.value = _settings.value.copy(debugBoardEnabled = enabled)
+    }
+
+    override fun setRememberLastScreen(enabled: Boolean) {
+        if (_settings.value.rememberLastScreen == enabled) return
+        store.putBoolean(KEY_REMEMBER_LAST_SCREEN, enabled)
+        _settings.value = _settings.value.copy(rememberLastScreen = enabled)
+    }
+
     private inline fun <reified T : Enum<T>> enumOrDefault(name: String?, default: T): T {
         if (name.isNullOrBlank()) return default
         return enumValues<T>().firstOrNull { it.name == name } ?: default
@@ -193,6 +248,12 @@ class SharedPreferencesAppSettingsRepository(
         private const val KEY_PINNED_BOARDS = "pinned_board_codes"
         private const val KEY_DOWNLOAD_SUBFOLDER = "download_subfolder"
         private const val KEY_DOWNLOAD_TREE_URI = "download_tree_uri"
+        private const val KEY_CATALOG_SORT = "catalog_sort"
+        private const val KEY_CATALOG_SORT_DESC = "catalog_sort_descending"
+        private const val KEY_THREAD_POST_SORT = "thread_post_sort"
+        private const val KEY_THREAD_POST_SORT_DESC = "thread_post_sort_descending"
+        private const val KEY_DEBUG_BOARD = "debug_board_enabled"
+        private const val KEY_REMEMBER_LAST_SCREEN = "remember_last_screen"
 
         /** Production factory reading/writing the app's SharedPreferences file. */
         fun create(context: Context): SharedPreferencesAppSettingsRepository =

@@ -1,0 +1,591 @@
+package com.dmonlab.channeler.ui.watch
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.dmonlab.channeler.R
+import com.dmonlab.channeler.data.watch.InboxItem
+import com.dmonlab.channeler.data.watch.InboxItemKind
+import com.dmonlab.channeler.data.watch.WatchMode
+import com.dmonlab.channeler.data.watch.WatchSource
+import com.dmonlab.channeler.data.watch.WatchStatus
+import com.dmonlab.channeler.data.watch.WatchedThread
+import com.dmonlab.channeler.ui.archives.ArchivesRoute
+import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
+import com.dmonlab.channeler.ui.components.ExpressiveFilterChip
+import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
+import com.dmonlab.channeler.ui.components.ExpressiveSwitch
+import com.dmonlab.channeler.ui.components.formatDateTime
+import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
+import com.dmonlab.channeler.ui.theme.ExpressiveCard
+
+private val WatchIntervalOptions = listOf(15, 30, 60, 120, 240)
+
+@Composable
+fun ArchiveHubRoute(
+    onThreadClick: (boardCode: String, threadId: Long) -> Unit,
+    onOpenArchivedThread: (boardCode: String, threadId: Long) -> Unit,
+    onOpenLivePost: (boardCode: String, threadId: Long, postId: Long) -> Unit,
+    modifier: Modifier = Modifier,
+    watcherViewModel: WatcherViewModel = viewModel(factory = WatcherViewModel.factory()),
+) {
+    val uiState by watcherViewModel.uiState.collectAsStateWithLifecycle()
+    var selectedTab by rememberSaveable { mutableStateOf(0) }
+    val chrome = LocalShellChromeInsets.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(uiState.message) {
+        val message = uiState.message
+        if (message != null) {
+            snackbarHostState.showSnackbar(message)
+            watcherViewModel.onMessageShown()
+        }
+    }
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            TabRow(
+                selectedTabIndex = selectedTab,
+                modifier = Modifier.padding(top = chrome.top),
+            ) {
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    text = { Text(stringResource(R.string.archive_tab_archives)) },
+                )
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    text = { Text(stringResource(R.string.archive_tab_watcher)) },
+                )
+                Tab(
+                    selected = selectedTab == 2,
+                    onClick = { selectedTab = 2 },
+                    text = {
+                        val unread = uiState.unreadCount
+                        Text(
+                            if (unread > 0) {
+                                stringResource(R.string.archive_tab_inbox) + " ($unread)"
+                            } else {
+                                stringResource(R.string.archive_tab_inbox)
+                            },
+                        )
+                    },
+                )
+            }
+            when (selectedTab) {
+                0 -> ArchivesRoute(
+                    onThreadClick = onOpenArchivedThread,
+                    modifier = Modifier.weight(1f),
+                    contentTopInset = 0.dp,
+                )
+
+                1 -> WatcherTab(
+                    uiState = uiState,
+                    onAdd = watcherViewModel::openAddDialog,
+                    onCheckNow = watcherViewModel::checkNow,
+                    onCheckAll = watcherViewModel::checkAll,
+                    onSetMode = watcherViewModel::setMode,
+                    onSetNotifications = watcherViewModel::setNotifications,
+                    onSetInterval = watcherViewModel::setInterval,
+                    onTogglePaused = watcherViewModel::togglePaused,
+                    onRemove = watcherViewModel::remove,
+                    onOpenThread = { thread ->
+                        onThreadClick(thread.boardCode, thread.threadId)
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+
+                else -> InboxTab(
+                    uiState = uiState,
+                    onOpen = { item ->
+                        watcherViewModel.markRead(item)
+                        onOpenLivePost(item.boardCode, item.threadId, item.postId)
+                    },
+                    onMarkAllRead = watcherViewModel::markAllRead,
+                    onClearRead = watcherViewModel::clearRead,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 16.dp),
+        ) { data -> ExpressiveSnackbar(data = data) }
+    }
+    if (uiState.isAddDialogOpen) {
+        AddWatchDialog(
+            isAdding = uiState.isAdding,
+            onDismiss = watcherViewModel::closeAddDialog,
+            onAdd = watcherViewModel::addManual,
+        )
+    }
+}
+
+@Composable
+private fun WatcherTab(
+    uiState: WatcherUiState,
+    onAdd: () -> Unit,
+    onCheckNow: (WatchedThread) -> Unit,
+    onCheckAll: () -> Unit,
+    onSetMode: (WatchedThread, WatchMode) -> Unit,
+    onSetNotifications: (WatchedThread, Boolean) -> Unit,
+    onSetInterval: (WatchedThread, Int) -> Unit,
+    onTogglePaused: (WatchedThread) -> Unit,
+    onRemove: (WatchedThread) -> Unit,
+    onOpenThread: (WatchedThread) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (uiState.isLoading) {
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+    Column(modifier = modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Button(onClick = onAdd) { Text(stringResource(R.string.watcher_add)) }
+            OutlinedButton(
+                onClick = onCheckAll,
+                enabled = !uiState.isCheckingAll && uiState.threads.any { !it.isEnded },
+            ) {
+                Text(
+                    if (uiState.isCheckingAll) {
+                        stringResource(R.string.watcher_syncing)
+                    } else {
+                        stringResource(R.string.watcher_check_all)
+                    },
+                )
+            }
+        }
+        if (uiState.threads.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.watcher_empty_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        stringResource(R.string.watcher_empty_message),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(uiState.threads, key = { it.key }) { thread ->
+                    WatchedThreadCard(
+                        thread = thread,
+                        isChecking = thread.key in uiState.checkingKeys,
+                        onOpen = { onOpenThread(thread) },
+                        onCheckNow = { onCheckNow(thread) },
+                        onSetMode = { onSetMode(thread, it) },
+                        onSetNotifications = { onSetNotifications(thread, it) },
+                        onSetInterval = { onSetInterval(thread, it) },
+                        onTogglePaused = { onTogglePaused(thread) },
+                        onRemove = { onRemove(thread) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WatchedThreadCard(
+    thread: WatchedThread,
+    isChecking: Boolean,
+    onOpen: () -> Unit,
+    onCheckNow: () -> Unit,
+    onSetMode: (WatchMode) -> Unit,
+    onSetNotifications: (Boolean) -> Unit,
+    onSetInterval: (Int) -> Unit,
+    onTogglePaused: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    var modeMenu by remember { mutableStateOf(false) }
+    var intervalMenu by remember { mutableStateOf(false) }
+    ExpressiveCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = thread.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "/${thread.boardCode}/ · #${thread.threadId} · " +
+                    "${stringResource(watchSourceLabel(thread.source))} · " +
+                    stringResource(watchStatusLabel(thread.status)),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (thread.lastError != null) {
+                Text(
+                    thread.lastError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            } else if (thread.baselinePending) {
+                Text(
+                    stringResource(R.string.watcher_baseline_pending),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            } else if (thread.lastCheckedAtMillis > 0L) {
+                Text(
+                    stringResource(
+                        R.string.watcher_last_checked,
+                        formatDateTime(thread.lastCheckedAtMillis),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.watcher_notifications),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                ExpressiveSwitch(
+                    checked = thread.notificationsEnabled,
+                    onCheckedChange = onSetNotifications,
+                )
+            }
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box {
+                    TextButton(onClick = { modeMenu = true }) {
+                        Text(stringResource(watchModeLabel(thread.mode)))
+                    }
+                    DropdownMenu(expanded = modeMenu, onDismissRequest = { modeMenu = false }) {
+                        WatchMode.entries.forEach { mode ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(watchModeLabel(mode))) },
+                                onClick = {
+                                    onSetMode(mode)
+                                    modeMenu = false
+                                },
+                            )
+                        }
+                    }
+                }
+                Box {
+                    TextButton(onClick = { intervalMenu = true }) {
+                        Text(stringResource(R.string.watcher_interval_value, thread.intervalMinutes))
+                    }
+                    DropdownMenu(
+                        expanded = intervalMenu,
+                        onDismissRequest = { intervalMenu = false },
+                    ) {
+                        WatchIntervalOptions.forEach { minutes ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(stringResource(R.string.watcher_interval_value, minutes))
+                                },
+                                onClick = {
+                                    onSetInterval(minutes)
+                                    intervalMenu = false
+                                },
+                            )
+                        }
+                    }
+                }
+                TextButton(onClick = onCheckNow, enabled = !isChecking && !thread.isEnded) {
+                    Text(
+                        if (isChecking) {
+                            stringResource(R.string.watcher_syncing)
+                        } else {
+                            stringResource(R.string.watcher_check_now)
+                        },
+                    )
+                }
+                if (!thread.isEnded) {
+                    TextButton(onClick = onTogglePaused) {
+                        Text(
+                            stringResource(
+                                if (thread.isPaused) R.string.watcher_resume else R.string.watcher_pause,
+                            ),
+                        )
+                    }
+                }
+                TextButton(onClick = onRemove) {
+                    Text(stringResource(R.string.watcher_remove))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InboxTab(
+    uiState: WatcherUiState,
+    onOpen: (InboxItem) -> Unit,
+    onMarkAllRead: () -> Unit,
+    onClearRead: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (uiState.isLoading) {
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+    Column(modifier = modifier.fillMaxSize()) {
+        if (uiState.inbox.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+            ) {
+                TextButton(onClick = onMarkAllRead) {
+                    Text(stringResource(R.string.inbox_mark_all_read))
+                }
+                TextButton(onClick = onClearRead) {
+                    Text(stringResource(R.string.inbox_clear_read))
+                }
+            }
+        }
+        if (uiState.inbox.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.inbox_empty_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        stringResource(R.string.inbox_empty_message),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (uiState.yourPosts.isNotEmpty()) {
+                    item(key = "inbox_your_posts_header") {
+                        SectionLabel(stringResource(R.string.inbox_your_posts))
+                    }
+                    items(uiState.yourPosts, key = { "own-${it.id}" }) { item ->
+                        InboxRow(item, onOpen = { onOpen(item) })
+                    }
+                }
+                if (uiState.watchUpdates.isNotEmpty()) {
+                    item(key = "inbox_watch_header") {
+                        SectionLabel(stringResource(R.string.inbox_watch_updates))
+                    }
+                    items(uiState.watchUpdates, key = { "watch-${it.id}" }) { item ->
+                        InboxRow(item, onOpen = { onOpen(item) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
+    )
+}
+
+@Composable
+private fun InboxRow(item: InboxItem, onOpen: () -> Unit) {
+    ExpressiveCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = if (item.isRead) item.title else "● ${item.title}",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (item.isRead) FontWeight.Normal else FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (item.excerpt.isNotBlank()) {
+                Text(
+                    item.excerpt,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                text = "/${item.boardCode}/ #${item.postId} · ${formatDateTime(item.createdAtMillis)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AddWatchDialog(
+    isAdding: Boolean,
+    onDismiss: () -> Unit,
+    onAdd: (String, WatchMode, Int, Boolean) -> Unit,
+) {
+    var input by rememberSaveable { mutableStateOf("") }
+    var mode by rememberSaveable { mutableStateOf(WatchMode.ALL_POSTS) }
+    var interval by rememberSaveable { mutableStateOf(30) }
+    var notifications by rememberSaveable { mutableStateOf(true) }
+    ExpressiveAlertDialog(
+        onDismissRequest = { if (!isAdding) onDismiss() },
+        title = { Text(stringResource(R.string.watcher_add_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.watcher_add_hint)) },
+                    enabled = !isAdding,
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    WatchMode.entries.forEach { option ->
+                        FilterChip(
+                            selected = mode == option,
+                            onClick = { mode = option },
+                            label = { Text(stringResource(watchModeLabel(option))) },
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.watcher_notifications),
+                        modifier = Modifier.weight(1f),
+                    )
+                    ExpressiveSwitch(
+                        checked = notifications,
+                        onCheckedChange = { notifications = it },
+                    )
+                }
+                Text(
+                    stringResource(R.string.watcher_interval_value, interval),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onAdd(input, mode, interval, notifications) },
+                enabled = !isAdding && input.isNotBlank(),
+            ) {
+                Text(stringResource(R.string.watcher_add))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isAdding) {
+                Text(stringResource(com.dmonlab.channeler.R.string.composer_cancel))
+            }
+        },
+    )
+}
+
+private fun watchModeLabel(mode: WatchMode): Int = when (mode) {
+    WatchMode.ALL_POSTS -> R.string.watch_mode_all
+    WatchMode.DIRECT_REPLIES -> R.string.watch_mode_direct
+    WatchMode.ALL_EXCEPT_OWN -> R.string.watch_mode_all_except_own
+}
+
+private fun watchSourceLabel(source: WatchSource): Int = when (source) {
+    WatchSource.CREATED -> R.string.watch_source_created
+    WatchSource.REPLIED -> R.string.watch_source_replied
+    WatchSource.MANUAL -> R.string.watch_source_manual
+}
+
+private fun watchStatusLabel(status: WatchStatus): Int = when (status) {
+    WatchStatus.ACTIVE -> R.string.watch_status_active
+    WatchStatus.PAUSED -> R.string.watch_status_paused
+    WatchStatus.ENDED -> R.string.watch_status_ended
+}

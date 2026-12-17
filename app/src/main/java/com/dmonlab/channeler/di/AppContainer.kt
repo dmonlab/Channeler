@@ -7,7 +7,13 @@ import com.dmonlab.channeler.data.archive.ArchiveDownloadedMediaObserver
 import com.dmonlab.channeler.data.archive.ArchiveSyncPreferences
 import com.dmonlab.channeler.data.archive.RoomArchiveRepository
 import com.dmonlab.channeler.data.archive.SharedPreferencesArchiveSyncPreferences
+import com.dmonlab.channeler.data.auth.CaptchaCoordinator
 import com.dmonlab.channeler.data.auth.HybridPostAuthProvider
+import com.dmonlab.channeler.data.debug.DebugAwareBoardRepository
+import com.dmonlab.channeler.data.debug.DebugAwareCatalogRepository
+import com.dmonlab.channeler.data.debug.DebugAwarePostRepository
+import com.dmonlab.channeler.data.debug.DebugAwareThreadRepository
+import com.dmonlab.channeler.data.debug.DebugBoardStore
 import com.dmonlab.channeler.data.auth.KeystorePassSessionStore
 import com.dmonlab.channeler.data.auth.PassAuthRepository
 import com.dmonlab.channeler.data.auth.PassSessionStore
@@ -17,6 +23,9 @@ import com.dmonlab.channeler.data.filter.FilterDatabase
 import com.dmonlab.channeler.data.filter.RoomFilterRuleRepository
 import com.dmonlab.channeler.data.media.AndroidMediaStoreStorage
 import com.dmonlab.channeler.data.media.AndroidUploadMediaPreparer
+import com.dmonlab.channeler.data.navigation.LastLocationStore
+import com.dmonlab.channeler.data.navigation.SharedPreferencesLastLocationStore
+import com.dmonlab.channeler.data.post.PostingCoordinator
 import com.dmonlab.channeler.data.media.BatchMediaDownloader
 import com.dmonlab.channeler.data.media.DownloadFilterHook
 import com.dmonlab.channeler.data.media.DownloadFolderConfig
@@ -39,11 +48,20 @@ import com.dmonlab.channeler.data.repository.NetworkThreadRepository
 import com.dmonlab.channeler.data.repository.PostAuthProvider
 import com.dmonlab.channeler.data.repository.PostRepository
 import com.dmonlab.channeler.data.repository.ThreadRepository
+import com.dmonlab.channeler.data.status.PendingStatusCenter
+import com.dmonlab.channeler.data.watch.AndroidWatchNotifier
+import com.dmonlab.channeler.data.watch.RoomWatchRepository
+import com.dmonlab.channeler.data.watch.SharedPreferencesWatchPreferences
+import com.dmonlab.channeler.data.watch.WatchDatabase
+import com.dmonlab.channeler.data.watch.WatchNavigationRequest
+import com.dmonlab.channeler.data.watch.WatchPreferences
+import com.dmonlab.channeler.data.watch.WatchRepository
 import com.dmonlab.channeler.data.reading.ReadingHistoryRepository
 import com.dmonlab.channeler.data.reading.SharedPreferencesReadingHistoryRepository
 import com.dmonlab.channeler.data.settings.AppSettingsRepository
 import com.dmonlab.channeler.data.settings.SharedPreferencesAppSettingsRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
@@ -71,7 +89,7 @@ import kotlinx.coroutines.SupervisorJob
  */
 class AppContainer(context: Context) {
 
-    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val appContext = context.applicationContext
     private val responseCache = ConditionalResponseCache()
     private val rateLimiter = ApiRateLimiter()
@@ -87,11 +105,14 @@ class AppContainer(context: Context) {
     private val mediaClient = FourChanClientFactory.createMediaClient()
     private val filterDatabase = FilterDatabase.getInstance(appContext)
     private val archiveDatabase = ArchiveDatabase.getInstance(appContext)
+    private val watchDatabase = WatchDatabase.getInstance(appContext)
 
     // V1: persisted general settings (theme, scaling, animations, mute default, boards,
     // download folder).
     val settingsRepository: AppSettingsRepository =
         SharedPreferencesAppSettingsRepository.create(appContext)
+
+    val lastLocationStore: LastLocationStore = SharedPreferencesLastLocationStore(appContext)
 
     // Reading/view history: per-thread read position plus viewed threads/media/posts,
     // kept outside the Room archive so recording views never touches archived snapshots.
@@ -104,21 +125,34 @@ class AppContainer(context: Context) {
 
     private val mediaStorage = AndroidMediaStoreStorage(appContext, downloadFolderProvider)
 
-    val boardRepository: BoardRepository = NetworkBoardRepository(
-        api = fourChanApi,
-        cache = responseCache,
-        scope = applicationScope,
+    private val debugBoardStore = DebugBoardStore()
+
+    val boardRepository: BoardRepository = DebugAwareBoardRepository(
+        delegate = NetworkBoardRepository(
+            api = fourChanApi,
+            cache = responseCache,
+            scope = applicationScope,
+            settingsRepository = settingsRepository,
+        ),
         settingsRepository = settingsRepository,
     )
 
-    val catalogRepository: CatalogRepository = NetworkCatalogRepository(
-        api = fourChanApi,
-        cache = responseCache,
+    val catalogRepository: CatalogRepository = DebugAwareCatalogRepository(
+        delegate = NetworkCatalogRepository(
+            api = fourChanApi,
+            cache = responseCache,
+        ),
+        store = debugBoardStore,
+        settingsRepository = settingsRepository,
     )
 
-    val threadRepository: ThreadRepository = NetworkThreadRepository(
-        api = fourChanApi,
-        cache = responseCache,
+    val threadRepository: ThreadRepository = DebugAwareThreadRepository(
+        delegate = NetworkThreadRepository(
+            api = fourChanApi,
+            cache = responseCache,
+        ),
+        store = debugBoardStore,
+        settingsRepository = settingsRepository,
     )
 
     // Milestone 4: persisted content filter rules shared by catalog, thread and downloads.
@@ -174,6 +208,8 @@ class AppContainer(context: Context) {
     // on a captcha token supplied by the posting UI.
     val uploadMediaPreparer: UploadMediaPreparer = AndroidUploadMediaPreparer(appContext)
 
+    val captchaCoordinator: CaptchaCoordinator = CaptchaCoordinator(applicationScope)
+
     val passSessionStore: PassSessionStore =
         KeystorePassSessionStore.create(appContext)
 
@@ -184,9 +220,37 @@ class AppContainer(context: Context) {
 
     private val postAuthProvider: PostAuthProvider = HybridPostAuthProvider(passSessionStore)
 
-    val postRepository: PostRepository = NetworkPostRepository(
-        api = fourChanPostApi,
-        authProvider = postAuthProvider,
-        cleanupAttachment = uploadMediaPreparer::cleanup,
+    val postRepository: PostRepository = DebugAwarePostRepository(
+        delegate = NetworkPostRepository(
+            api = fourChanPostApi,
+            authProvider = postAuthProvider,
+            cleanupAttachment = uploadMediaPreparer::cleanup,
+        ),
+        store = debugBoardStore,
+        settingsRepository = settingsRepository,
     )
+
+    val watchPreferences: WatchPreferences = SharedPreferencesWatchPreferences(appContext)
+
+    val watchRepository: WatchRepository = RoomWatchRepository(
+        dao = watchDatabase.watchDao(),
+        threadRepository = threadRepository,
+        preferences = watchPreferences,
+        notifier = AndroidWatchNotifier(appContext),
+    )
+
+    val postingCoordinator: PostingCoordinator = PostingCoordinator(
+        threadRepository = threadRepository,
+        watchRepository = watchRepository,
+        scope = applicationScope,
+    )
+
+    val statusCenter: PendingStatusCenter = PendingStatusCenter(
+        postingCoordinator = postingCoordinator,
+        captchaCoordinator = captchaCoordinator,
+        scope = applicationScope,
+    )
+
+    /** Notification taps and other deep links consumed by AppShell. */
+    val navigationRequests = Channel<WatchNavigationRequest>(Channel.BUFFERED)
 }

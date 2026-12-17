@@ -171,7 +171,9 @@ object PostResponseParser {
             errmsg = errmsg,
         )?.let { return it }
 
-        return PostResult.NetworkError("Unexpected response from server.")
+        return PostResult.NetworkError(
+            "4chan returned an unexpected response. A VPN, proxy, or network block may be interfering—turn it off or switch networks and try again.",
+        )
     }
 
     private fun parseThreadMarker(

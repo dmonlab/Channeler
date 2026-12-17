@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -36,9 +37,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,18 +52,28 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.dmonlab.channeler.ChannelerApplication
 import com.dmonlab.channeler.R
+import com.dmonlab.channeler.data.auth.CaptchaSession
+import com.dmonlab.channeler.data.post.ActivePosting
+import com.dmonlab.channeler.data.status.PendingStatusState
+import com.dmonlab.channeler.data.post.PostingPhase
 import com.dmonlab.channeler.data.reading.ReadingHistoryRepository
 import com.dmonlab.channeler.data.settings.LayoutType
 import com.dmonlab.channeler.ui.components.EmptyState
 import com.dmonlab.channeler.ui.components.ExpressiveSearchField
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
+import com.dmonlab.channeler.ui.components.PendingStatusSheet
+import com.dmonlab.channeler.ui.components.PendingStatusSlot
+import com.dmonlab.channeler.ui.components.FloatingPillButton
 import com.dmonlab.channeler.ui.components.FloatingRefreshButton
+import com.dmonlab.channeler.ui.components.RefreshButtonState
 import com.dmonlab.channeler.ui.components.FloatingRefreshLayout
 import com.dmonlab.channeler.ui.components.UiNotice
 import com.dmonlab.channeler.ui.components.refreshContentBottomPadding
@@ -70,12 +83,14 @@ import com.dmonlab.channeler.ui.post.PostComposerSheet
 import com.dmonlab.channeler.ui.post.PostComposerViewModel
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.LocalAppSettings
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
 @Composable
 fun CatalogRoute(
     boardCode: String,
     onThreadClick: (Long) -> Unit,
+    onOpenPost: (boardCode: String, threadId: Long, postId: Long) -> Unit = { _, _, _ -> },
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: CatalogViewModel = viewModel(
@@ -91,12 +106,65 @@ fun CatalogRoute(
         ),
     )
     var composerOpen by remember { mutableStateOf(false) }
+    val composerState by composerViewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val appContainer = remember(context) {
+        (context.applicationContext as? ChannelerApplication)?.container
+    }
+    val statusCenter = appContainer?.statusCenter
+    val statusFlow = statusCenter?.state
+    val statusState by (
+        statusFlow?.collectAsStateWithLifecycle()
+            ?: remember { mutableStateOf(PendingStatusState()) }
+        )
+    DisposableEffect(statusCenter) {
+        statusCenter?.acquireLocalSlot()
+        onDispose { statusCenter?.releaseLocalSlot() }
+    }
+    val onPostingAction: (ActivePosting) -> Unit = { posting ->
+        when (posting.phase) {
+            PostingPhase.WAITING -> appContainer?.postingCoordinator?.checkNow(posting.id)
+            PostingPhase.CONFIRMED -> {
+                val threadId = posting.threadId
+                val postId = posting.postId
+                if (threadId != null && postId != null) {
+                    onOpenPost(posting.boardCode, threadId, postId)
+                }
+                appContainer?.postingCoordinator?.dismiss(posting.id)
+            }
+
+            PostingPhase.FAILED -> appContainer?.postingCoordinator?.retry(posting.id)
+            PostingPhase.POSTING -> Unit
+        }
+    }
+    val onCaptchaAction: (CaptchaSession) -> Unit = { session ->
+        appContainer?.captchaCoordinator?.expand(session.id)
+    }
+    val onCancelCaptcha: (CaptchaSession) -> Unit = { session ->
+        appContainer?.captchaCoordinator?.cancel(session.id)
+    }
+    val onDismissPosting: (ActivePosting) -> Unit = { posting ->
+        appContainer?.postingCoordinator?.dismiss(posting.id)
+    }
+    LaunchedEffect(composerState.pendingCaptcha, composerState.error) {
+        if (composerState.pendingCaptcha != null || composerState.error != null) {
+            composerOpen = true
+        }
+    }
+    LaunchedEffect(composerViewModel) {
+        composerViewModel.events.collect { submitted ->
+            composerOpen = false
+            viewModel.refreshSilently()
+            onThreadClick(submitted.threadId)
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         CatalogScreen(
             uiState = uiState,
             onQueryChange = viewModel::onQueryChange,
             onSortSelected = viewModel::onSortSelected,
+        onToggleSortDirection = viewModel::toggleSortDirection,
             onRefresh = viewModel::refresh,
             onRetry = viewModel::retry,
             onClearSearch = viewModel::clearSearch,
@@ -105,17 +173,18 @@ fun CatalogRoute(
             onThreadClick = onThreadClick,
             onBack = onBack,
             onNewThread = { composerOpen = true },
+            statusState = statusState,
+            onPostingAction = onPostingAction,
+            onDismissPosting = onDismissPosting,
+            onCaptchaAction = onCaptchaAction,
+            onCancelCaptcha = onCancelCaptcha,
             modifier = Modifier.fillMaxSize(),
         )
         if (composerOpen) {
             PostComposerSheet(
                 viewModel = composerViewModel,
                 onDismiss = { composerOpen = false },
-                onSubmitted = { submitted ->
-                    composerOpen = false
-                    viewModel.refresh()
-                    onThreadClick(submitted.threadId)
-                },
+                onMinimized = { composerOpen = false },
             )
         }
     }
@@ -126,6 +195,7 @@ fun CatalogScreen(
     uiState: CatalogUiState,
     onQueryChange: (String) -> Unit,
     onSortSelected: (CatalogSort) -> Unit,
+    onToggleSortDirection: () -> Unit = {},
     onRefresh: () -> Unit,
     onRetry: () -> Unit,
     onClearSearch: () -> Unit,
@@ -135,9 +205,25 @@ fun CatalogScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onNewThread: () -> Unit = {},
+    statusState: PendingStatusState = PendingStatusState(),
+    onPostingAction: (ActivePosting) -> Unit = {},
+    onDismissPosting: (ActivePosting) -> Unit = {},
+    onCaptchaAction: (CaptchaSession) -> Unit = {},
+    onCancelCaptcha: (CaptchaSession) -> Unit = {},
 ) {
+    var showPendingStatuses by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val chrome = LocalShellChromeInsets.current
+    var lastRefreshSuccessVersion by remember { mutableStateOf(uiState.refreshSuccessVersion) }
+    var showRefreshSuccess by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.refreshSuccessVersion) {
+        if (uiState.refreshSuccessVersion != lastRefreshSuccessVersion) {
+            lastRefreshSuccessVersion = uiState.refreshSuccessVersion
+            showRefreshSuccess = true
+            delay(1_500L)
+            showRefreshSuccess = false
+        }
+    }
     val noticeText = when (val notice = uiState.notice) {
         null -> null
         UiNotice.UpToDate -> stringResource(R.string.notice_up_to_date)
@@ -167,6 +253,7 @@ fun CatalogScreen(
                 onThreadClick = onThreadClick,
                 onQueryChange = onQueryChange,
                 onSortSelected = onSortSelected,
+                onToggleSortDirection = onToggleSortDirection,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
@@ -180,6 +267,7 @@ fun CatalogScreen(
                         uiState = uiState,
                         onQueryChange = onQueryChange,
                         onSortSelected = onSortSelected,
+                        onToggleSortDirection = onToggleSortDirection,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -260,24 +348,57 @@ fun CatalogScreen(
         ) { data ->
             ExpressiveSnackbar(data = data)
         }
-        if (!uiState.isNotFound) {
-            ExtendedFloatingActionButton(
-                onClick = onNewThread,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(
-                        start = FloatingRefreshLayout.EdgeMargin,
-                        bottom = chrome.scrollContentBottomPadding(FloatingRefreshLayout.EdgeMargin),
-                    ),
-                icon = {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = null,
-                    )
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(
+                    start = FloatingRefreshLayout.EdgeMargin,
+                    end = FloatingRefreshLayout.EdgeMargin,
+                    bottom = chrome.scrollContentBottomPadding(FloatingRefreshLayout.EdgeMargin),
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (!uiState.isNotFound) {
+                FloatingPillButton(
+                    onClick = onNewThread,
+                    icon = Icons.Filled.Add,
+                    text = stringResource(R.string.catalog_new_thread),
+                )
+            }
+            if (statusState.primary != null) {
+                PendingStatusSlot(
+                    state = statusState,
+                    onPostingAction = onPostingAction,
+                    onCaptchaAction = onCaptchaAction,
+                    onOpenPending = { showPendingStatuses = true },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(FloatingRefreshLayout.ButtonSize),
+                    fillWidth = true,
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            FloatingRefreshButton(
+                onClick = onRefresh,
+                contentDescription = stringResource(R.string.catalog_refresh),
+                state = when {
+                    uiState.isRefreshing -> RefreshButtonState.REFRESHING
+                    showRefreshSuccess -> RefreshButtonState.SUCCEEDED
+                    else -> RefreshButtonState.IDLE
                 },
-                text = { Text(stringResource(R.string.catalog_new_thread)) },
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+        if (showPendingStatuses) {
+            PendingStatusSheet(
+                state = statusState,
+                onDismiss = { showPendingStatuses = false },
+                onPostingAction = onPostingAction,
+                onDismissPosting = onDismissPosting,
+                onCaptchaAction = onCaptchaAction,
+                onCancelCaptcha = onCancelCaptcha,
             )
         }
     }
@@ -288,6 +409,7 @@ private fun CatalogHeader(
     uiState: CatalogUiState,
     onQueryChange: (String) -> Unit,
     onSortSelected: (CatalogSort) -> Unit,
+    onToggleSortDirection: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -309,7 +431,11 @@ private fun CatalogHeader(
                 }
             },
         )
-        CatalogSortRow(uiState = uiState, onSortSelected = onSortSelected)
+        CatalogSortRow(
+            uiState = uiState,
+            onSortSelected = onSortSelected,
+            onToggleSortDirection = onToggleSortDirection,
+        )
     }
 }
 
@@ -317,6 +443,7 @@ private fun CatalogHeader(
 private fun CatalogSortRow(
     uiState: CatalogUiState,
     onSortSelected: (CatalogSort) -> Unit,
+    onToggleSortDirection: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Row(
@@ -377,6 +504,12 @@ private fun CatalogSortRow(
                 }
             }
         }
+        TextButton(onClick = onToggleSortDirection) {
+            Text(
+                text = if (uiState.sortDescending) "\u2193" else "\u2191",
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
         Spacer(Modifier.weight(1f))
         Column(
             horizontalAlignment = Alignment.End,
@@ -417,6 +550,7 @@ private fun CatalogGrid(
     onThreadClick: (Long) -> Unit,
     onQueryChange: (String) -> Unit,
     onSortSelected: (CatalogSort) -> Unit,
+    onToggleSortDirection: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val chrome = LocalShellChromeInsets.current
@@ -469,6 +603,7 @@ private fun CatalogGrid(
                     uiState = uiState,
                     onQueryChange = onQueryChange,
                     onSortSelected = onSortSelected,
+                    onToggleSortDirection = onToggleSortDirection,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 8.dp),
@@ -500,16 +635,6 @@ private fun CatalogGrid(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = chrome.top),
-        )
-        FloatingRefreshButton(
-            onClick = onRefresh,
-            contentDescription = stringResource(R.string.catalog_refresh),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(
-                    end = FloatingRefreshLayout.EdgeMargin,
-                    bottom = chrome.scrollContentBottomPadding(FloatingRefreshLayout.EdgeMargin),
-                ),
         )
     }
 }

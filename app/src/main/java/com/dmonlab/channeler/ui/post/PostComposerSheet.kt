@@ -42,12 +42,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,6 +61,7 @@ import com.dmonlab.channeler.data.auth.PassAuthState
 import com.dmonlab.channeler.ui.components.formatFileSize
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
+import kotlinx.coroutines.launch
 
 /**
  * Material 3 modal sheet hosting the reply / new-thread composer.
@@ -72,17 +76,21 @@ fun PostComposerSheet(
     viewModel: PostComposerViewModel,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    onMinimized: () -> Unit = {},
     onSubmitted: (PostSubmitted) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val motion = LocalMotionSpecs.current
     val currentOnSubmitted = rememberUpdatedState(onSubmitted)
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val scope = rememberCoroutineScope()
     var showIdentity by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(viewModel) {
-        viewModel.events.collect { event ->
-            currentOnSubmitted.value(event)
+    LaunchedEffect(state.pendingCaptcha, state.error) {
+        if ((state.pendingCaptcha != null || state.error != null) && !sheetState.isVisible) {
+            sheetState.show()
         }
     }
 
@@ -192,7 +200,20 @@ fun PostComposerSheet(
                 }
                 Spacer(Modifier.weight(1f))
                 Button(
-                    onClick = viewModel::submit,
+                    onClick = {
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                        viewModel.submit()
+                        if (state.hasContent) {
+                            scope.launch {
+                                sheetState.hide()
+                                val latest = viewModel.uiState.value
+                                if (latest.pendingCaptcha == null && latest.error == null) {
+                                    onMinimized()
+                                }
+                            }
+                        }
+                    },
                     enabled = state.canSubmit,
                 ) {
                     if (state.isSubmitting) {

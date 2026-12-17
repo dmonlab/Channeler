@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,9 +30,11 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,20 +51,30 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.dmonlab.channeler.ChannelerApplication
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.archive.ArchivedThreadStatus
+import com.dmonlab.channeler.data.auth.CaptchaSession
 import com.dmonlab.channeler.data.comment.QuoteReference
+import com.dmonlab.channeler.data.post.ActivePosting
+import com.dmonlab.channeler.data.post.PostingPhase
+import com.dmonlab.channeler.data.status.PendingStatusState
 import com.dmonlab.channeler.data.media.BatchDownloadState
 import com.dmonlab.channeler.data.media.ThreadMediaItem
 import com.dmonlab.channeler.data.media.ThreadMediaList
 import com.dmonlab.channeler.data.media.toDownloadRequest
 import com.dmonlab.channeler.data.model.ChanThread
+import com.dmonlab.channeler.data.settings.ThreadPostSort
 import com.dmonlab.channeler.domain.filter.FilteredPost
 import com.dmonlab.channeler.domain.filter.PostFilterState
 import com.dmonlab.channeler.domain.filter.ThreadFilterResolver
 import com.dmonlab.channeler.ui.components.EmptyState
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
+import com.dmonlab.channeler.ui.components.PendingStatusSheet
+import com.dmonlab.channeler.ui.components.PendingStatusSlot
+import com.dmonlab.channeler.ui.components.FloatingPillButton
 import com.dmonlab.channeler.ui.components.FloatingRefreshButton
+import com.dmonlab.channeler.ui.components.RefreshButtonState
 import com.dmonlab.channeler.ui.components.FloatingRefreshLayout
 import com.dmonlab.channeler.ui.components.UiNotice
 import com.dmonlab.channeler.ui.components.animateOrJumpToItem
@@ -88,6 +101,8 @@ fun ThreadDetailRoute(
     boardCode: String,
     threadId: Long,
     downloadViewModel: MediaDownloadViewModel,
+    initialTargetPostId: Long? = null,
+    onOpenPost: (boardCode: String, threadId: Long, postId: Long) -> Unit = { _, _, _ -> },
     onBack: () -> Unit,
     onMediaClick: (MediaViewerRequest) -> Unit,
     modifier: Modifier = Modifier,
@@ -98,6 +113,29 @@ fun ThreadDetailRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val batchDownloadState by downloadViewModel.batchState.collectAsStateWithLifecycle()
+
+    val context = LocalContext.current
+    val appContainer = remember(context) {
+        (context.applicationContext as? ChannelerApplication)?.container
+    }
+    val postingCoordinator = appContainer?.postingCoordinator
+    val captchaCoordinator = appContainer?.captchaCoordinator
+    val statusCenter = appContainer?.statusCenter
+    val statusFlow = statusCenter?.state
+    val statusState by (
+        statusFlow?.collectAsStateWithLifecycle()
+            ?: remember { mutableStateOf(PendingStatusState()) }
+        )
+    DisposableEffect(statusCenter) {
+        statusCenter?.acquireLocalSlot()
+        onDispose { statusCenter?.releaseLocalSlot() }
+    }
+    DisposableEffect(boardCode, threadId) {
+        postingCoordinator?.setVisibleThread(boardCode, threadId)
+        onDispose {
+            postingCoordinator?.clearVisibleThread(boardCode, threadId)
+        }
+    }
 
     ThreadDetailScreen(
         uiState = uiState,
@@ -118,6 +156,16 @@ fun ThreadDetailRoute(
         onArchiveMessageShown = viewModel::onArchiveMessageShown,
         onSavePosition = viewModel::saveReadPosition,
         onMarkPostsViewed = viewModel::markPostsViewed,
+        initialTargetPostId = initialTargetPostId,
+        statusState = statusState,
+        onOpenPost = onOpenPost,
+        onCheckPosting = { id -> postingCoordinator?.checkNow(id) },
+        onDismissPosting = { id -> postingCoordinator?.dismiss(id) },
+        onRetryPosting = { id -> postingCoordinator?.retry(id) },
+        onCaptchaAction = { session -> captchaCoordinator?.expand(session.id) },
+        onCancelCaptcha = { session -> captchaCoordinator?.cancel(session.id) },
+        onPostSortSelected = viewModel::onPostSortSelected,
+        onTogglePostSortDirection = viewModel::togglePostSortDirection,
         modifier = modifier,
     )
 }
@@ -142,6 +190,16 @@ fun ThreadDetailScreen(
     onArchiveMessageShown: () -> Unit = {},
     onSavePosition: (Int) -> Unit = {},
     onMarkPostsViewed: (Collection<Long>) -> Unit = {},
+    initialTargetPostId: Long? = null,
+    statusState: PendingStatusState = PendingStatusState(),
+    onOpenPost: (boardCode: String, threadId: Long, postId: Long) -> Unit = { _, _, _ -> },
+    onCheckPosting: (Long) -> Unit = {},
+    onDismissPosting: (Long) -> Unit = {},
+    onRetryPosting: (Long) -> Unit = {},
+    onCaptchaAction: (CaptchaSession) -> Unit = {},
+    onCancelCaptcha: (CaptchaSession) -> Unit = {},
+    onPostSortSelected: (ThreadPostSort) -> Unit = {},
+    onTogglePostSortDirection: () -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
@@ -150,9 +208,31 @@ fun ThreadDetailScreen(
     val motionSpecs = LocalMotionSpecs.current
     val chrome = LocalShellChromeInsets.current
     var highlightedPostId by remember { mutableStateOf<Long?>(null) }
-    var pendingScrollPostId by remember { mutableStateOf<Long?>(null) }
+    var pendingScrollPostId by remember(initialTargetPostId) { mutableStateOf(initialTargetPostId) }
     var restoredPosition by remember { mutableStateOf(false) }
     var composerOpen by remember { mutableStateOf(false) }
+    var showPendingStatuses by remember { mutableStateOf(false) }
+    val handlePostingAction: (ActivePosting) -> Unit = { posting ->
+        when (posting.phase) {
+            PostingPhase.WAITING -> onCheckPosting(posting.id)
+            PostingPhase.CONFIRMED -> {
+                val postId = posting.postId
+                val isCurrentThread = posting.boardCode.equals(uiState.boardCode, ignoreCase = true) &&
+                    posting.threadId == uiState.threadId
+                if (postId != null && isCurrentThread) {
+                    onRevealPost(postId)
+                    highlightedPostId = postId
+                    pendingScrollPostId = postId
+                } else if (postId != null && posting.threadId != null) {
+                    onOpenPost(posting.boardCode, posting.threadId, postId)
+                }
+                onDismissPosting(posting.id)
+            }
+
+            PostingPhase.FAILED -> onRetryPosting(posting.id)
+            PostingPhase.POSTING -> Unit
+        }
+    }
     val currentOnSavePosition by rememberUpdatedState(onSavePosition)
     val currentOnMarkPostsViewed by rememberUpdatedState(onMarkPostsViewed)
     val composerViewModel: PostComposerViewModel = viewModel(
@@ -164,6 +244,17 @@ fun ThreadDetailScreen(
             ),
         ),
     )
+    val composerState by composerViewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(composerState.pendingCaptcha, composerState.error) {
+        if (composerState.pendingCaptcha != null || composerState.error != null) {
+            composerOpen = true
+        }
+    }
+    LaunchedEffect(composerViewModel) {
+        composerViewModel.events.collect {
+            composerOpen = false
+        }
+    }
 
     LaunchedEffect(highlightedPostId) {
         val id = highlightedPostId
@@ -173,6 +264,11 @@ fun ThreadDetailScreen(
                 highlightedPostId = null
             }
         }
+    }
+
+    LaunchedEffect(initialTargetPostId, uiState.thread?.threadId) {
+        val target = initialTargetPostId ?: return@LaunchedEffect
+        if (uiState.thread != null) onRevealPost(target)
     }
 
     val noticeText = when (val notice = uiState.notice) {
@@ -204,6 +300,10 @@ fun ThreadDetailScreen(
     // Restore the saved read position once the thread's post list is available.
     LaunchedEffect(thread) {
         if (restoredPosition || thread == null) return@LaunchedEffect
+        if (initialTargetPostId != null) {
+            restoredPosition = true
+            return@LaunchedEffect
+        }
         val index = uiState.initialReadIndex
         if (index != null && index > 0) {
             snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
@@ -376,6 +476,7 @@ fun ThreadDetailScreen(
                 mediaItems = mediaItems,
                 isRefreshing = uiState.isRefreshing,
                 loadCompletedVersion = uiState.loadCompletedVersion,
+                refreshSuccessVersion = uiState.refreshSuccessVersion,
                 listState = listState,
                 highlightedPostId = highlightedPostId,
                 batchDownloadState = batchDownloadState,
@@ -398,6 +499,16 @@ fun ThreadDetailScreen(
                     composerViewModel.addQuote(postId)
                     composerOpen = true
                 },
+                postSort = uiState.postSort,
+                postSortDescending = uiState.postSortDescending,
+                onPostSortSelected = onPostSortSelected,
+                onTogglePostSortDirection = onTogglePostSortDirection,
+                statusState = statusState,
+                onPostingAction = handlePostingAction,
+                onDismissPosting = { posting -> onDismissPosting(posting.id) },
+                onCaptchaAction = onCaptchaAction,
+                onCancelCaptcha = onCancelCaptcha,
+                onOpenPending = { showPendingStatuses = true },
             )
 
             else -> EmptyState(
@@ -419,15 +530,21 @@ fun ThreadDetailScreen(
         ) { data ->
             ExpressiveSnackbar(data = data)
         }
+        if (showPendingStatuses) {
+            PendingStatusSheet(
+                state = statusState,
+                onDismiss = { showPendingStatuses = false },
+                onPostingAction = handlePostingAction,
+                onDismissPosting = { posting -> onDismissPosting(posting.id) },
+                onCaptchaAction = onCaptchaAction,
+                onCancelCaptcha = onCancelCaptcha,
+            )
+        }
         if (composerOpen) {
             PostComposerSheet(
                 viewModel = composerViewModel,
                 onDismiss = { composerOpen = false },
-                onSubmitted = { submitted ->
-                    composerOpen = false
-                    onRefresh()
-                    pendingScrollPostId = submitted.postId
-                },
+                onMinimized = { composerOpen = false },
             )
         }
     }
@@ -441,6 +558,7 @@ private fun ThreadContent(
     mediaItems: List<ThreadMediaItem>,
     isRefreshing: Boolean,
     loadCompletedVersion: Int,
+    refreshSuccessVersion: Int,
     listState: LazyListState,
     highlightedPostId: Long?,
     batchDownloadState: BatchDownloadState,
@@ -460,11 +578,31 @@ private fun ThreadContent(
     viewedMediaTims: Set<Long>,
     onReply: () -> Unit,
     onReplyToPost: (Long) -> Unit,
+    postSort: ThreadPostSort = ThreadPostSort.POST_ID,
+    postSortDescending: Boolean = false,
+    onPostSortSelected: (ThreadPostSort) -> Unit = {},
+    onTogglePostSortDirection: () -> Unit = {},
+    statusState: PendingStatusState = PendingStatusState(),
+    onPostingAction: (ActivePosting) -> Unit = {},
+    onDismissPosting: (ActivePosting) -> Unit = {},
+    onCaptchaAction: (CaptchaSession) -> Unit = {},
+    onCancelCaptcha: (CaptchaSession) -> Unit = {},
+    onOpenPending: () -> Unit = {},
 ) {
     val canPullState = rememberUpdatedState(!isRefreshing)
     val pullEnabled = remember { { canPullState.value } }
     val pullState = rememberPullToRefreshState(enabled = pullEnabled)
     val loadCompletedState = rememberUpdatedState(loadCompletedVersion)
+    var lastRefreshSuccessVersion by remember { mutableStateOf(refreshSuccessVersion) }
+    var showRefreshSuccess by remember { mutableStateOf(false) }
+    LaunchedEffect(refreshSuccessVersion) {
+        if (refreshSuccessVersion != lastRefreshSuccessVersion) {
+            lastRefreshSuccessVersion = refreshSuccessVersion
+            showRefreshSuccess = true
+            delay(1_500L)
+            showRefreshSuccess = false
+        }
+    }
 
     LaunchedEffect(pullState.isRefreshing) {
         if (pullState.isRefreshing) {
@@ -518,6 +656,40 @@ private fun ThreadContent(
                             onCancel = onCancelDownloadAll,
                             onRetryFailed = onRetryFailedDownloads,
                         )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(onClick = {
+                            onPostSortSelected(
+                                if (postSort == ThreadPostSort.POST_ID) {
+                                    ThreadPostSort.TIME
+                                } else {
+                                    ThreadPostSort.POST_ID
+                                },
+                            )
+                        }) {
+                            Text(
+                                stringResource(
+                                    if (postSort == ThreadPostSort.POST_ID) {
+                                        R.string.thread_sort_post_id
+                                    } else {
+                                        R.string.thread_sort_time
+                                    },
+                                ),
+                            )
+                        }
+                        TextButton(onClick = onTogglePostSortDirection) {
+                            Text(
+                                stringResource(
+                                    if (postSortDescending) {
+                                        R.string.thread_sort_descending
+                                    } else {
+                                        R.string.thread_sort_ascending
+                                    },
+                                ),
+                            )
+                        }
                     }
                 }
             }
@@ -596,34 +768,47 @@ private fun ThreadContent(
                 .align(Alignment.TopCenter)
                 .padding(top = chrome.top),
         )
-        FloatingRefreshButton(
-            onClick = onRefresh,
-            contentDescription = stringResource(R.string.thread_refresh),
+        Row(
             modifier = Modifier
-                .align(Alignment.BottomEnd)
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
                 .padding(
+                    start = FloatingRefreshLayout.EdgeMargin,
                     end = FloatingRefreshLayout.EdgeMargin,
                     bottom = chrome.scrollContentBottomPadding(FloatingRefreshLayout.EdgeMargin),
                 ),
-        )
-        ExtendedFloatingActionButton(
-            onClick = onReply,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(
-                    start = FloatingRefreshLayout.EdgeMargin,
-                    bottom = chrome.scrollContentBottomPadding(FloatingRefreshLayout.EdgeMargin),
-                ),
-            icon = {
-                Icon(
-                    imageVector = Icons.Filled.Create,
-                    contentDescription = null,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FloatingPillButton(
+                onClick = onReply,
+                icon = Icons.Filled.Create,
+                text = stringResource(R.string.thread_reply),
+            )
+            if (statusState.primary != null) {
+                PendingStatusSlot(
+                    state = statusState,
+                    onPostingAction = onPostingAction,
+                    onCaptchaAction = onCaptchaAction,
+                    onOpenPending = onOpenPending,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(FloatingRefreshLayout.ButtonSize),
+                    fillWidth = true,
                 )
-            },
-            text = { Text(stringResource(R.string.thread_reply)) },
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            FloatingRefreshButton(
+                onClick = onRefresh,
+                contentDescription = stringResource(R.string.thread_refresh),
+                state = when {
+                    isRefreshing -> RefreshButtonState.REFRESHING
+                    showRefreshSuccess -> RefreshButtonState.SUCCEEDED
+                    else -> RefreshButtonState.IDLE
+                },
+            )
+        }
     }
 }
 

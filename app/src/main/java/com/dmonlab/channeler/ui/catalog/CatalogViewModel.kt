@@ -11,6 +11,7 @@ import com.dmonlab.channeler.data.model.FetchResult
 import com.dmonlab.channeler.data.reading.ReadingHistoryRepository
 import com.dmonlab.channeler.data.repository.CatalogRepository
 import com.dmonlab.channeler.data.repository.FilterRuleRepository
+import com.dmonlab.channeler.data.settings.AppSettingsRepository
 import com.dmonlab.channeler.ui.components.UiNotice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,10 +24,17 @@ class CatalogViewModel(
     private val catalogRepository: CatalogRepository,
     private val filterRuleRepository: FilterRuleRepository,
     private val readingHistoryRepository: ReadingHistoryRepository,
+    private val settingsRepository: AppSettingsRepository,
     private val boardCode: String,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(CatalogUiState(boardCode = boardCode).derive())
+    private val _uiState = MutableStateFlow(
+        CatalogUiState(
+            boardCode = boardCode,
+            sort = CatalogSort.fromSetting(settingsRepository.settings.value.catalogSort),
+            sortDescending = settingsRepository.settings.value.catalogSortDescending,
+        ).derive(),
+    )
     val uiState: StateFlow<CatalogUiState> = _uiState.asStateFlow()
 
     init {
@@ -54,7 +62,16 @@ class CatalogViewModel(
     }
 
     fun onSortSelected(sort: CatalogSort) {
+        val descending = _uiState.value.sortDescending
+        settingsRepository.setCatalogSort(sort.toSetting(), descending)
         _uiState.update { it.copy(sort = sort).derive() }
+    }
+
+    fun toggleSortDirection() {
+        val state = _uiState.value
+        val descending = !state.sortDescending
+        settingsRepository.setCatalogSort(state.sort.toSetting(), descending)
+        _uiState.update { it.copy(sortDescending = descending).derive() }
     }
 
     fun clearSearch() {
@@ -76,7 +93,12 @@ class CatalogViewModel(
     }
 
     fun refresh() {
-        loadCatalog(isRefresh = true)
+        loadCatalog(isRefresh = true, reportSuccess = true)
+    }
+
+    /** Refreshes after an action such as posting without pulsing the manual-refresh check. */
+    fun refreshSilently() {
+        loadCatalog(isRefresh = true, reportSuccess = false)
     }
 
     fun retry() {
@@ -97,7 +119,7 @@ class CatalogViewModel(
         }
     }
 
-    private fun loadCatalog(isRefresh: Boolean) {
+    private fun loadCatalog(isRefresh: Boolean, reportSuccess: Boolean = false) {
         val current = _uiState.value
         if (current.isRefreshing) return
         if (isRefresh && current.isLoading) return
@@ -111,6 +133,7 @@ class CatalogViewModel(
         viewModelScope.launch {
             when (val result = catalogRepository.getCatalog(boardCode)) {
                 is FetchResult.Success -> {
+                    val refreshSucceeded = isRefresh && reportSuccess && (result.notModified || !result.servedFromCache)
                     _uiState.update { state ->
                         state.copy(
                             isLoading = false,
@@ -118,12 +141,17 @@ class CatalogViewModel(
                             threads = result.data,
                             error = null,
                             servedFromCache = result.servedFromCache,
-                            notice = when {
-                                result.notModified -> UiNotice.UpToDate
-                                result.servedFromCache -> UiNotice.ShowingCached
-                                else -> null
+                            notice = if (result.servedFromCache && !result.notModified) {
+                                UiNotice.ShowingCached
+                            } else {
+                                null
                             },
                             loadCompletedVersion = state.loadCompletedVersion + 1,
+                            refreshSuccessVersion = if (refreshSucceeded) {
+                                state.refreshSuccessVersion + 1
+                            } else {
+                                state.refreshSuccessVersion
+                            },
                         ).derive()
                     }
                 }
@@ -185,6 +213,7 @@ class CatalogViewModel(
                     catalogRepository = application.container.catalogRepository,
                     filterRuleRepository = application.container.filterRuleRepository,
                     readingHistoryRepository = application.container.readingHistoryRepository,
+                    settingsRepository = application.container.settingsRepository,
                     boardCode = boardCode,
                 )
             }

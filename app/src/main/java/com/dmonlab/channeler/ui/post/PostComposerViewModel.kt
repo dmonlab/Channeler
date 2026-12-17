@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.dmonlab.channeler.ChannelerApplication
+import com.dmonlab.channeler.data.auth.CaptchaCoordinator
 import com.dmonlab.channeler.data.auth.CaptchaRequest
 import com.dmonlab.channeler.data.auth.CaptchaToken
 import com.dmonlab.channeler.data.auth.PassAuthState
@@ -15,8 +16,10 @@ import com.dmonlab.channeler.data.remote.PostResult
 import com.dmonlab.channeler.data.repository.NewThreadRequest
 import com.dmonlab.channeler.data.repository.PostAttachment
 import com.dmonlab.channeler.data.repository.PostRepository
+import com.dmonlab.channeler.data.post.PostingCoordinator
 import com.dmonlab.channeler.data.repository.ReplyRequest
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -46,6 +49,9 @@ class PostComposerViewModel(
     private val captchaUseDelayMillis: () -> Long = {
         1_000L + Random.nextLong(0L, 1_000L)
     },
+    private val submissionScope: CoroutineScope? = null,
+    private val postingCoordinator: PostingCoordinator? = null,
+    private val captchaCoordinator: CaptchaCoordinator? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -124,14 +130,36 @@ class PostComposerViewModel(
         if (!token.isValid()) return
         // The challenge is single-use; drop the request before retrying with the token.
         _uiState.update { it.copy(pendingCaptcha = null) }
-        viewModelScope.launch { submitInternal(token) }
+        (submissionScope ?: viewModelScope).launch { submitInternal(token) }
     }
 
     fun submit() {
-        viewModelScope.launch { submitInternal(captchaToken = null) }
+        (submissionScope ?: viewModelScope).launch { submitInternal(captchaToken = null) }
     }
 
-    private suspend fun submitInternal(captchaToken: CaptchaToken?) {
+    private fun launchRetry(postingId: Long) {
+        (submissionScope ?: viewModelScope).launch {
+            submitInternal(captchaToken = null, existingPostingId = postingId)
+        }
+    }
+
+    private fun markFailed(
+        postingId: Long?,
+        message: String,
+        retryable: Boolean = true,
+    ) {
+        val id = postingId ?: return
+        postingCoordinator?.failPosting(
+            id = id,
+            message = message,
+            onRetry = if (retryable) ({ launchRetry(id) }) else null,
+        )
+    }
+
+    private suspend fun submitInternal(
+        captchaToken: CaptchaToken?,
+        existingPostingId: Long? = null,
+    ) {
         val current = _uiState.value
         if (current.isSubmitting || current.cooldownSeconds > 0L) return
         if (!current.hasContent) {
@@ -140,6 +168,14 @@ class PostComposerViewModel(
             }
             return
         }
+
+        val draftForPosting = current
+        val postingId = existingPostingId ?: postingCoordinator?.beginPosting(
+            boardCode = draftForPosting.mode.boardCode,
+            isNewThread = draftForPosting.isNewThread,
+            excerpt = draftForPosting.comment.ifBlank { draftForPosting.subject },
+            threadId = (draftForPosting.mode as? ComposerMode.Reply)?.threadId,
+        )
 
         _uiState.update {
             it.copy(isSubmitting = true, error = null, pendingCaptcha = null)
@@ -160,6 +196,7 @@ class PostComposerViewModel(
                     )
                 ) {
                     is UploadPreparationResult.Invalid -> {
+                        markFailed(postingId, prepared.reason, retryable = false)
                         _uiState.update {
                             it.copy(
                                 isSubmitting = false,
@@ -200,11 +237,13 @@ class PostComposerViewModel(
                     ),
                 )
             }
-            handleResult(draft.mode, result)
+            handleResult(draft.mode, result, postingId, draft.comment.ifBlank { draft.subject })
         } catch (cancellation: CancellationException) {
+            postingId?.let { postingCoordinator?.dismiss(it) }
             _uiState.update { it.copy(isSubmitting = false) }
             throw cancellation
         } catch (error: Exception) {
+            markFailed(postingId, error.message ?: "Posting failed.")
             _uiState.update {
                 it.copy(
                     isSubmitting = false,
@@ -224,7 +263,12 @@ class PostComposerViewModel(
         }
     }
 
-    private suspend fun handleResult(mode: ComposerMode, result: PostResult) {
+    private suspend fun handleResult(
+        mode: ComposerMode,
+        result: PostResult,
+        postingId: Long?,
+        excerpt: String,
+    ) {
         when (result) {
             is PostResult.Success -> {
                 cooldownJob?.cancel()
@@ -243,6 +287,15 @@ class PostComposerViewModel(
                 // The board code comes from the server response/request echo; fall back to
                 // the composer mode when the response omitted it.
                 val boardCode = result.boardCode.ifBlank { mode.boardCode }
+                postingId?.let {
+                    postingCoordinator?.accepted(
+                        id = it,
+                        boardCode = boardCode,
+                        threadId = result.threadId,
+                        postId = result.postId,
+                        excerpt = excerpt,
+                    )
+                }
                 _events.send(
                     PostSubmitted(
                         boardCode = boardCode,
@@ -253,25 +306,36 @@ class PostComposerViewModel(
             }
 
             PostResult.CaptchaRequired -> {
+                postingId?.let { postingCoordinator?.dismiss(it) }
                 captchaRequestedAtMillis = clock()
-                _uiState.update { state ->
-                    state.copy(
-                        isSubmitting = false,
-                        pendingCaptcha = CaptchaRequest(
-                            boardCode = mode.boardCode,
-                            threadId = (mode as? ComposerMode.Reply)?.threadId,
-                        ),
+                val request = CaptchaRequest(
+                    boardCode = mode.boardCode,
+                    threadId = (mode as? ComposerMode.Reply)?.threadId,
+                )
+                if (captchaCoordinator != null) {
+                    captchaCoordinator.start(
+                        request = request,
+                        onSolved = { token -> onCaptchaSolved(token) },
                     )
+                    _uiState.update { state ->
+                        state.copy(isSubmitting = false, pendingCaptcha = null)
+                    }
+                } else {
+                    _uiState.update { state ->
+                        state.copy(isSubmitting = false, pendingCaptcha = request)
+                    }
                 }
             }
 
             PostResult.AuthExpired -> {
+                markFailed(postingId, "Posting failed.")
                 _uiState.update {
                     it.copy(isSubmitting = false, error = ComposerError.AuthExpired)
                 }
             }
 
             PostResult.Banned -> {
+                markFailed(postingId, "Posting failed.")
                 _uiState.update {
                     it.copy(isSubmitting = false, error = ComposerError.Banned)
                 }
@@ -279,6 +343,7 @@ class PostComposerViewModel(
 
             is PostResult.Cooldown -> {
                 val seconds = result.secondsRemaining.coerceAtLeast(0L)
+                markFailed(postingId, "Posting rate-limited.")
                 _uiState.update {
                     it.copy(isSubmitting = false, cooldownSeconds = seconds)
                 }
@@ -286,6 +351,7 @@ class PostComposerViewModel(
             }
 
             is PostResult.Rejected -> {
+                markFailed(postingId, result.reason)
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
@@ -295,6 +361,7 @@ class PostComposerViewModel(
             }
 
             is PostResult.NetworkError -> {
+                markFailed(postingId, result.message)
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
@@ -347,6 +414,9 @@ class PostComposerViewModel(
                     mode = mode,
                     passAuthState = application.container.passAuthRepository.authState,
                     initialComment = initialComment,
+                    submissionScope = application.container.applicationScope,
+                    postingCoordinator = application.container.postingCoordinator,
+                    captchaCoordinator = application.container.captchaCoordinator,
                 )
             }
         }

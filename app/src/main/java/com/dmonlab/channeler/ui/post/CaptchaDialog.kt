@@ -361,7 +361,7 @@ fun CaptchaDialog(
 }
 
 @SuppressLint("SetJavaScriptEnabled")
-private fun createConfiguredWebView(context: Context, darkMode: Boolean): WebView {
+internal fun createConfiguredWebView(context: Context, darkMode: Boolean): WebView {
     val webView = WebView(context)
     webView.setBackgroundColor(
         if (darkMode) Color.parseColor("#282a2e") else Color.rgb(238, 238, 238),
@@ -398,7 +398,7 @@ private fun captchaTokenOrNull(challenge: String?, response: String?): CaptchaTo
     return CaptchaToken(normalizedChallenge, normalizedResponse)
 }
 
-private fun parseCaptchaTokenResult(raw: String?): CaptchaToken? {
+internal fun parseCaptchaTokenResult(raw: String?): CaptchaToken? {
     if (raw.isNullOrBlank() || raw == "null") return null
     return try {
         val decoded = JSONTokener(raw).nextValue()
@@ -413,7 +413,7 @@ private fun parseCaptchaTokenResult(raw: String?): CaptchaToken? {
     }
 }
 
-private class CaptchaBridge(
+internal class CaptchaBridge(
     private val onToken: (String, String) -> Unit,
 ) {
     @JavascriptInterface
@@ -422,11 +422,11 @@ private class CaptchaBridge(
     }
 }
 
-private const val BRIDGE_NAME = "ChannelerCaptcha"
-private const val TOKEN_POLL_INTERVAL_MILLIS = 500L
-private const val CAPTCHA_COOKIE_URL = "https://sys.4chan.org/"
+internal const val BRIDGE_NAME = "ChannelerCaptcha"
+internal const val TOKEN_POLL_INTERVAL_MILLIS = 500L
+internal const val CAPTCHA_COOKIE_URL = "https://sys.4chan.org/"
 
-private const val INSTALL_CAPTCHA_HOOK_JS = """
+internal const val INSTALL_CAPTCHA_HOOK_JS = """
 (function() {
   if (window.__channelerCaptchaHookInstalled) return;
   window.__channelerCaptchaHookInstalled = true;
@@ -498,7 +498,7 @@ private const val INSTALL_CAPTCHA_HOOK_JS = """
 })();
 """
 
-private const val READ_CAPTCHA_TOKEN_JS = """
+internal const val READ_CAPTCHA_TOKEN_JS = """
 (function() {
   function allDocuments() {
     var docs = [document];

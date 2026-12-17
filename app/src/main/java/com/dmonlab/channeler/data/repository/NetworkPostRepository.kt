@@ -220,13 +220,17 @@ class NetworkPostRepository(
 
         if (html.isNullOrBlank()) {
             if (!response.isSuccessful) {
-                val status = "HTTP ${response.code()} ${response.message()}".trim()
-                return PostResult.NetworkError(status)
+                return PostResult.NetworkError(httpFailureMessage(response.code(), response.message()))
             }
             return PostResult.NetworkError("Empty response from server.")
         }
 
         return PostResponseParser.parse(html, code)
+    }
+
+    private fun httpFailureMessage(code: Int, message: String): String = when (code) {
+        403, 503 -> "4chan blocked the request (HTTP $code). If you're using a VPN or proxy, try disabling it or switching networks."
+        else -> "4chan rejected the request (HTTP $code ${message.trim()}). Try again in a moment."
     }
 
     private fun cleanupSafely(attachment: PostAttachment?) {
