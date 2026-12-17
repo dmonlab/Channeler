@@ -12,9 +12,9 @@ import androidx.compose.ui.unit.dp
  *
  * The floating button is anchored at the bottom-end of the screen content, so lazy list
  * content must reserve at least the button's full footprint plus its edge margins and a
- * comfortable extra gap. [contentBottomPadding] also accepts the navigation-bar inset so
- * screens can explicitly reserve space for system bars in addition to the button even if
- * they are hosted outside a Scaffold.
+ * comfortable extra gap. [contentBottomPadding] also accepts the system/gesture
+ * navigation-bar inset (the shell has no bottom tab bar) so screens can explicitly reserve
+ * space for system bars in addition to the button even if they are hosted outside a Scaffold.
  */
 object FloatingRefreshLayout {
     val ButtonSize: Dp = 52.dp
@@ -40,10 +40,11 @@ object FloatingRefreshLayout {
 
 /**
  * Resolves the bottom content padding for catalog/thread lists, reserving both the
- * floating refresh button's footprint and the supplied shell/navigation-bar inset.
+ * floating refresh button's footprint and the supplied shell system-bar inset.
  *
- * Pass the shell chrome bottom inset once; this helper does not add any further system
- * inset so lists hosted inside the app shell never double-count the navigation bar.
+ * Pass the shell chrome bottom inset once; it already contains only the system/gesture
+ * navigation inset (never a bottom-tab height). This helper does not add any further
+ * system inset so lists hosted inside the app shell never double-count the navigation bar.
  */
 fun refreshContentBottomPadding(shellBottomInset: Dp): Dp =
     FloatingRefreshLayout.contentBottomPadding(shellBottomInset)

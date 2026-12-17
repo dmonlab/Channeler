@@ -57,7 +57,7 @@ import com.dmonlab.channeler.ui.components.animateOrJumpToItem
 import com.dmonlab.channeler.ui.components.formatDateTime
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
-import com.dmonlab.channeler.ui.theme.LocalAnimationSettings
+import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 import com.dmonlab.channeler.ui.media.MediaDownloadViewModel
 import com.dmonlab.channeler.ui.media.MediaViewerRequest
@@ -123,7 +123,7 @@ fun ArchivedThreadScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val animationSettings = LocalAnimationSettings.current
+    val motionSpecs = LocalMotionSpecs.current
     val chrome = LocalShellChromeInsets.current
     var highlightedPostId by remember { mutableStateOf<Long?>(null) }
     var pendingScrollPostId by remember { mutableStateOf<Long?>(null) }
@@ -202,7 +202,7 @@ fun ArchivedThreadScreen(
             headerItemCount = headerItemCount,
         )
         if (index >= 0) {
-            listState.animateOrJumpToItem(index, animationSettings)
+            listState.animateOrJumpToItem(index, motionSpecs)
             highlightedPostId = postId
             pendingScrollPostId = null
         }
@@ -238,7 +238,7 @@ fun ArchivedThreadScreen(
                         target.state == PostFilterState.COLLAPSED
                     if (needsReveal) {
                         if (index >= 0) {
-                            listState.animateOrJumpToItem(index, animationSettings)
+                            listState.animateOrJumpToItem(index, motionSpecs)
                         }
                         val messageRes = if (target.state == PostFilterState.HIDDEN) {
                             R.string.thread_hidden_post_notice
@@ -257,7 +257,7 @@ fun ArchivedThreadScreen(
                             pendingScrollPostId = reference.postId
                         }
                     } else if (index >= 0) {
-                        listState.animateOrJumpToItem(index, animationSettings)
+                        listState.animateOrJumpToItem(index, motionSpecs)
                         highlightedPostId = reference.postId
                     }
                 }
@@ -317,7 +317,7 @@ fun ArchivedThreadScreen(
                         start = 12.dp,
                         end = 12.dp,
                         top = chrome.top + 8.dp,
-                        bottom = chrome.bottom + 96.dp,
+                        bottom = chrome.scrollContentBottomPadding(96.dp),
                     ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -352,6 +352,15 @@ fun ArchivedThreadScreen(
                             items(
                                 items = filteredPosts,
                                 key = { filtered -> filtered.post.postId },
+                                contentType = { filtered ->
+                                    if (filtered.state == PostFilterState.HIDDEN ||
+                                        filtered.state == PostFilterState.COLLAPSED
+                                    ) {
+                                        "filtered_post_placeholder"
+                                    } else {
+                                        "post"
+                                    }
+                                },
                             ) { filtered ->
                                 val post = filtered.post
                                 when (filtered.state) {
@@ -418,7 +427,7 @@ fun ArchivedThreadScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = chrome.bottom + 8.dp),
+                .padding(bottom = chrome.scrollContentBottomPadding(8.dp)),
         ) { data ->
             ExpressiveSnackbar(data = data)
         }

@@ -14,16 +14,24 @@ fun formatFileSize(bytes: Long?): String? {
     }
 }
 
+private val timestampFormat = ThreadLocal.withInitial {
+    SimpleDateFormat("MM/dd/yy(E)HH:mm:ss", Locale.US)
+}
+
+private val dateTimeFormat = ThreadLocal.withInitial {
+    SimpleDateFormat("MM/dd/yy HH:mm", Locale.US)
+}
+
 /** Fallback timestamp formatting when the API's `now` string is absent. */
 fun formatTimestamp(epochSeconds: Long): String {
     if (epochSeconds <= 0L) return ""
-    return SimpleDateFormat("MM/dd/yy(E)HH:mm:ss", Locale.US).format(Date(epochSeconds * 1000L))
+    return timestampFormat.get()!!.format(Date(epochSeconds * 1000L))
 }
 
 /** Local date/time formatting for archive sync timestamps in milliseconds. */
 fun formatDateTime(epochMillis: Long): String {
     if (epochMillis <= 0L) return ""
-    return SimpleDateFormat("MM/dd/yy HH:mm", Locale.US).format(Date(epochMillis))
+    return dateTimeFormat.get()!!.format(Date(epochMillis))
 }
 
 /** Media playback clock formatting (`0:00`, `1:05`, `1:02:03`). */

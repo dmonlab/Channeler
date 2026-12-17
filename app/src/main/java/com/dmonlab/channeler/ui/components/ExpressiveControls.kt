@@ -1,6 +1,7 @@
 package com.dmonlab.channeler.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -84,26 +86,16 @@ fun <T> PillSegmentedSelector(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val scheme = MaterialTheme.colorScheme
         options.forEach { option ->
             val isSelected = option == selected
-            val containerColor by animateColorAsState(
-                targetValue = if (isSelected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    Color.Transparent
-                },
+            val selectionProgress by animateFloatAsState(
+                targetValue = if (isSelected) 1f else 0f,
                 animationSpec = motion.smooth(),
-                label = "pillSegmentContainer",
+                label = "pillSegmentSelection",
             )
-            val contentColor by animateColorAsState(
-                targetValue = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                animationSpec = motion.smooth(),
-                label = "pillSegmentContent",
-            )
+            val containerColor = lerp(Color.Transparent, scheme.primary, selectionProgress)
+            val contentColor = lerp(scheme.onSurfaceVariant, scheme.onPrimary, selectionProgress)
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -306,7 +298,8 @@ fun ExpressiveSearchField(
                             text = placeholder,
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
+                            maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }

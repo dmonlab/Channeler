@@ -162,7 +162,7 @@ fun FiltersScreen(
                     start = 12.dp,
                     end = 12.dp,
                     top = chrome.top + 4.dp,
-                    bottom = chrome.bottom + 24.dp,
+                    bottom = chrome.scrollContentBottomPadding(24.dp),
                 ),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -191,7 +191,7 @@ fun FiltersScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = chrome.bottom + 8.dp),
+                .padding(bottom = chrome.scrollContentBottomPadding(8.dp)),
         ) { data ->
             ExpressiveSnackbar(data = data)
         }

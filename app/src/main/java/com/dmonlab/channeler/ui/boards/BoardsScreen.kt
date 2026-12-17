@@ -24,7 +24,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.CircularProgressIndicator
@@ -39,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -63,6 +66,8 @@ import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 fun BoardsRoute(
     onBoardClick: (boardCode: String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenArchives: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     viewModel: BoardsViewModel = viewModel(factory = BoardsViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -75,6 +80,8 @@ fun BoardsRoute(
         onBoardClick = onBoardClick,
         onClearFilters = viewModel::clearFilters,
         onShowNsfwBoardsChange = viewModel::setShowNsfwBoards,
+        onOpenArchives = onOpenArchives,
+        onOpenSettings = onOpenSettings,
         modifier = modifier,
     )
 }
@@ -89,30 +96,33 @@ fun BoardsScreen(
     onClearFilters: () -> Unit,
     modifier: Modifier = Modifier,
     onShowNsfwBoardsChange: (Boolean) -> Unit = {},
+    onOpenArchives: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
 ) {
     val chrome = LocalShellChromeInsets.current
-    when {
-        uiState.isLoading || uiState.boards.isEmpty() -> {
-            Column(
-                modifier = modifier
-                    .fillMaxSize()
-                    .padding(top = chrome.top, bottom = chrome.bottom),
-            ) {
-                BoardSearchBar(
-                    query = uiState.query,
-                    onQueryChange = onQueryChange,
-                    showNsfwToggle = uiState.showNsfwToggleOnHome,
-                    showNsfwBoards = uiState.showNsfwBoards,
-                    onShowNsfwBoardsChange = onShowNsfwBoardsChange,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-                CategoryChips(
-                    categories = uiState.categories,
-                    selectedCategory = uiState.selectedCategory,
-                    onCategorySelected = onCategorySelected,
-                )
-                Spacer(Modifier.height(4.dp))
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(top = chrome.top),
+    ) {
+        BoardsHeader(
+            query = uiState.query,
+            onQueryChange = onQueryChange,
+            showNsfwToggle = uiState.showNsfwToggleOnHome,
+            showNsfwBoards = uiState.showNsfwBoards,
+            onShowNsfwBoardsChange = onShowNsfwBoardsChange,
+            onOpenArchives = onOpenArchives,
+            onOpenSettings = onOpenSettings,
+        )
+        CategoryChips(
+            categories = uiState.categories,
+            selectedCategory = uiState.selectedCategory,
+            onCategorySelected = onCategorySelected,
+        )
+        Spacer(Modifier.height(4.dp))
 
+        when {
+            uiState.isLoading || uiState.boards.isEmpty() -> {
                 if (uiState.isLoading) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -127,58 +137,75 @@ fun BoardsScreen(
                     )
                 }
             }
-        }
 
-        else -> {
-            BoardsList(
-                uiState = uiState,
-                onQueryChange = onQueryChange,
-                onCategorySelected = onCategorySelected,
-                onShowNsfwBoardsChange = onShowNsfwBoardsChange,
-                onTogglePin = onTogglePin,
-                onBoardClick = onBoardClick,
-                modifier = modifier,
-            )
+            else -> {
+                BoardsList(
+                    uiState = uiState,
+                    onTogglePin = onTogglePin,
+                    onBoardClick = onBoardClick,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun BoardSearchBar(
+private fun BoardsHeader(
     query: String,
     onQueryChange: (String) -> Unit,
+    showNsfwToggle: Boolean,
+    showNsfwBoards: Boolean,
+    onShowNsfwBoardsChange: (Boolean) -> Unit,
+    onOpenArchives: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
-    showNsfwToggle: Boolean = false,
-    showNsfwBoards: Boolean = true,
-    onShowNsfwBoardsChange: (Boolean) -> Unit = {},
 ) {
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        ExpressiveSearchField(
-            value = query,
-            onValueChange = onQueryChange,
-            placeholder = stringResource(R.string.boards_search_placeholder),
-            modifier = Modifier.weight(1f),
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = stringResource(R.string.action_clear_search),
-                        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ExpressiveSearchField(
+                value = query,
+                onValueChange = onQueryChange,
+                placeholder = stringResource(R.string.boards_search_placeholder),
+                modifier = Modifier.weight(1f),
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(
+                            onClick = { onQueryChange("") },
+                            modifier = Modifier.size(28.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = stringResource(R.string.action_clear_search),
+                            )
+                        }
                     }
-                }
-            },
-        )
-        if (showNsfwToggle) {
-            NsfwCircleButton(
-                showNsfwBoards = showNsfwBoards,
-                onShowNsfwBoardsChange = onShowNsfwBoardsChange,
+                },
+            )
+            if (showNsfwToggle) {
+                NsfwCircleButton(
+                    showNsfwBoards = showNsfwBoards,
+                    onShowNsfwBoardsChange = onShowNsfwBoardsChange,
+                )
+            }
+            CircleIconButton(
+                icon = Icons.Filled.DateRange,
+                contentDescription = stringResource(R.string.nav_archives),
+                onClick = onOpenArchives,
+            )
+            CircleIconButton(
+                icon = Icons.Filled.Settings,
+                contentDescription = stringResource(R.string.settings_open),
+                onClick = onOpenSettings,
             )
         }
     }
@@ -195,7 +222,7 @@ private fun NsfwCircleButton(
     Surface(
         onClick = { onShowNsfwBoardsChange(!showNsfwBoards) },
         modifier = modifier
-            .size(48.dp)
+            .size(44.dp)
             .semantics { contentDescription = description },
         shape = CircleShape,
         color = if (showNsfwBoards) scheme.primaryContainer else scheme.surfaceContainerHigh,
@@ -216,9 +243,41 @@ private fun NsfwCircleButton(
         ) {
             Text(
                 text = "18+",
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CircleIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .size(44.dp)
+            .semantics { this.contentDescription = contentDescription },
+        shape = CircleShape,
+        color = scheme.surfaceContainerHigh,
+        contentColor = scheme.onSurfaceVariant,
+        border = BorderStroke(1.dp, scheme.outlineVariant),
+        tonalElevation = 0.dp,
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
             )
         }
     }
@@ -256,9 +315,6 @@ private fun CategoryChips(
 @Composable
 private fun BoardsList(
     uiState: BoardsUiState,
-    onQueryChange: (String) -> Unit,
-    onCategorySelected: (String?) -> Unit,
-    onShowNsfwBoardsChange: (Boolean) -> Unit,
     onTogglePin: (String) -> Unit,
     onBoardClick: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -272,28 +328,11 @@ private fun BoardsList(
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = chrome.top + 4.dp,
-            bottom = chrome.bottom + 24.dp,
+            top = 4.dp,
+            bottom = chrome.scrollContentBottomPadding(24.dp),
         ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item(key = "boards_search") {
-            BoardSearchBar(
-                query = uiState.query,
-                onQueryChange = onQueryChange,
-                showNsfwToggle = uiState.showNsfwToggleOnHome,
-                showNsfwBoards = uiState.showNsfwBoards,
-                onShowNsfwBoardsChange = onShowNsfwBoardsChange,
-            )
-        }
-        item(key = "boards_categories") {
-            CategoryChips(
-                categories = uiState.categories,
-                selectedCategory = uiState.selectedCategory,
-                onCategorySelected = onCategorySelected,
-                contentPadding = PaddingValues(vertical = 4.dp),
-            )
-        }
         if (pinnedBoards.isNotEmpty()) {
             item(key = "header_pinned") {
                 SectionHeader(

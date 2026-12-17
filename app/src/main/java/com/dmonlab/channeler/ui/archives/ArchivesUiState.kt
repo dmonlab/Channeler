@@ -1,10 +1,12 @@
 package com.dmonlab.channeler.ui.archives
 
+import androidx.compose.runtime.Immutable
 import com.dmonlab.channeler.data.archive.ArchivedThread
 import com.dmonlab.channeler.data.archive.ArchivedThreadStatus
 import com.dmonlab.channeler.ui.components.formatDateTime
 
 /** Immutable UI state for the Archives tab. */
+@Immutable
 data class ArchivesUiState(
     val isLoading: Boolean = true,
     val threads: List<ArchivedThread> = emptyList(),

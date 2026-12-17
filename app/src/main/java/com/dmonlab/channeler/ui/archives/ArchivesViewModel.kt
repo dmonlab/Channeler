@@ -30,7 +30,12 @@ class ArchivesViewModel(
     private val onPreferencesChanged: () -> Unit = {},
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(ArchivesUiState())
+    private val _uiState = MutableStateFlow(
+        ArchivesUiState(
+            wifiOnly = syncPreferences.wifiOnly.value,
+            syncIntervalMinutes = syncPreferences.syncIntervalMinutes.value,
+        ),
+    )
     val uiState: StateFlow<ArchivesUiState> = _uiState.asStateFlow()
 
     private var observeJob: Job? = null

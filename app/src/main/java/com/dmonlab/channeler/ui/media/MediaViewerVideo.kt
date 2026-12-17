@@ -176,6 +176,7 @@ private fun VideoPlayerContent(
     val motion = LocalMotionSpecs.current
     val styles = LocalAppTextStyles.current
     val currentOnToggleControls by rememberUpdatedState(onToggleControls)
+    val currentControlsVisible by rememberUpdatedState(controlsVisible)
 
     val exoPlayer = remember(source) {
         ExoPlayer.Builder(context).build().apply {
@@ -281,10 +282,12 @@ private fun VideoPlayerContent(
         }
     }
 
-    // Poll playback position for the scrubber while this player is composed.
+    // Poll playback position for the scrubber only while the controls are visible and the
+    // video is actually advancing, so a hidden or paused player never emits redundant
+    // state that would drive pointless recomposition.
     LaunchedEffect(exoPlayer) {
         while (true) {
-            if (!isScrubbing) {
+            if (currentControlsVisible && isPlaying && !isScrubbing) {
                 positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
                 val duration = exoPlayer.duration
                 if (duration != C.TIME_UNSET && duration > 0L) {

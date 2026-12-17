@@ -1,6 +1,7 @@
 package com.dmonlab.channeler.ui.settings
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Immutable
 import com.dmonlab.channeler.data.model.Board
 import com.dmonlab.channeler.data.settings.AppSettings
 import com.dmonlab.channeler.data.settings.BoardVisibility
@@ -12,6 +13,7 @@ data class SettingsMessage(
 )
 
 /** Immutable UI state for the full Settings screen. */
+@Immutable
 data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
     val boards: List<Board> = emptyList(),

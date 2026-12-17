@@ -36,6 +36,9 @@ class SharedPreferencesAppSettingsRepository(
             hiddenBoardCodes = store.getStringSet(KEY_HIDDEN_BOARDS)
                 ?.let { AppSettings.sanitizeBoardCodes(it) }
                 ?: defaults.hiddenBoardCodes,
+            pinnedBoardCodes = store.getStringSet(KEY_PINNED_BOARDS)
+                ?.let { AppSettings.sanitizeBoardCodes(it) }
+                ?: defaults.pinnedBoardCodes,
             downloadSubfolder = store.getString(KEY_DOWNLOAD_SUBFOLDER)
                 ?: defaults.downloadSubfolder,
             downloadTreeUri = store.getString(KEY_DOWNLOAD_TREE_URI),
@@ -135,6 +138,21 @@ class SharedPreferencesAppSettingsRepository(
         _settings.value = _settings.value.copy(hiddenBoardCodes = sanitized)
     }
 
+    override fun setPinnedBoardCodes(boardCodes: Set<String>) {
+        val sanitized = AppSettings.sanitizeBoardCodes(boardCodes)
+        if (_settings.value.pinnedBoardCodes == sanitized) return
+        store.putStringSet(KEY_PINNED_BOARDS, sanitized)
+        _settings.value = _settings.value.copy(pinnedBoardCodes = sanitized)
+    }
+
+    override fun setBoardPinned(boardCode: String, pinned: Boolean) {
+        val code = boardCode.trim().trim('/').lowercase(Locale.US)
+        if (code.isEmpty()) return
+        val current = _settings.value.pinnedBoardCodes
+        val next = if (pinned) current + code else current - code
+        setPinnedBoardCodes(next)
+    }
+
     override fun setDownloadSubfolder(subfolder: String) {
         val sanitized = sanitizeStoredSubfolder(subfolder)
         if (_settings.value.downloadSubfolder == sanitized) return
@@ -172,6 +190,7 @@ class SharedPreferencesAppSettingsRepository(
         private const val KEY_SHOW_NSFW_TOGGLE = "show_nsfw_toggle_on_home"
         private const val KEY_SHOW_NSFW_BOARDS = "show_nsfw_boards"
         private const val KEY_HIDDEN_BOARDS = "hidden_board_codes"
+        private const val KEY_PINNED_BOARDS = "pinned_board_codes"
         private const val KEY_DOWNLOAD_SUBFOLDER = "download_subfolder"
         private const val KEY_DOWNLOAD_TREE_URI = "download_tree_uri"
 

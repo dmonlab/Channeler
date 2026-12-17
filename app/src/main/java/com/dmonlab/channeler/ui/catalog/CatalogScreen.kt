@@ -229,7 +229,7 @@ fun CatalogScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = chrome.bottom + FloatingRefreshLayout.SnackbarBottomPadding),
+                .padding(bottom = chrome.scrollContentBottomPadding(FloatingRefreshLayout.SnackbarBottomPadding)),
         ) { data ->
             ExpressiveSnackbar(data = data)
         }
@@ -430,6 +430,9 @@ private fun CatalogGrid(
             items(
                 items = uiState.items,
                 key = { item -> item.thread.threadId },
+                contentType = { item ->
+                    if (item.isCollapsed) "collapsed_catalog" else "catalog_card"
+                },
             ) { item ->
                 CatalogThreadCard(
                     thread = item.thread,
@@ -458,7 +461,7 @@ private fun CatalogGrid(
                 .align(Alignment.BottomEnd)
                 .padding(
                     end = FloatingRefreshLayout.EdgeMargin,
-                    bottom = chrome.bottom + FloatingRefreshLayout.EdgeMargin,
+                    bottom = chrome.scrollContentBottomPadding(FloatingRefreshLayout.EdgeMargin),
                 ),
         )
     }

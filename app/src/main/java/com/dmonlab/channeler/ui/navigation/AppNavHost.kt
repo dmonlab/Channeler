@@ -1,9 +1,5 @@
 package com.dmonlab.channeler.ui.navigation
 
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -32,63 +28,85 @@ fun AppNavHost(
     modifier: Modifier = Modifier,
 ) {
     val motionSpecs = LocalMotionSpecs.current
-    val animationsEnabled = motionSpecs.enabled
 
-    Box(modifier = modifier) {
+    Box(modifier = modifier.fillMaxSize()) {
         NavHost(
             navController = navController,
-            startDestination = TopLevelDestination.BOARDS.route,
+            startDestination = AppRoutes.BOARDS,
             modifier = Modifier.fillMaxSize(),
             enterTransition = {
-                if (animationsEnabled) {
-                    fadeIn(animationSpec = motionSpecs.fade())
-                } else {
-                    EnterTransition.None
-                }
+                NavigationTransitions.enter(
+                    initialRoute = initialState.destination.route,
+                    targetRoute = targetState.destination.route,
+                    motionSpecs = motionSpecs,
+                )
             },
             exitTransition = {
-                if (animationsEnabled) {
-                    fadeOut(animationSpec = motionSpecs.fade())
-                } else {
-                    ExitTransition.None
-                }
+                NavigationTransitions.exit(
+                    initialRoute = initialState.destination.route,
+                    targetRoute = targetState.destination.route,
+                    motionSpecs = motionSpecs,
+                )
             },
             popEnterTransition = {
-                if (animationsEnabled) {
-                    fadeIn(animationSpec = motionSpecs.fade())
-                } else {
-                    EnterTransition.None
-                }
+                NavigationTransitions.enter(
+                    initialRoute = initialState.destination.route,
+                    targetRoute = targetState.destination.route,
+                    motionSpecs = motionSpecs,
+                )
             },
             popExitTransition = {
-                if (animationsEnabled) {
-                    fadeOut(animationSpec = motionSpecs.fade())
-                } else {
-                    ExitTransition.None
-                }
+                NavigationTransitions.exit(
+                    initialRoute = initialState.destination.route,
+                    targetRoute = targetState.destination.route,
+                    motionSpecs = motionSpecs,
+                )
             },
         ) {
-            composable(TopLevelDestination.BOARDS.route) {
-                BoardsRoute(
-                    onBoardClick = { boardCode ->
-                        navController.navigate(AppRoutes.threadList(boardCode))
-                    },
-                )
+            composable(AppRoutes.BOARDS) {
+                RouteSurface {
+                    BoardsRoute(
+                        onBoardClick = { boardCode ->
+                            navController.navigate(AppRoutes.threadList(boardCode))
+                        },
+                        onOpenArchives = {
+                            navController.navigate(AppRoutes.ARCHIVES) {
+                                launchSingleTop = true
+                            }
+                        },
+                        onOpenSettings = {
+                            navController.navigate(AppRoutes.SETTINGS) {
+                                launchSingleTop = true
+                            }
+                        },
+                    )
+                }
             }
-            composable(TopLevelDestination.ARCHIVES.route) {
-                ArchivesRoute(
-                    onThreadClick = { boardCode, threadId ->
-                        navController.navigate(AppRoutes.archivedThread(boardCode, threadId))
-                    },
-                )
+            composable(AppRoutes.ARCHIVES) {
+                RouteSurface {
+                    ArchivesRoute(
+                        onThreadClick = { boardCode, threadId ->
+                            navController.navigate(AppRoutes.archivedThread(boardCode, threadId))
+                        },
+                    )
+                }
             }
-            composable(TopLevelDestination.FILTERS.route) {
-                FiltersRoute()
+            composable(AppRoutes.FILTERS) {
+                RouteSurface {
+                    FiltersRoute()
+                }
             }
             composable(AppRoutes.SETTINGS) {
-                SettingsRoute(
-                    onBack = { navController.popBackStack() },
-                )
+                RouteSurface {
+                    SettingsRoute(
+                        onBack = { navController.popBackStack() },
+                        onOpenFilters = {
+                            navController.navigate(AppRoutes.FILTERS) {
+                                launchSingleTop = true
+                            }
+                        },
+                    )
+                }
             }
             composable(
                 route = AppRoutes.THREAD_LIST,
@@ -96,16 +114,18 @@ fun AppNavHost(
                     navArgument(AppRoutes.BOARD_CODE_ARG) { type = NavType.StringType },
                 ),
             ) { backStackEntry ->
-                val boardCode = backStackEntry.arguments
-                    ?.getString(AppRoutes.BOARD_CODE_ARG)
-                    .orEmpty()
-                CatalogRoute(
-                    boardCode = boardCode,
-                    onThreadClick = { threadId ->
-                        navController.navigate(AppRoutes.threadDetail(boardCode, threadId))
-                    },
-                    onBack = { navController.popBackStack() },
-                )
+                RouteSurface {
+                    val boardCode = backStackEntry.arguments
+                        ?.getString(AppRoutes.BOARD_CODE_ARG)
+                        .orEmpty()
+                    CatalogRoute(
+                        boardCode = boardCode,
+                        onThreadClick = { threadId ->
+                            navController.navigate(AppRoutes.threadDetail(boardCode, threadId))
+                        },
+                        onBack = { navController.popBackStack() },
+                    )
+                }
             }
             composable(
                 route = AppRoutes.THREAD_DETAIL,
@@ -114,19 +134,21 @@ fun AppNavHost(
                     navArgument(AppRoutes.THREAD_ID_ARG) { type = NavType.LongType },
                 ),
             ) { backStackEntry ->
-                val boardCode = backStackEntry.arguments
-                    ?.getString(AppRoutes.BOARD_CODE_ARG)
-                    .orEmpty()
-                val threadId = backStackEntry.arguments
-                    ?.getLong(AppRoutes.THREAD_ID_ARG)
-                    ?: 0L
-                ThreadDetailRoute(
-                    boardCode = boardCode,
-                    threadId = threadId,
-                    downloadViewModel = downloadViewModel,
-                    onBack = { navController.popBackStack() },
-                    onMediaClick = onMediaClick,
-                )
+                RouteSurface {
+                    val boardCode = backStackEntry.arguments
+                        ?.getString(AppRoutes.BOARD_CODE_ARG)
+                        .orEmpty()
+                    val threadId = backStackEntry.arguments
+                        ?.getLong(AppRoutes.THREAD_ID_ARG)
+                        ?: 0L
+                    ThreadDetailRoute(
+                        boardCode = boardCode,
+                        threadId = threadId,
+                        downloadViewModel = downloadViewModel,
+                        onBack = { navController.popBackStack() },
+                        onMediaClick = onMediaClick,
+                    )
+                }
             }
             composable(
                 route = AppRoutes.ARCHIVED_THREAD,
@@ -135,22 +157,31 @@ fun AppNavHost(
                     navArgument(AppRoutes.THREAD_ID_ARG) { type = NavType.LongType },
                 ),
             ) { backStackEntry ->
-                val boardCode = backStackEntry.arguments
-                    ?.getString(AppRoutes.BOARD_CODE_ARG)
-                    .orEmpty()
-                val threadId = backStackEntry.arguments
-                    ?.getLong(AppRoutes.THREAD_ID_ARG)
-                    ?: 0L
-                ArchivedThreadRoute(
-                    boardCode = boardCode,
-                    threadId = threadId,
-                    downloadViewModel = downloadViewModel,
-                    onBack = { navController.popBackStack() },
-                    onMediaClick = onMediaClick,
-                )
+                RouteSurface {
+                    val boardCode = backStackEntry.arguments
+                        ?.getString(AppRoutes.BOARD_CODE_ARG)
+                        .orEmpty()
+                    val threadId = backStackEntry.arguments
+                        ?.getLong(AppRoutes.THREAD_ID_ARG)
+                        ?: 0L
+                    ArchivedThreadRoute(
+                        boardCode = boardCode,
+                        threadId = threadId,
+                        downloadViewModel = downloadViewModel,
+                        onBack = { navController.popBackStack() },
+                        onMediaClick = onMediaClick,
+                    )
+                }
             }
 
             // Milestone 4: composable(AppRoutes.COMPOSER) { ComposerScreen(...) }
         }
+    }
+}
+
+@Composable
+private fun RouteSurface(content: @Composable () -> Unit) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        content()
     }
 }

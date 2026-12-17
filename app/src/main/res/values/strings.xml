@@ -14,7 +14,7 @@
     <string name="theme_mode_dark">Dark</string>
 
     <!-- Boards -->
-    <string name="boards_search_placeholder">Search by board code or name</string>
+    <string name="boards_search_placeholder">Search</string>
     <string name="action_clear_search">Clear search</string>
     <string name="boards_filter_all">All</string>
     <string name="boards_section_pinned">Pinned</string>
@@ -49,7 +49,7 @@
     <string name="catalog_clear_search">Clear search</string>
     <string name="catalog_hidden_by_filters">%1$d hidden by filters</string>
     <string name="catalog_filter_empty_title">All threads hidden</string>
-    <string name="catalog_filter_empty_message">%1$d threads on this board match active filter rules. Edit rules in the Filters tab.</string>
+    <string name="catalog_filter_empty_message">%1$d threads on this board match active filter rules. Edit rules in Settings &gt; Filters.</string>
     <string name="catalog_filter_collapsed_title">Collapsed by filter</string>
     <string name="catalog_filter_rule_label">Rule: %1$s</string>
     <string name="catalog_filter_show">Show</string>
@@ -274,6 +274,10 @@
     <string name="settings_section_typography_layout">Typography &amp; layout density</string>
     <string name="settings_section_motion_effects">Motion &amp; animation</string>
     <string name="settings_section_media_playback">Media &amp; playback</string>
+    <string name="settings_section_filters">Content filters</string>
+    <string name="settings_filters_title">Filters</string>
+    <string name="settings_filters_summary">Hide, collapse or highlight threads, posts and media. Manage filter rules.</string>
+    <string name="settings_filters_action">Open</string>
     <string name="settings_section_boards_nsfw">Boards &amp; NSFW visibility</string>
     <string name="settings_section_downloads_archival">Downloads &amp; archival</string>
     <string name="settings_theme_mode">Theme</string>
@@ -335,7 +339,7 @@
     <string name="settings_archive_pruned">Pruned %1$d archived threads</string>
     <string name="settings_archive_no_prune">Nothing to prune</string>
     <string name="settings_archive_prune_failed">Couldn\'t prune archives</string>
-    <string name="settings_about_version">Channeler 1.1.0</string>
+    <string name="settings_about_version">Channeler 1.1.1</string>
     <string name="settings_about_note">Open-source, read-only 4chan reader, filter and thread archive. Built with Kotlin, Jetpack Compose and Material 3 with AI-assisted development.</string>
     <string name="boards_show_nsfw">Show NSFW boards</string>
 </resources>

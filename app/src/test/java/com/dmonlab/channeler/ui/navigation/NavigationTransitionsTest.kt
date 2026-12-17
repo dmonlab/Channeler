@@ -1,0 +1,78 @@
+package com.dmonlab.channeler.ui.navigation
+
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import com.dmonlab.channeler.ui.theme.ExpressiveMotionTokens
+import com.dmonlab.channeler.ui.theme.MotionSpecs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NavigationTransitionsTest {
+
+    @Test
+    fun disabledAnimationsResolveImmediatelyWithoutFade() {
+        val off = MotionSpecs(enabled = false, speed = 2f)
+        assertEquals(0, NavigationTransitions.durationMillis(AppRoutes.BOARDS, AppRoutes.ARCHIVES, off))
+        assertEquals(EnterTransition.None, NavigationTransitions.enter(AppRoutes.BOARDS, AppRoutes.ARCHIVES, off))
+        assertEquals(ExitTransition.None, NavigationTransitions.exit(AppRoutes.BOARDS, AppRoutes.ARCHIVES, off))
+    }
+
+    @Test
+    fun enabledTransitionsAreFadeBasedAndSpeedScaled() {
+        val normal = MotionSpecs(enabled = true, speed = 1f)
+        val enter = NavigationTransitions.enter(AppRoutes.BOARDS, AppRoutes.ARCHIVES, normal)
+        val exit = NavigationTransitions.exit(AppRoutes.BOARDS, AppRoutes.ARCHIVES, normal)
+        assertNotEquals(EnterTransition.None, enter)
+        assertNotEquals(ExitTransition.None, exit)
+        assertEquals(
+            ExpressiveMotionTokens.SHORT_MILLIS,
+            NavigationTransitions.durationMillis(AppRoutes.BOARDS, AppRoutes.ARCHIVES, normal),
+        )
+
+        val fast = MotionSpecs(enabled = true, speed = 2f)
+        assertEquals(
+            ExpressiveMotionTokens.SHORT_MILLIS / 2,
+            NavigationTransitions.durationMillis(AppRoutes.BOARDS, AppRoutes.ARCHIVES, fast),
+        )
+        val slow = MotionSpecs(enabled = true, speed = 0.5f)
+        assertEquals(
+            ExpressiveMotionTokens.SHORT_MILLIS * 2,
+            NavigationTransitions.durationMillis(AppRoutes.BOARDS, AppRoutes.ARCHIVES, slow),
+        )
+    }
+
+    @Test
+    fun archivesAndSettingsPairsUseMatchedCompactDuration() {
+        val millis = AppRoutes.navigationTransitionMillis(AppRoutes.BOARDS, AppRoutes.SETTINGS)
+        assertEquals(ExpressiveMotionTokens.SHORT_MILLIS, millis)
+        assertEquals(
+            millis,
+            AppRoutes.navigationTransitionMillis(AppRoutes.SETTINGS, AppRoutes.BOARDS),
+        )
+        assertEquals(
+            ExpressiveMotionTokens.SHORT_MILLIS,
+            AppRoutes.navigationTransitionMillis(AppRoutes.ARCHIVES, AppRoutes.SETTINGS),
+        )
+        // Other route pairs keep the regular navigation fade.
+        assertEquals(
+            ExpressiveMotionTokens.FADE_MILLIS,
+            AppRoutes.navigationTransitionMillis(AppRoutes.BOARDS, AppRoutes.THREAD_LIST),
+        )
+    }
+
+    @Test
+    fun shellTopBarIsAlwaysPresentAndBackOnlyOnPushedRoutes() {
+        assertTrue(ShellTopBar.showsTopBar(AppRoutes.BOARDS))
+        assertTrue(ShellTopBar.showsTopBar(AppRoutes.ARCHIVES))
+        assertTrue(ShellTopBar.showsTopBar(AppRoutes.SETTINGS))
+        assertTrue(ShellTopBar.showsTopBar(null))
+
+        assertEquals(false, ShellTopBar.canNavigateBack(AppRoutes.BOARDS))
+        assertEquals(false, ShellTopBar.canNavigateBack(null))
+        assertTrue(ShellTopBar.canNavigateBack(AppRoutes.ARCHIVES))
+        assertTrue(ShellTopBar.canNavigateBack(AppRoutes.SETTINGS))
+        assertTrue(ShellTopBar.canNavigateBack(AppRoutes.FILTERS))
+    }
+}

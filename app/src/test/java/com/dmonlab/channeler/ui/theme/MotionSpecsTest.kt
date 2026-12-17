@@ -67,4 +67,18 @@ class MotionSpecsTest {
         assertEquals(110, MotionSpecs(enabled = true, speed = 99f).durationMillis(220))
         assertEquals(440, MotionSpecs(enabled = true, speed = 0.01f).durationMillis(220))
     }
+
+    @Test
+    fun copyRecomputesSpeedResolutionInsteadOfReusingCachedValue() {
+        // The resolved speed is precomputed once per instance; copying to a different speed
+        // must resolve the new value rather than retaining the original instance's cache.
+        val base = MotionSpecs(enabled = true, speed = 2f)
+        assertEquals(110, base.durationMillis(220))
+
+        val copied = base.copy(speed = 1f)
+        assertEquals(220, copied.durationMillis(220))
+
+        val copiedFast = base.copy(speed = 2f)
+        assertEquals(110, copiedFast.durationMillis(220))
+    }
 }

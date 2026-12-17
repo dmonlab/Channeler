@@ -31,6 +31,7 @@ class SharedPreferencesAppSettingsRepositoryTest {
         repository.setShowNsfwToggleOnHome(false)
         repository.setShowNsfwBoards(false)
         repository.setHiddenBoardCodes(setOf(" /G/ ", "pol"))
+        repository.setPinnedBoardCodes(setOf(" /G/ ", "pol"))
         repository.setDownloadSubfolder("My Folder")
         repository.setDownloadTreeUri("content://com.android.externalstorage.documents/tree/primary%3ADownload")
 
@@ -46,6 +47,7 @@ class SharedPreferencesAppSettingsRepositoryTest {
         assertFalse(live.showNsfwToggleOnHome)
         assertFalse(live.showNsfwBoards)
         assertEquals(setOf("g", "pol"), live.hiddenBoardCodes)
+        assertEquals(setOf("g", "pol"), live.pinnedBoardCodes)
         assertEquals("My Folder", live.downloadSubfolder)
         assertTrue(live.hasCustomDownloadFolder)
 
@@ -64,6 +66,7 @@ class SharedPreferencesAppSettingsRepositoryTest {
         store.putFloat("font_scale", 99f)
         store.putFloat("animation_speed", -5f)
         store.putStringSet("hidden_board_codes", setOf(" /G/ ", "", "Pol"))
+        store.putStringSet("pinned_board_codes", setOf(" /B/ ", "", "Pol"))
         store.putString("download_subfolder", "bad/name:*")
         store.putString("download_tree_uri", "   ")
 
@@ -76,6 +79,7 @@ class SharedPreferencesAppSettingsRepositoryTest {
         assertEquals(AppSettings.MAX_FONT_SCALE, settings.fontSizeScale, 0.0001f)
         assertEquals(AppSettings.MIN_ANIMATION_SPEED, settings.animationSpeed, 0.0001f)
         assertEquals(setOf("g", "pol"), settings.hiddenBoardCodes)
+        assertEquals(setOf("b", "pol"), settings.pinnedBoardCodes)
         assertEquals("badname", settings.downloadSubfolder)
         assertNull(settings.downloadTreeUri)
     }
@@ -100,6 +104,31 @@ class SharedPreferencesAppSettingsRepositoryTest {
         // Blank codes are ignored.
         repository.setBoardVisible(" ", false)
         assertTrue(repository.settings.value.hiddenBoardCodes.isEmpty())
+    }
+
+    @Test
+    fun pinnedBoardCodesPersistIncludingEmptySelectionAndSingleToggles() {
+        val store = InMemorySettingsKeyValueStore()
+        val repository = SharedPreferencesAppSettingsRepository(store)
+
+        assertEquals(AppSettings.DEFAULT_PINNED_BOARD_CODES, repository.settings.value.pinnedBoardCodes)
+
+        repository.setBoardPinned("/G/", false)
+        assertEquals(setOf("vg", "a"), repository.settings.value.pinnedBoardCodes)
+        assertEquals(setOf("vg", "a"), store.stringSets["pinned_board_codes"])
+
+        repository.setBoardPinned("pol", true)
+        assertEquals(setOf("vg", "a", "pol"), repository.settings.value.pinnedBoardCodes)
+
+        // Persisting an empty set (all defaults unpinned) must not fall back to defaults.
+        repository.setBoardPinned("vg", false)
+        repository.setBoardPinned("a", false)
+        repository.setBoardPinned("pol", false)
+        assertTrue(repository.settings.value.pinnedBoardCodes.isEmpty())
+        assertEquals(emptySet<String>(), store.stringSets["pinned_board_codes"])
+
+        val restarted = SharedPreferencesAppSettingsRepository(store)
+        assertTrue(restarted.settings.value.pinnedBoardCodes.isEmpty())
     }
 
     @Test

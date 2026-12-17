@@ -2,12 +2,7 @@ package com.dmonlab.channeler.ui.navigation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,21 +11,13 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -51,21 +38,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavController
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.ui.media.MediaDownloadViewModel
 import com.dmonlab.channeler.ui.media.MediaViewerRequest
 import com.dmonlab.channeler.ui.media.MediaViewerScreen
-import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.FrostedSurface
 import com.dmonlab.channeler.ui.theme.LocalReadingHistory
-
-/** Width at which the shell switches from a bottom bar to a navigation rail. */
-private val MediumWidthBreakpoint = 600.dp
 
 @Composable
 fun AppShell(
@@ -79,12 +59,13 @@ fun AppShell(
     var mediaViewerRequest by remember { mutableStateOf<MediaViewerRequest?>(null) }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val currentTopLevel = TopLevelDestination.entries.firstOrNull { it.route == currentRoute }
-    val isTopLevel = currentTopLevel != null
     val boardCode = backStackEntry?.arguments?.getString(AppRoutes.BOARD_CODE_ARG)
+    val canNavigateBack = ShellTopBar.canNavigateBack(currentRoute)
 
     val title = when {
-        currentTopLevel != null -> stringResource(currentTopLevel.labelRes)
+        currentRoute == AppRoutes.BOARDS -> stringResource(R.string.nav_boards)
+        currentRoute == AppRoutes.ARCHIVES -> stringResource(R.string.nav_archives)
+        currentRoute == AppRoutes.FILTERS -> stringResource(R.string.nav_filters)
         currentRoute == AppRoutes.SETTINGS -> stringResource(R.string.settings_title)
         currentRoute == AppRoutes.THREAD_LIST ->
             stringResource(R.string.thread_list_title, boardCode.orEmpty())
@@ -102,89 +83,42 @@ fun AppShell(
         else -> stringResource(R.string.app_name)
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val useNavigationRail = maxWidth >= MediumWidthBreakpoint
-        // The rail handles the start-side inset itself, so only the end-side and vertical
-        // insets need to flow into the content area when it is visible.
-        val contentWindowInsets = if (useNavigationRail) {
-            WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End)
-        } else {
-            WindowInsets.safeDrawing
-        }
-
-        val topBarWindowInsets = if (useNavigationRail) {
-            WindowInsets.safeDrawing.only(
-                WindowInsetsSides.Top + WindowInsetsSides.End,
-            )
-        } else {
-            WindowInsets.safeDrawing.only(
-                WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
-            )
-        }
-
-        Box(modifier = Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxSize()) {
-                if (useNavigationRail) {
-                    AppNavigationRail(
-                        destinations = TopLevelDestination.entries,
-                        selectedDestination = currentTopLevel,
-                        onDestinationSelected = { destination ->
-                            navController.navigateToTopLevel(destination)
-                        },
+    Box(modifier = modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentWindowInsets = WindowInsets.safeDrawing,
+            topBar = {
+                if (ShellTopBar.showsTopBar(currentRoute)) {
+                    AppTopBar(
+                        title = title,
+                        canNavigateBack = canNavigateBack,
+                        onNavigateBack = { navController.popBackStack() },
+                        windowInsets = WindowInsets.safeDrawing.only(
+                            WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+                        ),
                     )
                 }
-
-                Scaffold(
-                    modifier = Modifier.weight(1f),
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentWindowInsets = contentWindowInsets,
-                    topBar = {
-                        AppTopBar(
-                            title = title,
-                            canNavigateBack = currentRoute != null && !isTopLevel,
-                            onNavigateBack = { navController.popBackStack() },
-                            onOpenSettings = {
-                                if (currentRoute != AppRoutes.SETTINGS) {
-                                    navController.navigate(AppRoutes.SETTINGS) {
-                                        launchSingleTop = true
-                                    }
-                                }
-                            },
-                            windowInsets = topBarWindowInsets,
-                        )
-                    },
-                    bottomBar = {
-                        if (!useNavigationRail && isTopLevel) {
-                            AppNavigationBar(
-                                destinations = TopLevelDestination.entries,
-                                selectedDestination = currentTopLevel,
-                                onDestinationSelected = { destination ->
-                                    navController.navigateToTopLevel(destination)
-                                },
-                            )
-                        }
-                    },
-                ) { innerPadding ->
-                    val layoutDirection = LocalLayoutDirection.current
-                    val chromeInsets = ShellChromeInsets(
-                        top = innerPadding.calculateTopPadding(),
-                        bottom = innerPadding.calculateBottomPadding(),
-                        start = innerPadding.calculateStartPadding(layoutDirection),
-                        end = innerPadding.calculateEndPadding(layoutDirection),
-                    )
-                    CompositionLocalProvider(
-                        LocalShellChromeInsets provides chromeInsets,
-                    ) {
-                        AppNavHost(
-                            navController = navController,
-                            downloadViewModel = downloadViewModel,
-                            onMediaClick = { request -> mediaViewerRequest = request },
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(start = chromeInsets.start, end = chromeInsets.end),
-                        )
-                    }
-                }
+            },
+        ) { innerPadding ->
+            val layoutDirection = LocalLayoutDirection.current
+            val chromeInsets = ShellChromeInsets(
+                top = innerPadding.calculateTopPadding(),
+                bottom = innerPadding.calculateBottomPadding(),
+                start = innerPadding.calculateStartPadding(layoutDirection),
+                end = innerPadding.calculateEndPadding(layoutDirection),
+            )
+            CompositionLocalProvider(
+                LocalShellChromeInsets provides chromeInsets,
+            ) {
+                AppNavHost(
+                    navController = navController,
+                    downloadViewModel = downloadViewModel,
+                    onMediaClick = { request -> mediaViewerRequest = request },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = chromeInsets.start, end = chromeInsets.end),
+                )
             }
         }
 
@@ -211,7 +145,6 @@ private fun AppTopBar(
     title: String,
     canNavigateBack: Boolean,
     onNavigateBack: () -> Unit,
-    onOpenSettings: () -> Unit,
     windowInsets: WindowInsets,
 ) {
     val titleContent: @Composable () -> Unit = {
@@ -233,17 +166,6 @@ private fun AppTopBar(
             }
         }
     }
-    val actions: @Composable RowScope.() -> Unit = {
-        FilledTonalIconButton(
-            onClick = onOpenSettings,
-            shape = ExpressiveShapes.pill,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Settings,
-                contentDescription = stringResource(R.string.settings_open),
-            )
-        }
-    }
 
     FrostedSurface(
         modifier = Modifier.fillMaxWidth(),
@@ -251,33 +173,18 @@ private fun AppTopBar(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         borderColor = null,
     ) {
-        if (canNavigateBack) {
-            TopAppBar(
-                title = titleContent,
-                navigationIcon = navigationIcon,
-                actions = actions,
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
-                    actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
-                windowInsets = windowInsets,
-            )
-        } else {
-            CenterAlignedTopAppBar(
-                title = titleContent,
-                actions = actions,
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                    actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
-                windowInsets = windowInsets,
-            )
-        }
+        TopAppBar(
+            title = titleContent,
+            navigationIcon = navigationIcon,
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = Color.Transparent,
+                scrolledContainerColor = Color.Transparent,
+                titleContentColor = MaterialTheme.colorScheme.onSurface,
+                navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+            windowInsets = windowInsets,
+        )
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -288,125 +195,10 @@ private fun AppTopBar(
     }
 }
 
-@Composable
-private fun AppNavigationBar(
-    destinations: List<TopLevelDestination>,
-    selectedDestination: TopLevelDestination?,
-    onDestinationSelected: (TopLevelDestination) -> Unit,
-) {
-    FrostedSurface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RectangleShape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        borderColor = null,
-    ) {
-        NavigationBar(
-            containerColor = Color.Transparent,
-            tonalElevation = 0.dp,
-            windowInsets = WindowInsets.safeDrawing.only(
-                WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
-            ),
-        ) {
-            destinations.forEach { destination ->
-                val selected = destination == selectedDestination
-                NavigationBarItem(
-                    selected = selected,
-                    onClick = { onDestinationSelected(destination) },
-                    icon = {
-                        Icon(
-                            imageVector = destination.icon,
-                            contentDescription = null,
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = stringResource(destination.labelRes),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    alwaysShowLabel = true,
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primary,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                )
-            }
-        }
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(MaterialTheme.colorScheme.outlineVariant),
-        )
-    }
-}
 
-@Composable
-private fun AppNavigationRail(
-    destinations: List<TopLevelDestination>,
-    selectedDestination: TopLevelDestination?,
-    onDestinationSelected: (TopLevelDestination) -> Unit,
-) {
-    FrostedSurface(
-        modifier = Modifier.fillMaxHeight(),
-        shape = ExpressiveShapes.rail,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        borderColor = MaterialTheme.colorScheme.outlineVariant,
-    ) {
-        NavigationRail(
-            modifier = Modifier.fillMaxHeight(),
-            containerColor = Color.Transparent,
-            windowInsets = WindowInsets.safeDrawing.only(
-                WindowInsetsSides.Vertical + WindowInsetsSides.Start,
-            ),
-        ) {
-            destinations.forEach { destination ->
-                val selected = destination == selectedDestination
-                NavigationRailItem(
-                    selected = selected,
-                    onClick = { onDestinationSelected(destination) },
-                    icon = {
-                        Icon(
-                            imageVector = destination.icon,
-                            contentDescription = null,
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = stringResource(destination.labelRes),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    alwaysShowLabel = true,
-                    colors = NavigationRailItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primary,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                )
-            }
-        }
-    }
-}
+object ShellTopBar {
+    fun showsTopBar(@Suppress("UNUSED_PARAMETER") route: String?): Boolean = true
 
-private fun NavController.navigateToTopLevel(destination: TopLevelDestination) {
-    navigate(destination.route) {
-        popUpTo(graph.findStartDestination().id) {
-            saveState = true
-        }
-        launchSingleTop = true
-        restoreState = true
-    }
+    fun canNavigateBack(route: String?): Boolean =
+        route != null && route != AppRoutes.BOARDS
 }

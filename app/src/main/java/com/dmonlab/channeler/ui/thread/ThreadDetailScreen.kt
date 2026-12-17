@@ -66,7 +66,7 @@ import com.dmonlab.channeler.ui.components.animateOrJumpToItem
 import com.dmonlab.channeler.ui.components.refreshContentBottomPadding
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
-import com.dmonlab.channeler.ui.theme.LocalAnimationSettings
+import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import com.dmonlab.channeler.ui.media.MediaDownloadViewModel
 import com.dmonlab.channeler.ui.media.MediaViewerRequest
 import com.dmonlab.channeler.ui.media.ThreadMediaDownloadBar
@@ -142,7 +142,7 @@ fun ThreadDetailScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val animationSettings = LocalAnimationSettings.current
+    val motionSpecs = LocalMotionSpecs.current
     val chrome = LocalShellChromeInsets.current
     var highlightedPostId by remember { mutableStateOf<Long?>(null) }
     var pendingScrollPostId by remember { mutableStateOf<Long?>(null) }
@@ -257,7 +257,7 @@ fun ThreadDetailScreen(
             headerItemCount = headerItemCount,
         )
         if (index >= 0) {
-            listState.animateOrJumpToItem(index, animationSettings)
+            listState.animateOrJumpToItem(index, motionSpecs)
             highlightedPostId = postId
             pendingScrollPostId = null
         }
@@ -293,7 +293,7 @@ fun ThreadDetailScreen(
                         target.state == PostFilterState.COLLAPSED
                     if (needsReveal) {
                         if (index >= 0) {
-                            listState.animateOrJumpToItem(index, animationSettings)
+                            listState.animateOrJumpToItem(index, motionSpecs)
                         }
                         val messageRes = if (target.state == PostFilterState.HIDDEN) {
                             R.string.thread_hidden_post_notice
@@ -312,7 +312,7 @@ fun ThreadDetailScreen(
                             pendingScrollPostId = reference.postId
                         }
                     } else if (index >= 0) {
-                        listState.animateOrJumpToItem(index, animationSettings)
+                        listState.animateOrJumpToItem(index, motionSpecs)
                         highlightedPostId = reference.postId
                     }
                 }
@@ -395,7 +395,7 @@ fun ThreadDetailScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = chrome.bottom + FloatingRefreshLayout.SnackbarBottomPadding),
+                .padding(bottom = chrome.scrollContentBottomPadding(FloatingRefreshLayout.SnackbarBottomPadding)),
         ) { data ->
             ExpressiveSnackbar(data = data)
         }
@@ -501,6 +501,15 @@ private fun ThreadContent(
             items(
                 items = filteredPosts,
                 key = { filtered -> filtered.post.postId },
+                contentType = { filtered ->
+                    if (filtered.state == PostFilterState.HIDDEN ||
+                        filtered.state == PostFilterState.COLLAPSED
+                    ) {
+                        "filtered_post_placeholder"
+                    } else {
+                        "post"
+                    }
+                },
             ) { filtered ->
                 val post = filtered.post
                 when (filtered.state) {
@@ -560,7 +569,7 @@ private fun ThreadContent(
                 .align(Alignment.BottomEnd)
                 .padding(
                     end = FloatingRefreshLayout.EdgeMargin,
-                    bottom = chrome.bottom + FloatingRefreshLayout.EdgeMargin,
+                    bottom = chrome.scrollContentBottomPadding(FloatingRefreshLayout.EdgeMargin),
                 ),
         )
     }

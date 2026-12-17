@@ -5,7 +5,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,7 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -90,11 +90,13 @@ import kotlin.math.roundToInt
 
 private val SyncIntervalOptions = listOf(15, 30, 60, 120, 240)
 private val MaxArchivedThreadOptions = listOf(25, 50, 100, 250, 0)
+private val PaletteRows: List<List<ThemePalette>> = ThemePalette.entries.chunked(2)
 
 @Composable
 fun SettingsRoute(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenFilters: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory()),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -124,6 +126,7 @@ fun SettingsRoute(
         onSaveAttachmentMediaChange = viewModel::setSaveAttachmentMedia,
         onPruneArchivedThreads = viewModel::pruneArchivedThreads,
         onMessageShown = viewModel::onMessageShown,
+        onOpenFilters = onOpenFilters,
         modifier = modifier,
     )
 }
@@ -152,6 +155,7 @@ fun SettingsScreen(
     onSaveAttachmentMediaChange: (Boolean) -> Unit,
     onPruneArchivedThreads: () -> Unit,
     onMessageShown: () -> Unit,
+    onOpenFilters: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -190,10 +194,10 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 top = chrome.top + 8.dp,
-                bottom = chrome.bottom + 40.dp,
+                bottom = chrome.scrollContentBottomPadding(40.dp),
             ),
         ) {
-            item(key = "section_appearance") {
+            item(key = "section_appearance", contentType = "section_appearance") {
                 ExpressiveSectionCard(
                     title = stringResource(R.string.settings_section_appearance_palette),
                     icon = Icons.Filled.Star,
@@ -213,7 +217,7 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "section_typography") {
+            item(key = "section_typography", contentType = "section_typography") {
                 ExpressiveSectionCard(
                     title = stringResource(R.string.settings_section_typography_layout),
                     icon = Icons.AutoMirrored.Filled.List,
@@ -260,7 +264,7 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "section_motion") {
+            item(key = "section_motion", contentType = "section_motion") {
                 ExpressiveSectionCard(
                     title = stringResource(R.string.settings_section_motion_effects),
                     icon = Icons.Filled.Refresh,
@@ -288,7 +292,7 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "section_media") {
+            item(key = "section_media", contentType = "section_media") {
                 ExpressiveSectionCard(
                     title = stringResource(R.string.settings_section_media_playback),
                     icon = Icons.Filled.PlayArrow,
@@ -318,7 +322,21 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "section_boards") {
+            item(key = "section_filters", contentType = "section_filters") {
+                ExpressiveSectionCard(
+                    title = stringResource(R.string.settings_section_filters),
+                    icon = Icons.AutoMirrored.Filled.List,
+                ) {
+                    SettingsActionRow(
+                        title = stringResource(R.string.settings_filters_title),
+                        subtitle = stringResource(R.string.settings_filters_summary),
+                        actionLabel = stringResource(R.string.settings_filters_action),
+                        onAction = onOpenFilters,
+                    )
+                }
+            }
+
+            item(key = "section_boards", contentType = "section_boards") {
                 ExpressiveSectionCard(
                     title = stringResource(R.string.settings_section_boards_nsfw),
                     icon = Icons.Filled.Home,
@@ -349,7 +367,7 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "section_downloads_archive") {
+            item(key = "section_downloads_archive", contentType = "section_downloads_archive") {
                 ExpressiveSectionCard(
                     title = stringResource(R.string.settings_section_downloads_archival),
                     icon = Icons.Filled.DateRange,
@@ -450,7 +468,7 @@ fun SettingsScreen(
                 }
             }
 
-            item(key = "about") {
+            item(key = "about", contentType = "about") {
                 ExpressiveCard(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -478,7 +496,7 @@ fun SettingsScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = chrome.bottom + 16.dp),
+                .padding(bottom = chrome.scrollContentBottomPadding(16.dp)),
         ) { data ->
             ExpressiveSnackbar(data = data)
         }
@@ -645,6 +663,16 @@ private fun PaletteChoiceGrid(
     onSelect: (ThemePalette) -> Unit,
 ) {
     val darkTheme = isSystemInDarkTheme()
+    val scheme = MaterialTheme.colorScheme
+    val motion = LocalMotionSpecs.current
+    val swatches = remember(darkTheme) {
+        ThemePalette.entries.associateWith { palette ->
+            staticColorSchemeFor(
+                if (palette == ThemePalette.DYNAMIC) ThemePalette.FOREST else palette,
+                darkTheme,
+            ).primary
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -656,46 +684,32 @@ private fun PaletteChoiceGrid(
             text = stringResource(R.string.settings_palette),
             modifier = Modifier.padding(horizontal = 4.dp),
         )
-        ThemePalette.entries.chunked(2).forEach { rowPalettes ->
+        PaletteRows.forEach { rowPalettes ->
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 0.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 rowPalettes.forEach { palette ->
                     val isSelected = palette == selected
-                    val swatch = staticColorSchemeFor(
-                        if (palette == ThemePalette.DYNAMIC) ThemePalette.FOREST else palette,
-                        darkTheme,
-                    ).primary
-                    val motion = LocalMotionSpecs.current
-                    val containerColor by animateColorAsState(
-                        targetValue = if (isSelected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
+                    val selectionProgress by animateFloatAsState(
+                        targetValue = if (isSelected) 1f else 0f,
                         animationSpec = motion.smooth(),
-                        label = "palettePillContainer",
+                        label = "palettePillSelection",
                     )
-                    val contentColor by animateColorAsState(
-                        targetValue = if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                        animationSpec = motion.smooth(),
-                        label = "palettePillContent",
+                    val containerColor = lerp(
+                        scheme.surfaceContainerHigh,
+                        scheme.primaryContainer,
+                        selectionProgress,
                     )
-                    val borderColor by animateColorAsState(
-                        targetValue = if (isSelected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        },
-                        animationSpec = motion.smooth(),
-                        label = "palettePillBorder",
+                    val contentColor = lerp(
+                        scheme.onSurface,
+                        scheme.onPrimaryContainer,
+                        selectionProgress,
+                    )
+                    val borderColor = lerp(
+                        scheme.outlineVariant,
+                        scheme.primary,
+                        selectionProgress,
                     )
                     Row(
                         modifier = Modifier
@@ -714,8 +728,8 @@ private fun PaletteChoiceGrid(
                         Box(
                             modifier = Modifier
                                 .size(18.dp)
-                                .background(swatch, CircleShape)
-                                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+                                .background(swatches.getValue(palette), CircleShape)
+                                .border(1.dp, scheme.outline, CircleShape),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
@@ -737,7 +751,7 @@ private fun PaletteChoiceGrid(
             Text(
                 text = stringResource(R.string.settings_palette_dynamic_help),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = scheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
             )
         }

@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.dmonlab.channeler.ChannelerApplication
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.archive.ArchiveSyncPreferences
+import com.dmonlab.channeler.data.model.Board
 import com.dmonlab.channeler.data.repository.ArchiveRepository
 import com.dmonlab.channeler.data.repository.BoardRepository
 import com.dmonlab.channeler.data.settings.AppSettingsRepository
@@ -18,6 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -33,7 +35,17 @@ class SettingsViewModel(
     private val onArchivePreferencesChanged: () -> Unit = {},
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(SettingsUiState())
+    private val _uiState = MutableStateFlow(
+        SettingsUiState(
+            settings = settingsRepository.settings.value,
+            boards = (boardRepository.boards as? StateFlow<List<Board>>)?.value.orEmpty(),
+            backgroundSyncEnabled = archiveSyncPreferences.backgroundSyncEnabled.value,
+            wifiOnly = archiveSyncPreferences.wifiOnly.value,
+            syncIntervalMinutes = archiveSyncPreferences.syncIntervalMinutes.value,
+            maxArchivedThreads = archiveSyncPreferences.maxArchivedThreads.value,
+            saveAttachmentMedia = archiveSyncPreferences.saveAttachmentMedia.value,
+        ),
+    )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     init {
@@ -174,33 +186,41 @@ class SettingsViewModel(
 
     private fun observeArchivePreferences() {
         viewModelScope.launch {
-            launch {
-                archiveSyncPreferences.backgroundSyncEnabled.collect { enabled ->
-                    _uiState.update { it.copy(backgroundSyncEnabled = enabled) }
-                }
-            }
-            launch {
-                archiveSyncPreferences.wifiOnly.collect { wifiOnly ->
-                    _uiState.update { it.copy(wifiOnly = wifiOnly) }
-                }
-            }
-            launch {
-                archiveSyncPreferences.syncIntervalMinutes.collect { interval ->
-                    _uiState.update { it.copy(syncIntervalMinutes = interval) }
-                }
-            }
-            launch {
-                archiveSyncPreferences.maxArchivedThreads.collect { maxThreads ->
-                    _uiState.update { it.copy(maxArchivedThreads = maxThreads) }
-                }
-            }
-            launch {
-                archiveSyncPreferences.saveAttachmentMedia.collect { saveMedia ->
-                    _uiState.update { it.copy(saveAttachmentMedia = saveMedia) }
+            combine(
+                archiveSyncPreferences.backgroundSyncEnabled,
+                archiveSyncPreferences.wifiOnly,
+                archiveSyncPreferences.syncIntervalMinutes,
+                archiveSyncPreferences.maxArchivedThreads,
+                archiveSyncPreferences.saveAttachmentMedia,
+            ) { backgroundSync, wifiOnly, interval, maxThreads, saveMedia ->
+                ArchivePreferencesSnapshot(
+                    backgroundSyncEnabled = backgroundSync,
+                    wifiOnly = wifiOnly,
+                    syncIntervalMinutes = interval,
+                    maxArchivedThreads = maxThreads,
+                    saveAttachmentMedia = saveMedia,
+                )
+            }.collect { snapshot ->
+                _uiState.update {
+                    it.copy(
+                        backgroundSyncEnabled = snapshot.backgroundSyncEnabled,
+                        wifiOnly = snapshot.wifiOnly,
+                        syncIntervalMinutes = snapshot.syncIntervalMinutes,
+                        maxArchivedThreads = snapshot.maxArchivedThreads,
+                        saveAttachmentMedia = snapshot.saveAttachmentMedia,
+                    )
                 }
             }
         }
     }
+
+    private data class ArchivePreferencesSnapshot(
+        val backgroundSyncEnabled: Boolean,
+        val wifiOnly: Boolean,
+        val syncIntervalMinutes: Int,
+        val maxArchivedThreads: Int,
+        val saveAttachmentMedia: Boolean,
+    )
 
     companion object {
         fun factory(): ViewModelProvider.Factory = viewModelFactory {

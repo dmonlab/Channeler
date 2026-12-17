@@ -36,6 +36,12 @@ interface AppSettingsRepository {
     /** Replaces the hidden-board set (for example "Show all boards"). */
     fun setHiddenBoardCodes(boardCodes: Set<String>)
 
+    /** Persists the complete set of pinned/favorite board codes. */
+    fun setPinnedBoardCodes(boardCodes: Set<String>)
+
+    /** Pins or unpins a single board, preserving all other pins. */
+    fun setBoardPinned(boardCode: String, pinned: Boolean)
+
     fun setDownloadSubfolder(subfolder: String)
 
     /** Sets or clears the SAF tree URI for custom download folders. */

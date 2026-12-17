@@ -90,6 +90,7 @@ class AppContainer(context: Context) {
         api = fourChanApi,
         cache = responseCache,
         scope = applicationScope,
+        settingsRepository = settingsRepository,
     )
 
     val catalogRepository: CatalogRepository = NetworkCatalogRepository(

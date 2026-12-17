@@ -33,16 +33,16 @@ data class MotionSpecs(
     val enabled: Boolean = true,
     val speed: Float = AppSettings.DEFAULT_ANIMATION_SPEED,
 ) {
-    private val resolvedSpeed: Float
-        get() = sanitizeScale(
-            speed,
-            AppSettings.MIN_ANIMATION_SPEED,
-            AppSettings.MAX_ANIMATION_SPEED,
-            AppSettings.DEFAULT_ANIMATION_SPEED,
-        )
+    // Resolve the speed once at construction so every spec/fade call below is a pure read
+    // instead of re-running sanitization on each recomposition of animated list items.
+    private val resolvedSpeed: Float = sanitizeScale(
+        speed,
+        AppSettings.MIN_ANIMATION_SPEED,
+        AppSettings.MAX_ANIMATION_SPEED,
+        AppSettings.DEFAULT_ANIMATION_SPEED,
+    )
 
-    private val speedSquared: Float
-        get() = resolvedSpeed * resolvedSpeed
+    private val speedSquared: Float = resolvedSpeed * resolvedSpeed
 
     /** Snappy spatial spring for chips, toggles, buttons and selection indicators. */
     fun <T> snappy(): FiniteAnimationSpec<T> =
@@ -100,11 +100,15 @@ data class MotionSpecs(
         }
 
     /** Scaled duration in milliseconds; `0` when animations are disabled. */
-    fun durationMillis(baseMillis: Int): Int =
-        AnimationSettings(enabled = enabled, speed = speed).durationMillis(baseMillis)
+    fun durationMillis(baseMillis: Int): Int {
+        if (!enabled) return 0
+        return (baseMillis / resolvedSpeed).toInt().coerceAtLeast(1)
+    }
 
-    fun durationMillis(baseMillis: Long): Long =
-        AnimationSettings(enabled = enabled, speed = speed).durationMillis(baseMillis)
+    fun durationMillis(baseMillis: Long): Long {
+        if (!enabled) return 0L
+        return (baseMillis / resolvedSpeed).toLong().coerceAtLeast(1L)
+    }
 }
 
 /** Motion specs for the current app settings, available to any composable. */

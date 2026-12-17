@@ -48,6 +48,7 @@ data class AppSettings(
     val showNsfwToggleOnHome: Boolean = true,
     val showNsfwBoards: Boolean = true,
     val hiddenBoardCodes: Set<String> = emptySet(),
+    val pinnedBoardCodes: Set<String> = DEFAULT_PINNED_BOARD_CODES,
     val downloadSubfolder: String = DEFAULT_DOWNLOAD_SUBFOLDER,
     val downloadTreeUri: String? = null,
 ) {
@@ -68,6 +69,9 @@ data class AppSettings(
         const val MAX_FONT_SCALE = 1.5f
         const val DEFAULT_ANIMATION_SPEED = 1f
         const val MIN_ANIMATION_SPEED = 0.5f
+
+        /** Curated first-launch pins; a persisted empty set must stay empty. */
+        val DEFAULT_PINNED_BOARD_CODES: Set<String> = setOf("g", "vg", "a")
         const val MAX_ANIMATION_SPEED = 2f
         const val DEFAULT_DOWNLOAD_SUBFOLDER = "4Chan"
         const val MAX_SUBFOLDER_LENGTH = 40
@@ -114,6 +118,7 @@ fun AppSettings.sanitize(): AppSettings = copy(
         AppSettings.DEFAULT_ANIMATION_SPEED,
     ),
     hiddenBoardCodes = AppSettings.sanitizeBoardCodes(hiddenBoardCodes),
+    pinnedBoardCodes = AppSettings.sanitizeBoardCodes(pinnedBoardCodes),
     downloadSubfolder = sanitizeStoredSubfolder(downloadSubfolder),
     downloadTreeUri = downloadTreeUri?.trim()?.takeIf { it.isNotEmpty() },
 )
