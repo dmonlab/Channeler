@@ -64,18 +64,20 @@ Channeler is an open-source Android 4chan client built with Kotlin, Jetpack Comp
 
 ## Build, test and release
 
+The Gradle wrapper is pinned to Gradle 8.14.3.
+
 ```bash
 # Debug build
-gradle :app:assembleDebug
+./gradlew :app:assembleDebug
 
 # JVM unit tests
-gradle :app:testDebugUnitTest
+./gradlew :app:testDebugUnitTest
 
 # Full verification
-gradle :app:testDebugUnitTest :app:assembleDebug
+./gradlew :app:testDebugUnitTest :app:assembleDebug
 
 # Signed release APK
-gradle :app:assembleRelease
+./gradlew :app:assembleRelease
 ```
 
 Outputs:
@@ -101,6 +103,31 @@ keyPassword=...
 ```
 
 Without this file the release build remains unsigned and debug builds are unaffected. Never commit `keystore.properties`, `*.jks` or `*.keystore`.
+
+### Automated releases
+
+Stable releases are built from clean `vMAJOR.MINOR.PATCH` tags by
+`.github/workflows/release.yml`. Pushing such a tag runs the JVM tests, builds
+and signs the release APK, verifies the package/version, embedded VCS revision
+and certificate fingerprint, and publishes versioned artifacts on the GitHub
+release:
+
+- `Channeler-<versionName>.apk`
+- `Channeler-<versionName>.apk.sha256`
+
+The workflow requires these secrets in the protected GitHub `release`
+environment:
+
+- `RELEASE_KEYSTORE_BASE64` — base64-encoded release JKS
+- `RELEASE_KEYSTORE_PASSWORD`
+- `RELEASE_KEY_ALIAS`
+- `RELEASE_KEY_PASSWORD`
+
+Create the tag only after `versionName`/`versionCode` in `app/build.gradle.kts`
+and the matching `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`
+are committed. Never move a release tag or overwrite published release assets.
+To reproduce the release locally, check out the tagged commit in a clean tree,
+restore the same keystore, and run `./gradlew :app:testDebugUnitTest :app:assembleRelease`.
 
 ## Architecture
 

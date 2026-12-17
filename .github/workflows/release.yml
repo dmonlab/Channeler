@@ -1,0 +1,201 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build and publish signed release
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out tagged commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate tag, version and changelog
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          tag="${GITHUB_REF_NAME}"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Release tags must match vMAJOR.MINOR.PATCH (got: $tag)" >&2
+            exit 1
+          fi
+
+          version_name="${tag#v}"
+          gradle_file="app/build.gradle.kts"
+          declared_name="$(sed -n 's/^[[:space:]]*versionName = "\(.*\)"/\1/p' "$gradle_file")"
+          declared_code="$(sed -n 's/^[[:space:]]*versionCode = \([0-9][0-9]*\)/\1/p' "$gradle_file")"
+
+          if [[ "$declared_name" != "$version_name" ]]; then
+            echo "Tag version $version_name does not match versionName $declared_name in $gradle_file" >&2
+            exit 1
+          fi
+          if [[ -z "$declared_code" ]]; then
+            echo "Could not read versionCode from $gradle_file" >&2
+            exit 1
+          fi
+
+          changelog="fastlane/metadata/android/en-US/changelogs/${declared_code}.txt"
+          if [[ ! -f "$changelog" ]]; then
+            echo "Missing changelog for versionCode $declared_code: $changelog" >&2
+            exit 1
+          fi
+          changelog_length="$(python3 -c 'import pathlib, sys; print(len(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").rstrip("\n")))' "$changelog")"
+          if (( changelog_length > 500 )); then
+            echo "Changelog $changelog is $changelog_length characters (limit: 500)" >&2
+            exit 1
+          fi
+
+          if [[ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]]; then
+            echo "Checked-out commit does not match the pushed tag commit" >&2
+            exit 1
+          fi
+          if [[ -n "$(git status --porcelain)" ]]; then
+            echo "Working tree is not clean before the release build" >&2
+            git status --short
+            exit 1
+          fi
+
+          echo "VERSION_NAME=$version_name" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$declared_code" >> "$GITHUB_ENV"
+          echo "Validated $tag (versionName=$version_name, versionCode=$declared_code, changelog=$changelog_length chars)"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
+
+      - name: Configure release signing
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$RELEASE_KEYSTORE_BASE64" || -z "$RELEASE_KEYSTORE_PASSWORD" || -z "$RELEASE_KEY_ALIAS" || -z "$RELEASE_KEY_PASSWORD" ]]; then
+            echo "Required release signing secrets are not configured in the release environment" >&2
+            exit 1
+          fi
+
+          keystore_dir="$HOME/.android-keystores"
+          install -d -m 700 "$keystore_dir"
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$keystore_dir/channeler-release.jks"
+          chmod 600 "$keystore_dir/channeler-release.jks"
+
+          umask 077
+          cat > "$keystore_dir/keystore.properties" <<EOF
+          storeFile=$keystore_dir/channeler-release.jks
+          storePassword=$RELEASE_KEYSTORE_PASSWORD
+          keyAlias=$RELEASE_KEY_ALIAS
+          keyPassword=$RELEASE_KEY_PASSWORD
+          EOF
+
+      - name: Run unit tests and build release APK
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease
+
+      - name: Verify release APK
+        shell: bash
+        env:
+          EXPECTED_CERT_SHA256: e1e124802d798144e3de96d791a5d7d4e19b1b3fdc6cb1347829123e7b837522
+        run: |
+          set -euo pipefail
+
+          apk="app/build/outputs/apk/release/app-release.apk"
+          if [[ ! -f "$apk" ]]; then
+            echo "Expected signed release APK not found at $apk" >&2
+            exit 1
+          fi
+
+          vcs_info="$(unzip -p "$apk" META-INF/version-control-info.textproto)"
+          echo "$vcs_info"
+          if ! grep -Fq "revision: \"$GITHUB_SHA\"" <<< "$vcs_info"; then
+            echo "APK VCS metadata does not reference the tagged commit $GITHUB_SHA" >&2
+            exit 1
+          fi
+
+          sdk_root="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          badging="$("$sdk_root/build-tools/36.0.0/aapt2" dump badging "$apk")"
+          expected_badging="package: name='com.dmonlab.channeler' versionCode='${VERSION_CODE}' versionName='${VERSION_NAME}'"
+          if ! grep -Fq "$expected_badging" <<< "$badging"; then
+            echo "APK package/version does not match expected: $expected_badging" >&2
+            echo "$badging" | head -n 5 >&2
+            exit 1
+          fi
+
+          signature="$("$sdk_root/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk")"
+          echo "$signature"
+          if ! grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$signature"; then
+            echo "Release APK is not signed with APK Signature Scheme v2" >&2
+            exit 1
+          fi
+          if ! grep -Fq "Signer #1 certificate SHA-256 digest: ${EXPECTED_CERT_SHA256}" <<< "$signature"; then
+            echo "Release APK is not signed with the expected release certificate" >&2
+            exit 1
+          fi
+
+      - name: Stage release artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          apk_name="Channeler-${VERSION_NAME}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist/$apk_name"
+          (cd dist && sha256sum "$apk_name" > "$apk_name.sha256")
+          cat "dist/$apk_name.sha256"
+
+      - name: Publish GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          tag="$GITHUB_REF_NAME"
+          apk_name="Channeler-${VERSION_NAME}.apk"
+
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists; refusing to replace published assets." >&2
+            exit 1
+          fi
+
+          notes_file="$(mktemp)"
+          {
+            cat "fastlane/metadata/android/en-US/changelogs/${VERSION_CODE}.txt"
+            echo
+            echo "**APK:** \`$apk_name\`"
+            echo "**SHA-256:** \`$(cut -d' ' -f1 "dist/$apk_name.sha256")\`"
+          } > "$notes_file"
+
+          gh release create "$tag" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Channeler v${VERSION_NAME}" \
+            --notes-file "$notes_file" \
+            "dist/$apk_name" \
+            "dist/$apk_name.sha256"
+
+      - name: Remove signing material
+        if: always()
+        run: rm -rf "$HOME/.android-keystores"
