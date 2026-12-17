@@ -7,6 +7,7 @@ object FourChanUrls {
 
     const val API_BASE_URL = "https://a.4cdn.org/"
     const val CDN_BASE_URL = "https://i.4cdn.org/"
+    const val POST_BASE_URL = "https://sys.4chan.org/"
 
     /** 250px thumbnail (`{tim}s.jpg`) served by i.4cdn.org. */
     fun thumbnailUrl(boardCode: String, attachment: AttachmentMetadata): String =

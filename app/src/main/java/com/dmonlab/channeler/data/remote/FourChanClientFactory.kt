@@ -66,4 +66,38 @@ object FourChanClientFactory {
             chain.proceed(request)
         }
         .build()
+
+    /**
+     * Dedicated OkHttp client for posting to sys.4chan.org.
+     *
+     * Reuses the descriptive [USER_AGENT] and has upload-friendly timeouts. It is
+     * intentionally separate from both the rate-limited JSON client and the media
+     * download client, and has no HTTP/conditional-response cache wired in.
+     */
+    fun createPostClient(): OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
+        .callTimeout(120, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .cache(null)
+        .addInterceptor { chain ->
+            val request = chain.request().newBuilder()
+                .header("User-Agent", USER_AGENT)
+                .header("Accept", "text/html,application/xhtml+xml")
+                .build()
+            chain.proceed(request)
+        }
+        .build()
+
+    /** Builds the write-only posting Retrofit service against sys.4chan.org. */
+    fun createPostApi(
+        client: OkHttpClient = createPostClient(),
+    ): FourChanPostApi = Retrofit.Builder()
+        .baseUrl(FourChanUrls.POST_BASE_URL)
+        .client(client)
+        .build()
+        .create(FourChanPostApi::class.java)
 }

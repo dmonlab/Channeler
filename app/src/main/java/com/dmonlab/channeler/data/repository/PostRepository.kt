@@ -1,25 +1,48 @@
 package com.dmonlab.channeler.data.repository
 
+import com.dmonlab.channeler.data.remote.PostResult
+import java.io.File
+
+/** A prepared temporary attachment ready for multipart upload. */
+data class PostAttachment(
+    val file: File,
+    val mimeType: String,
+    val fileName: String = file.name,
+)
+
+/** A new thread submission (4chan `mode=new`). */
+data class NewThreadRequest(
+    val boardCode: String,
+    val comment: String = "",
+    val subject: String? = null,
+    val name: String? = null,
+    val email: String? = null,
+    val password: String? = null,
+    val attachment: PostAttachment? = null,
+)
+
+/** A reply to an existing thread (4chan `mode=reply` with `resto=threadId`). */
+data class ReplyRequest(
+    val boardCode: String,
+    val threadId: Long,
+    val comment: String = "",
+    val name: String? = null,
+    val email: String? = null,
+    val subject: String? = null,
+    val password: String? = null,
+    val attachment: PostAttachment? = null,
+)
+
 /**
- * Placeholder interface reserved for future posting capability (Milestone 4).
+ * Source of new threads and replies.
  *
- * No posting UI or implementation is shipping in Milestone 1. Keeping the boundary
- * here makes it easy to add thread/reply submission later without reshaping the
- * board picker or navigation shell.
+ * Implementations accept text-only posts as well as an optional prepared media
+ * attachment. Authentication and CAPTCHA challenge details are abstracted behind
+ * [PostAuthProvider].
  */
 interface PostRepository {
 
-    // suspend fun submitThread(
-    //     boardCode: String,
-    //     subject: String?,
-    //     comment: String,
-    //     ...attachments
-    // ): Result<Unit>
+    suspend fun submitThread(request: NewThreadRequest): PostResult
 
-    // suspend fun submitReply(
-    //     boardCode: String,
-    //     threadId: Long,
-    //     comment: String,
-    //     ...attachments
-    // ): Result<Unit>
+    suspend fun submitReply(request: ReplyRequest): PostResult
 }

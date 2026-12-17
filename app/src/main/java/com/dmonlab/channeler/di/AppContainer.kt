@@ -11,6 +11,7 @@ import com.dmonlab.channeler.data.filter.FilterBackedDownloadFilter
 import com.dmonlab.channeler.data.filter.FilterDatabase
 import com.dmonlab.channeler.data.filter.RoomFilterRuleRepository
 import com.dmonlab.channeler.data.media.AndroidMediaStoreStorage
+import com.dmonlab.channeler.data.media.AndroidUploadMediaPreparer
 import com.dmonlab.channeler.data.media.BatchMediaDownloader
 import com.dmonlab.channeler.data.media.DownloadFilterHook
 import com.dmonlab.channeler.data.media.DownloadFolderConfig
@@ -18,6 +19,7 @@ import com.dmonlab.channeler.data.media.DownloadFolderProvider
 import com.dmonlab.channeler.data.media.DownloadedMediaObserver
 import com.dmonlab.channeler.data.media.MediaDownloader
 import com.dmonlab.channeler.data.media.NetworkMediaDownloader
+import com.dmonlab.channeler.data.media.UploadMediaPreparer
 import com.dmonlab.channeler.data.remote.ApiRateLimiter
 import com.dmonlab.channeler.data.remote.ConditionalResponseCache
 import com.dmonlab.channeler.data.remote.FourChanClientFactory
@@ -27,7 +29,10 @@ import com.dmonlab.channeler.data.repository.CatalogRepository
 import com.dmonlab.channeler.data.repository.FilterRuleRepository
 import com.dmonlab.channeler.data.repository.NetworkBoardRepository
 import com.dmonlab.channeler.data.repository.NetworkCatalogRepository
+import com.dmonlab.channeler.data.repository.NetworkPostRepository
 import com.dmonlab.channeler.data.repository.NetworkThreadRepository
+import com.dmonlab.channeler.data.repository.NoPostAuthProvider
+import com.dmonlab.channeler.data.repository.PostRepository
 import com.dmonlab.channeler.data.repository.ThreadRepository
 import com.dmonlab.channeler.data.reading.ReadingHistoryRepository
 import com.dmonlab.channeler.data.reading.SharedPreferencesReadingHistoryRepository
@@ -66,6 +71,10 @@ class AppContainer(context: Context) {
     private val responseCache = ConditionalResponseCache()
     private val rateLimiter = ApiRateLimiter()
     private val fourChanApi = FourChanClientFactory.createApi(rateLimiter)
+    // Dedicated posting stack: separate client, no conditional-response cache, and
+    // separate from the unthrottled media download client.
+    private val postClient = FourChanClientFactory.createPostClient()
+    private val fourChanPostApi = FourChanClientFactory.createPostApi(postClient)
     private val mediaClient = FourChanClientFactory.createMediaClient()
     private val filterDatabase = FilterDatabase.getInstance(appContext)
     private val archiveDatabase = ArchiveDatabase.getInstance(appContext)
@@ -151,5 +160,13 @@ class AppContainer(context: Context) {
 
     val batchMediaDownloader: BatchMediaDownloader = BatchMediaDownloader(mediaDownloader)
 
-    // Milestone 4: expose a PostRepository implementation here once posting is added.
+    // Posting foundation: media staging helper plus the sys.4chan.org repository.
+    // Pass cookie auth and CAPTCHA challenge handling plug in through PostAuthProvider.
+    val uploadMediaPreparer: UploadMediaPreparer = AndroidUploadMediaPreparer(appContext)
+
+    val postRepository: PostRepository = NetworkPostRepository(
+        api = fourChanPostApi,
+        authProvider = NoPostAuthProvider,
+        cleanupAttachment = uploadMediaPreparer::cleanup,
+    )
 }
