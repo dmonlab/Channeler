@@ -1,0 +1,5 @@
+Channeler 1.4.1 release.
+
+• Renamed the home tabs to Boards and Pinned, with pinned boards no longer duplicated in the Boards list.
+• Added directional slide and fade animations when pinning and unpinning boards.
+• Updated the Startup screen selector to Boards, Pinned, and Last page, with automatic migration of existing preferences.

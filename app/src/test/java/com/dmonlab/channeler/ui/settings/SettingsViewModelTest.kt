@@ -100,13 +100,13 @@ class SettingsViewModelTest {
     @Test
     fun forwardsStartupScreenSelection() = runTest {
         val harness = Harness()
-        assertEquals(StartupScreen.FAVORITES, harness.viewModel.uiState.value.settings.startupScreen)
+        assertEquals(StartupScreen.PINNED, harness.viewModel.uiState.value.settings.startupScreen)
 
         harness.viewModel.setStartupScreen(StartupScreen.LAST_PAGE)
         assertEquals(StartupScreen.LAST_PAGE, harness.viewModel.uiState.value.settings.startupScreen)
 
-        harness.viewModel.setStartupScreen(StartupScreen.ALL_BOARDS)
-        assertEquals(StartupScreen.ALL_BOARDS, harness.viewModel.uiState.value.settings.startupScreen)
+        harness.viewModel.setStartupScreen(StartupScreen.BOARDS)
+        assertEquals(StartupScreen.BOARDS, harness.viewModel.uiState.value.settings.startupScreen)
     }
 
     @Test

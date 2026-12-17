@@ -192,13 +192,28 @@ class SharedPreferencesAppSettingsRepositoryTest {
             putBoolean("remember_last_screen", false)
         }
         assertEquals(
-            StartupScreen.FAVORITES,
+            StartupScreen.PINNED,
             SharedPreferencesAppSettingsRepository(legacyFalse).settings.value.startupScreen,
         )
 
+        val legacyNames = InMemorySettingsKeyValueStore().apply {
+            putString("home_startup_screen", "FAVORITES")
+        }
+        assertEquals(
+            StartupScreen.PINNED,
+            SharedPreferencesAppSettingsRepository(legacyNames).settings.value.startupScreen,
+        )
+        val legacyBoards = InMemorySettingsKeyValueStore().apply {
+            putString("home_startup_screen", "ALL_BOARDS")
+        }
+        assertEquals(
+            StartupScreen.BOARDS,
+            SharedPreferencesAppSettingsRepository(legacyBoards).settings.value.startupScreen,
+        )
+
         val repository = SharedPreferencesAppSettingsRepository(InMemorySettingsKeyValueStore())
-        repository.setStartupScreen(StartupScreen.ALL_BOARDS)
-        assertEquals(StartupScreen.ALL_BOARDS, repository.settings.value.startupScreen)
+        repository.setStartupScreen(StartupScreen.BOARDS)
+        assertEquals(StartupScreen.BOARDS, repository.settings.value.startupScreen)
     }
 
     @Test

@@ -1,7 +1,13 @@
 package com.dmonlab.channeler.ui.boards
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -37,7 +43,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -139,13 +151,13 @@ fun BoardsScreen(
                     ) {
                         CircularProgressIndicator()
                     }
-                } else if (uiState.isFavoritesEmpty) {
+                } else if (uiState.isPinnedEmpty) {
                     EmptyState(
                         icon = Icons.Outlined.Star,
-                        title = stringResource(R.string.boards_favorites_empty_title),
-                        message = stringResource(R.string.boards_favorites_empty_message),
-                        actionLabel = stringResource(R.string.boards_favorites_browse_all),
-                        onAction = { onHomeTabSelected(BoardHomeTab.ALL_BOARDS) },
+                        title = stringResource(R.string.boards_pinned_empty_title),
+                        message = stringResource(R.string.boards_pinned_empty_message),
+                        actionLabel = stringResource(R.string.boards_pinned_browse_boards),
+                        onAction = { onHomeTabSelected(BoardHomeTab.BOARDS) },
                     )
                 } else {
                     EmptyBoardsState(
@@ -319,8 +331,8 @@ private fun HomeTabChips(
                     Text(
                         stringResource(
                             when (tab) {
-                                BoardHomeTab.ALL_BOARDS -> R.string.boards_tab_all
-                                BoardHomeTab.FAVORITES -> R.string.boards_tab_favorites
+                                BoardHomeTab.BOARDS -> R.string.boards_tab_boards
+                                BoardHomeTab.PINNED -> R.string.boards_tab_pinned
                             },
                         ),
                     )
@@ -359,25 +371,6 @@ private fun CategoryChips(
     }
 }
 
-/** Flat lazy-list row model so pinned and unpinned boards share one key space. */
-private sealed interface BoardsListEntry {
-    val key: String
-
-    data class Header(
-        override val key: String,
-        val title: String,
-        val count: Int,
-    ) : BoardsListEntry
-
-    data class BoardRow(
-        val board: Board,
-    ) : BoardsListEntry {
-        // The key depends only on the board code, so pinning/unpinning moves the same
-        // keyed item between the pinned and all-boards sections instead of recreating it.
-        override val key: String = "board_${board.code}"
-    }
-}
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BoardsList(
@@ -386,38 +379,52 @@ private fun BoardsList(
     onBoardClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val pinnedBoards = uiState.pinnedBoards
-    val unpinnedBoards = uiState.unpinnedBoards
     val chrome = LocalShellChromeInsets.current
-    val pinnedLabel = stringResource(
-        if (uiState.homeTab == BoardHomeTab.FAVORITES) {
-            R.string.boards_tab_favorites
+    val motion = LocalMotionSpecs.current
+    val headerTitle = uiState.selectedCategory ?: stringResource(
+        if (uiState.homeTab == BoardHomeTab.PINNED) {
+            R.string.boards_tab_pinned
         } else {
-            R.string.boards_section_pinned
+            R.string.boards_tab_boards
         },
     )
-    val allBoardsLabel = stringResource(R.string.boards_section_all)
-    val motion = LocalMotionSpecs.current
-    val entries = buildList {
-        if (pinnedBoards.isNotEmpty()) {
-            add(
-                BoardsListEntry.Header(
-                    key = "header_pinned",
-                    title = pinnedLabel,
-                    count = pinnedBoards.size,
-                ),
-            )
-            pinnedBoards.forEach { board -> add(BoardsListEntry.BoardRow(board)) }
+    val exitDirection = if (uiState.homeTab == BoardHomeTab.BOARDS) 1 else -1
+    val displayedBoards = remember { mutableStateListOf<Board>() }
+    val exitingCodes = remember { mutableStateMapOf<String, Boolean>() }
+    val contextKey = Triple(uiState.homeTab, uiState.query, uiState.selectedCategory)
+    var lastContextKey by remember { mutableStateOf(contextKey) }
+
+    LaunchedEffect(contextKey, uiState.boards) {
+        val incoming = uiState.boards
+        if (contextKey != lastContextKey || displayedBoards.isEmpty()) {
+            lastContextKey = contextKey
+            exitingCodes.clear()
+            displayedBoards.clear()
+            displayedBoards.addAll(incoming)
+            return@LaunchedEffect
         }
-        if (unpinnedBoards.isNotEmpty()) {
-            add(
-                BoardsListEntry.Header(
-                    key = "header_all",
-                    title = uiState.selectedCategory ?: allBoardsLabel,
-                    count = unpinnedBoards.size,
-                ),
-            )
-            unpinnedBoards.forEach { board -> add(BoardsListEntry.BoardRow(board)) }
+        val incomingByCode = incoming.associateBy { it.code }
+        val incomingCodes = incomingByCode.keys
+        exitingCodes.keys
+            .filter { it in incomingCodes }
+            .forEach { exitingCodes.remove(it) }
+        displayedBoards
+            .filter { it.code !in incomingCodes }
+            .forEach { board ->
+                if (exitingCodes[board.code] != true) exitingCodes[board.code] = true
+            }
+        val oldOrder = displayedBoards.toList()
+        val oldCodes = oldOrder.mapTo(HashSet()) { it.code }
+        displayedBoards.clear()
+        oldOrder.forEach { old ->
+            val updated = incomingByCode[old.code]
+            when {
+                updated != null -> displayedBoards.add(updated)
+                exitingCodes[old.code] == true -> displayedBoards.add(old)
+            }
+        }
+        incoming.forEach { board ->
+            if (board.code !in oldCodes) displayedBoards.add(board)
         }
     }
 
@@ -431,40 +438,72 @@ private fun BoardsList(
         ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        items(
-            items = entries,
-            key = { entry -> entry.key },
-            contentType = { entry ->
-                when (entry) {
-                    is BoardsListEntry.Header -> "header"
-                    is BoardsListEntry.BoardRow -> "board"
-                }
-            },
-        ) { entry ->
-            val placementModifier = Modifier.animateItemPlacement(
-                animationSpec = motion.emphasized(),
+        item(key = "boards_header", contentType = "header") {
+            SectionHeader(
+                title = headerTitle,
+                count = displayedBoards.size,
+                modifier = Modifier.animateItemPlacement(animationSpec = motion.emphasized()),
             )
-            when (entry) {
-                is BoardsListEntry.Header -> {
-                    SectionHeader(
-                        title = entry.title,
-                        count = entry.count,
-                        modifier = placementModifier,
-                    )
-                }
-
-                is BoardsListEntry.BoardRow -> {
-                    val board = entry.board
-                    BoardCard(
-                        board = board,
-                        showCategory = uiState.categoriesEnabled,
-                        onTogglePin = { onTogglePin(board.code) },
-                        onClick = { onBoardClick(board.code) },
-                        modifier = placementModifier,
-                    )
-                }
-            }
         }
+        items(
+            items = displayedBoards,
+            key = { board -> board.code },
+            contentType = { "board" },
+        ) { board ->
+            AnimatedBoardRow(
+                board = board,
+                exiting = exitingCodes[board.code] == true,
+                exitDirection = exitDirection,
+                showCategory = uiState.categoriesEnabled,
+                onTogglePin = { onTogglePin(board.code) },
+                onClick = { onBoardClick(board.code) },
+                onExitFinished = { code ->
+                    exitingCodes.remove(code)
+                    displayedBoards.removeAll { it.code == code }
+                },
+                modifier = Modifier.animateItemPlacement(animationSpec = motion.emphasized()),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AnimatedBoardRow(
+    board: Board,
+    exiting: Boolean,
+    exitDirection: Int,
+    showCategory: Boolean,
+    onTogglePin: () -> Unit,
+    onClick: () -> Unit,
+    onExitFinished: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val motion = LocalMotionSpecs.current
+    val visibleState = remember(board.code) { MutableTransitionState(false) }
+    LaunchedEffect(exiting) {
+        visibleState.targetState = !exiting
+    }
+    LaunchedEffect(visibleState.isIdle, visibleState.currentState) {
+        if (visibleState.isIdle && !visibleState.currentState) {
+            onExitFinished(board.code)
+        }
+    }
+    AnimatedVisibility(
+        visibleState = visibleState,
+        enter = slideInHorizontally(animationSpec = motion.emphasized()) { width ->
+            -exitDirection * width
+        } + fadeIn(animationSpec = motion.fade()),
+        exit = slideOutHorizontally(animationSpec = motion.snappy()) { width ->
+            exitDirection * width
+        } + fadeOut(animationSpec = motion.fade()),
+        modifier = modifier,
+    ) {
+        BoardCard(
+            board = board,
+            showCategory = showCategory,
+            onTogglePin = onTogglePin,
+            onClick = onClick,
+        )
     }
 }
 

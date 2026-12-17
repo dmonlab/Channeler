@@ -23,7 +23,7 @@ class AppSettingsTest {
         assertTrue(settings.blurNsfwMediaPreviews)
         assertTrue(settings.boardCategoriesEnabled)
         assertEquals(null, settings.customBoardCategories)
-        assertEquals(StartupScreen.FAVORITES, settings.startupScreen)
+        assertEquals(StartupScreen.PINNED, settings.startupScreen)
         assertFalse(settings.rememberLastScreen)
         assertTrue(settings.hiddenBoardCodes.isEmpty())
         assertEquals("4Chan", settings.effectiveDownloadSubfolder)

@@ -260,7 +260,11 @@ class SharedPreferencesAppSettingsRepository(
     private fun loadStartupScreen(default: StartupScreen): StartupScreen {
         val stored = store.getString(KEY_STARTUP_SCREEN)
         if (!stored.isNullOrBlank()) {
-            return StartupScreen.entries.firstOrNull { it.name == stored } ?: default
+            return when (stored) {
+                "ALL_BOARDS" -> StartupScreen.BOARDS
+                "FAVORITES" -> StartupScreen.PINNED
+                else -> StartupScreen.entries.firstOrNull { it.name == stored } ?: default
+            }
         }
         return if (store.getBoolean(KEY_REMEMBER_LAST_SCREEN, false)) {
             StartupScreen.LAST_PAGE

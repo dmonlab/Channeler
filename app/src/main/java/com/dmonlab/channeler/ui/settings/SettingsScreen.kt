@@ -289,8 +289,8 @@ fun SettingsScreen(
                         optionLabel = { screen ->
                             stringResource(
                                 when (screen) {
-                                    StartupScreen.ALL_BOARDS -> R.string.settings_startup_all_boards
-                                    StartupScreen.FAVORITES -> R.string.settings_startup_favorites
+                                    StartupScreen.BOARDS -> R.string.settings_startup_boards
+                                    StartupScreen.PINNED -> R.string.settings_startup_pinned
                                     StartupScreen.LAST_PAGE -> R.string.settings_startup_last_page
                                 },
                             )
@@ -298,11 +298,11 @@ fun SettingsScreen(
                         description = { screen ->
                             stringResource(
                                 when (screen) {
-                                    StartupScreen.ALL_BOARDS ->
-                                        R.string.settings_startup_all_boards_help
+                                    StartupScreen.BOARDS ->
+                                        R.string.settings_startup_boards_help
 
-                                    StartupScreen.FAVORITES ->
-                                        R.string.settings_startup_favorites_help
+                                    StartupScreen.PINNED ->
+                                        R.string.settings_startup_pinned_help
 
                                     StartupScreen.LAST_PAGE ->
                                         R.string.settings_startup_last_page_help

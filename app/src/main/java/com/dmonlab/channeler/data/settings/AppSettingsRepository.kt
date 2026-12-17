@@ -66,9 +66,9 @@ interface AppSettingsRepository {
 
     fun setStartupScreen(screen: StartupScreen)
 
-    /** Legacy bridge: true selects Last page, false selects Favorites. */
+    /** Legacy bridge: true selects Last page, false selects Pinned. */
     fun setRememberLastScreen(enabled: Boolean) {
-        setStartupScreen(if (enabled) StartupScreen.LAST_PAGE else StartupScreen.FAVORITES)
+        setStartupScreen(if (enabled) StartupScreen.LAST_PAGE else StartupScreen.PINNED)
     }
 
     // Convenience bulk helpers used by the Settings screen.

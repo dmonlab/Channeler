@@ -4,7 +4,7 @@ Channeler is an open-source Android 4chan client built with Kotlin, Jetpack Comp
 
 <p align="center">
   <strong>Package:</strong> <code>com.dmonlab.channeler</code> ·
-  <strong>Version:</strong> <code>1.4.0</code> (<code>versionCode 13</code>) ·
+  <strong>Version:</strong> <code>1.4.1</code> (<code>versionCode 14</code>) ·
   <strong>License:</strong> GPL-3.0-or-later
 </p>
 
@@ -12,7 +12,8 @@ Channeler is an open-source Android 4chan client built with Kotlin, Jetpack Comp
 
 ### Browsing and reading
 - Material 3 interface with Android 12+ dynamic colours, light/dark/system modes, custom palettes, UI scaling, font scaling and configurable animation speed.
-- Board picker with **All boards** and **Favorites** tabs, search, customizable categories, pinned boards, board visibility controls and an optional NSFW filter.
+- Board picker with **Boards** and **Pinned** tabs, search, customizable categories, pinned boards, board visibility controls and an optional NSFW filter.
+- Pinning a board moves it from **Boards** into **Pinned** with directional slide/fade animations.
 - Board categories can be added, removed and reassigned per board from Settings, with a reset-to-defaults action and a global category-tag visibility switch.
 - Catalog grid/list layouts with quick search and unified sort menus for bump order, last reply, creation date, reply count or image count, plus sort direction.
 - Thread viewer with OP-pinned reply sorting by post ID or timestamp through the same compact sort controls, greentext, quote links, jump-to-post highlighting, hidden/collapsed filter placeholders and read indicators.
@@ -51,7 +52,7 @@ Channeler is an open-source Android 4chan client built with Kotlin, Jetpack Comp
 
 ### Settings and developer tools
 - Download folder, archive, watcher, notification and appearance controls.
-- **Startup screen** selector: choose **All boards**, **Favorites** (falls back to All boards when no favorites are pinned), or **Last page** restoration.
+- **Startup screen** selector: choose **Boards**, **Pinned** (falls back to Boards when no boards are pinned), or **Last page** restoration.
 - Board category management, NSFW preview blur, and per-section controls with reset-to-defaults support.
 - **Developer settings → Debug Board**: adds a local `/dbg/` board with placeholder threads where posting and replies work without network, captcha or Pass. The board disappears when disabled.
 
@@ -164,7 +165,7 @@ Manual checks worth repeating after changes:
 3. Trigger a captcha cooldown, minimize it, browse elsewhere, confirm the timer and ready prompt, and solve/finish the post.
 4. Queue multiple pending items and verify the Pending activity sheet, retry of a failed post, and non-overlapping status pill placement.
 5. Test archive sync, lite watcher modes/inbox items, manual thread add, and offline archived-thread viewing.
-6. Change **Startup screen** between Favorites, All boards, and Last page, close and reopen the app, and confirm default-tab/fallback and back-stack behavior.
+6. Change **Startup screen** between Boards, Pinned, and Last page, close and reopen the app, and confirm default-tab/fallback and back-stack behavior.
 
 ## License
 

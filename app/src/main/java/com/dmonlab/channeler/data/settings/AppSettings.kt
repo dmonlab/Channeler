@@ -37,8 +37,8 @@ enum class ThreadPostSort {
 
 /** Screen/tab shown when the app opens. */
 enum class StartupScreen {
-    ALL_BOARDS,
-    FAVORITES,
+    BOARDS,
+    PINNED,
     LAST_PAGE,
 }
 
@@ -81,7 +81,7 @@ data class AppSettings(
     val threadPostSort: ThreadPostSort = ThreadPostSort.POST_ID,
     val threadPostSortDescending: Boolean = false,
     val debugBoardEnabled: Boolean = false,
-    val startupScreen: StartupScreen = StartupScreen.FAVORITES,
+    val startupScreen: StartupScreen = StartupScreen.PINNED,
 ) {
     /** Legacy boolean view retained for older callers; true means Last page. */
     val rememberLastScreen: Boolean get() = startupScreen == StartupScreen.LAST_PAGE

@@ -44,17 +44,17 @@ class BoardsViewModel(
             boards = visibleBoards,
             customCategories = settings.customBoardCategories,
         )
-        val hasFavorites = categorizedBoards.any { it.isPinned }
-        val defaultTab = if (settings.startupScreen == StartupScreen.ALL_BOARDS || !hasFavorites) {
-            BoardHomeTab.ALL_BOARDS
+        val hasPinned = categorizedBoards.any { it.isPinned }
+        val defaultTab = if (settings.startupScreen == StartupScreen.BOARDS || !hasPinned) {
+            BoardHomeTab.BOARDS
         } else {
-            BoardHomeTab.FAVORITES
+            BoardHomeTab.PINNED
         }
         val activeTab = requestedTab ?: defaultTab
-        val tabBoards = if (activeTab == BoardHomeTab.FAVORITES) {
+        val tabBoards = if (activeTab == BoardHomeTab.PINNED) {
             categorizedBoards.filter { it.isPinned }
         } else {
-            categorizedBoards
+            categorizedBoards.filterNot { it.isPinned }
         }
         val categories = if (settings.boardCategoriesEnabled) {
             tabBoards
@@ -76,8 +76,7 @@ class BoardsViewModel(
                 matchesCategory && matchesQuery
             }
             .sortedWith(
-                compareByDescending<Board> { it.isPinned }
-                    .thenBy { it.name.lowercase() }
+                compareBy<Board> { it.name.lowercase() }
                     .thenBy { it.code },
             )
 
@@ -92,7 +91,7 @@ class BoardsViewModel(
             showNsfwToggleOnHome = settings.showNsfwToggleOnHome,
             categoriesEnabled = settings.boardCategoriesEnabled,
             hiddenBoardCount = boards.size - visibleBoards.size,
-            favoritesAvailable = hasFavorites,
+            pinnedAvailable = hasPinned,
         )
     }.stateIn(
         scope = viewModelScope,

@@ -44,7 +44,7 @@ class BoardsViewModelTest {
     @Test
     fun homeNsfwToggleIsShownByDefaultAndTogglingNsfwUpdatesState() = runTest(UnconfinedTestDispatcher()) {
         val harness = Harness()
-        harness.settingsRepository.setStartupScreen(StartupScreen.ALL_BOARDS)
+        harness.settingsRepository.setStartupScreen(StartupScreen.BOARDS)
         val collector = backgroundScope.launch {
             harness.viewModel.uiState.collect { }
         }
@@ -53,7 +53,7 @@ class BoardsViewModelTest {
         assertTrue(initial.showNsfwToggleOnHome)
         assertTrue(initial.showNsfwBoards)
         assertTrue(initial.boards.any { it.isNsfw })
-        assertTrue(initial.pinnedBoards.isNotEmpty())
+        assertTrue(initial.pinnedBoards.isEmpty())
         assertTrue(initial.unpinnedBoards.isNotEmpty())
 
         harness.viewModel.setShowNsfwBoards(false)
@@ -70,7 +70,7 @@ class BoardsViewModelTest {
     @Test
     fun settingsCanHideHomeNsfwToggleWithoutChangingNsfwVisibility() = runTest(UnconfinedTestDispatcher()) {
         val harness = Harness()
-        harness.settingsRepository.setStartupScreen(StartupScreen.ALL_BOARDS)
+        harness.settingsRepository.setStartupScreen(StartupScreen.BOARDS)
         val collector = backgroundScope.launch {
             harness.viewModel.uiState.collect { }
         }
@@ -90,7 +90,7 @@ class BoardsViewModelTest {
         val settingsRepository = SharedPreferencesAppSettingsRepository(store)
         val boardRepository = FakeBoardRepository(settingsRepository)
         val viewModel = BoardsViewModel(boardRepository, settingsRepository)
-        viewModel.onHomeTabSelected(BoardHomeTab.ALL_BOARDS)
+        viewModel.onHomeTabSelected(BoardHomeTab.BOARDS)
         val collector = backgroundScope.launch {
             viewModel.uiState.collect { }
         }
@@ -121,13 +121,13 @@ class BoardsViewModelTest {
     @Test
     fun searchCategoryAndClearFiltersDriveBoardList() = runTest(UnconfinedTestDispatcher()) {
         val harness = Harness()
-        harness.viewModel.onHomeTabSelected(BoardHomeTab.ALL_BOARDS)
+        harness.viewModel.onHomeTabSelected(BoardHomeTab.BOARDS)
         val collector = backgroundScope.launch {
             harness.viewModel.uiState.collect { }
         }
 
-        harness.viewModel.onQueryChange("tech")
-        assertTrue(harness.viewModel.uiState.value.boards.any { it.code == "g" })
+        harness.viewModel.onQueryChange("rand")
+        assertTrue(harness.viewModel.uiState.value.boards.any { it.code == "b" })
         assertTrue(harness.viewModel.uiState.value.hasActiveFilters)
 
         harness.viewModel.onQueryChange("")
@@ -147,7 +147,7 @@ class BoardsViewModelTest {
     @Test
     fun categoryVisibilityAndCustomAssignmentsDriveBoardScreen() = runTest(UnconfinedTestDispatcher()) {
         val harness = Harness()
-        harness.viewModel.onHomeTabSelected(BoardHomeTab.ALL_BOARDS)
+        harness.viewModel.onHomeTabSelected(BoardHomeTab.BOARDS)
         val collector = backgroundScope.launch {
             harness.viewModel.uiState.collect { }
         }
@@ -167,15 +167,18 @@ class BoardsViewModelTest {
         val customized = harness.viewModel.uiState.value
         assertEquals(listOf("Favorites"), customized.categories)
         harness.viewModel.onCategorySelected("Favorites")
-        assertEquals(setOf("g", "lit"), harness.viewModel.uiState.value.boards.map { it.code }.toSet())
+        assertEquals(setOf("lit"), harness.viewModel.uiState.value.boards.map { it.code }.toSet())
+        harness.viewModel.onHomeTabSelected(BoardHomeTab.PINNED)
+        assertEquals(setOf("g"), harness.viewModel.uiState.value.boards.map { it.code }.toSet())
 
         harness.settingsRepository.resetBoardCategories()
+        harness.viewModel.onHomeTabSelected(BoardHomeTab.BOARDS)
         assertTrue(harness.viewModel.uiState.value.categories.contains("Creative"))
         collector.cancel()
     }
 
     @Test
-    fun defaultsToFavoritesWhenPinnedBoardsExistAndFallsBackWhenEmpty() = runTest(UnconfinedTestDispatcher()) {
+    fun defaultsToPinnedWhenPinnedBoardsExistAndFallsBackWhenEmpty() = runTest(UnconfinedTestDispatcher()) {
         val store = InMemorySettingsKeyValueStore()
         val settingsRepository = SharedPreferencesAppSettingsRepository(store)
         val repository = FakeBoardRepository(settingsRepository)
@@ -185,18 +188,19 @@ class BoardsViewModelTest {
         }
 
         val initial = viewModel.uiState.value
-        assertEquals(BoardHomeTab.FAVORITES, initial.homeTab)
+        assertEquals(BoardHomeTab.PINNED, initial.homeTab)
         assertTrue(initial.boards.isNotEmpty())
         assertTrue(initial.boards.all { it.isPinned })
 
-        viewModel.onHomeTabSelected(BoardHomeTab.ALL_BOARDS)
-        val all = viewModel.uiState.value
-        assertEquals(BoardHomeTab.ALL_BOARDS, all.homeTab)
-        assertTrue(all.unpinnedBoards.isNotEmpty())
+        viewModel.onHomeTabSelected(BoardHomeTab.BOARDS)
+        val boards = viewModel.uiState.value
+        assertEquals(BoardHomeTab.BOARDS, boards.homeTab)
+        assertTrue(boards.boards.isNotEmpty())
+        assertTrue(boards.boards.none { it.isPinned })
 
-        settingsRepository.setStartupScreen(StartupScreen.ALL_BOARDS)
-        val alwaysAll = viewModel.uiState.value
-        assertEquals(BoardHomeTab.ALL_BOARDS, alwaysAll.homeTab)
+        settingsRepository.setStartupScreen(StartupScreen.BOARDS)
+        val alwaysBoards = viewModel.uiState.value
+        assertEquals(BoardHomeTab.BOARDS, alwaysBoards.homeTab)
         collector.cancel()
 
         val emptyStore = InMemorySettingsKeyValueStore()
@@ -208,7 +212,7 @@ class BoardsViewModelTest {
             emptyViewModel.uiState.collect { }
         }
         val fallback = emptyViewModel.uiState.value
-        assertEquals(BoardHomeTab.ALL_BOARDS, fallback.homeTab)
+        assertEquals(BoardHomeTab.BOARDS, fallback.homeTab)
         assertTrue(fallback.boards.isNotEmpty())
         emptyCollector.cancel()
     }

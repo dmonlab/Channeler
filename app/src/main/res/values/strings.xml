@@ -17,13 +17,13 @@
     <string name="boards_search_placeholder">Search</string>
     <string name="action_clear_search">Clear search</string>
     <string name="boards_filter_all">All</string>
-    <string name="boards_tab_all">All boards</string>
-    <string name="boards_tab_favorites">Favorites</string>
-    <string name="boards_favorites_empty_title">No favorites yet</string>
-    <string name="boards_favorites_empty_message">Tap the star on any board to add it to Favorites.</string>
-    <string name="boards_favorites_browse_all">Browse all boards</string>
+    <string name="boards_tab_boards">Boards</string>
+    <string name="boards_tab_pinned">Pinned</string>
+    <string name="boards_pinned_empty_title">No pinned boards yet</string>
+    <string name="boards_pinned_empty_message">Tap the star on any board to pin it here.</string>
+    <string name="boards_pinned_browse_boards">Browse boards</string>
     <string name="boards_section_pinned">Pinned</string>
-    <string name="boards_section_all">All boards</string>
+    <string name="boards_section_all">Boards</string>
     <string name="boards_empty_title">No boards found</string>
     <string name="boards_empty_message">Try a different search term or category.</string>
     <string name="boards_clear_filters">Clear filters</string>
@@ -524,10 +524,10 @@
     <string name="pending_captcha_target_thread">Captcha for /%1$s/ #%2$s</string>
     <string name="pending_action_retry">Retry</string>
     <string name="settings_startup_screen">Startup screen</string>
-    <string name="settings_startup_all_boards">All boards</string>
-    <string name="settings_startup_all_boards_help">Always open the complete board list.</string>
-    <string name="settings_startup_favorites">Favorites</string>
-    <string name="settings_startup_favorites_help">Open your starred boards first, falling back to All boards if you have no favorites.</string>
+    <string name="settings_startup_boards">Boards</string>
+    <string name="settings_startup_boards_help">Open the full board list first.</string>
+    <string name="settings_startup_pinned">Pinned</string>
+    <string name="settings_startup_pinned_help">Open your pinned boards first, falling back to Boards if none are pinned.</string>
     <string name="settings_startup_last_page">Last page</string>
     <string name="settings_startup_last_page_help">Resume the board, thread, or section you were viewing last.</string>
 </resources>
