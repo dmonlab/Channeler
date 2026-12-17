@@ -1,8 +1,8 @@
-# Channeler — v1.2.0-beta.1
+# Channeler — v1.2.0
 
 An open-source Android 4chan reader, content filter, thread-archive and posting app
 built with Kotlin, Jetpack Compose and Material 3. The application id / package is
-`com.dmonlab.channeler`, display name **Channeler**, version `1.2.0-beta.1` (versionCode `10`).
+`com.dmonlab.channeler`, display name **Channeler**, version `1.2.0` (versionCode `11`).
 
 Milestone 1 delivered the app shell: a Material 3 theme with Android 12+ dynamic
 colors, a responsive navigation shell (bottom bar on compact screens, navigation rail on
@@ -15,8 +15,8 @@ MediaStore. **Milestone 4** added Room-persisted content filter rules, `FilterEn
 `FilterResolvers`, filter-backed download skipping and the Filter Management UI.
 **Milestone 5** adds background thread archival with Room snapshots, WorkManager periodic
 sync, downloaded-media linking and the Archives tab with an offline archived thread
-viewer. **v1.2.0-beta.1** adds the posting beta: reply and new-thread composer, optional
-media attachments, 4chan Pass sign-in in Settings, and the in-app Cloudflare/captcha
+viewer. **v1.2.0** adds posting: reply and new-thread composer, optional media
+attachments, 4chan Pass sign-in in Settings, and the in-app Cloudflare/captcha
 challenge flow.
 
 
@@ -87,8 +87,8 @@ authoring and review) was used alongside human direction and verification. Brows
 media downloads use `GET` requests against `a.4cdn.org` and `i.4cdn.org`; posting uses
 explicit user-triggered `POST` requests against `sys.4chan.org`.
 
-> **Posting beta scope:** Replies and new threads—with optional media attachments—are
-> supported through either a 4chan Pass session configured in Settings or the in-app
+> **Posting:** Replies and new threads—with optional media attachments—are supported
+> through either a 4chan Pass session configured in Settings or the in-app
 > Cloudflare/captcha dialog. Credentials and session cookies stay on-device (Pass
 > session encrypted with Android Keystore) and are never logged. Media downloads are
 > user-initiated writes to local device storage via MediaStore. Background archive syncs
