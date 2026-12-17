@@ -1,0 +1,6 @@
+Channeler 1.4.2 release.
+
+• First F-Droid-ready release.
+• Added clean, tag-driven, signed and reproducible release builds.
+• Refreshed app icon, feature graphic and listing screenshots.
+• Updated Fastlane metadata and descriptions for F-Droid.

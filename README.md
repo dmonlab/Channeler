@@ -4,7 +4,7 @@ Channeler is an open-source Android 4chan client built with Kotlin, Jetpack Comp
 
 <p align="center">
   <strong>Package:</strong> <code>com.dmonlab.channeler</code> ·
-  <strong>Version:</strong> <code>1.4.1</code> (<code>versionCode 14</code>) ·
+  <strong>Version:</strong> <code>1.4.2</code> (<code>versionCode 15</code>) ·
   <strong>License:</strong> GPL-3.0-or-later
 </p>
 
