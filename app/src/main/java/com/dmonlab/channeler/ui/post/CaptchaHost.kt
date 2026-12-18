@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import com.dmonlab.channeler.ui.components.ChannelerProgressBar
 import com.dmonlab.channeler.ui.components.ChannelerTonalButton
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
@@ -374,12 +375,11 @@ private fun CaptchaSessionHost(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
-                    Spacer(Modifier.height(8.dp))
-                    LinearProgressIndicator(
+                    Spacer(Modifier.height(10.dp))
+                    ChannelerProgressBar(
                         progress = waitFraction,
                         modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.18f),
+                        height = 8.dp,
                     )
                 }
                 Spacer(Modifier.height(12.dp))

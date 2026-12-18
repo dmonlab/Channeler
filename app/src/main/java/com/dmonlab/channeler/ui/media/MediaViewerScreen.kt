@@ -65,6 +65,8 @@ import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.media.ThreadMediaItem
 import com.dmonlab.channeler.data.media.toDownloadRequest
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
+import com.dmonlab.channeler.ui.components.SignaturePill
+import com.dmonlab.channeler.ui.components.SignaturePillStyle
 import com.dmonlab.channeler.ui.components.formatFileSize
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.FrostedSurface
@@ -309,22 +311,14 @@ private fun MediaViewerTopBar(
     val saveEnabled = status != SingleDownloadStatus.IN_PROGRESS &&
         status != SingleDownloadStatus.SUCCESS
     val saveLabel = when (status) {
+        SingleDownloadStatus.IN_PROGRESS -> stringResource(R.string.media_download_in_progress)
         SingleDownloadStatus.SUCCESS -> stringResource(R.string.media_download_saved_short)
         else -> stringResource(R.string.media_download_button)
     }
-    val saveContainerColor = when (status) {
-        SingleDownloadStatus.SUCCESS -> scheme.secondaryContainer
-        SingleDownloadStatus.FAILED -> scheme.errorContainer
-        else -> if (saveEnabled) scheme.primary else scheme.surfaceVariant
-    }
-    val saveContentColor = when (status) {
-        SingleDownloadStatus.SUCCESS -> scheme.onSecondaryContainer
-        SingleDownloadStatus.FAILED -> scheme.onErrorContainer
-        else -> if (saveEnabled) {
-            scheme.onPrimary
-        } else {
-            scheme.onSurface.copy(alpha = 0.38f)
-        }
+    val saveIcon = if (status == SingleDownloadStatus.SUCCESS) {
+        Icons.Filled.Check
+    } else {
+        MediaIcons.Download
     }
     val showInfoStatus = statusText != null && status != SingleDownloadStatus.SUCCESS
 
@@ -387,83 +381,21 @@ private fun MediaViewerTopBar(
                         )
                     }
                 }
-                MediaViewerActionPill(
+                SignaturePill(
+                    text = saveLabel,
                     onClick = onSave,
                     enabled = saveEnabled,
-                    containerColor = saveContainerColor,
-                    contentColor = saveContentColor,
-                ) {
-                    when (status) {
-                        SingleDownloadStatus.IN_PROGRESS -> {
-                            val progress = singleState.progress
-                            if (progress != null) {
-                                CircularProgressIndicator(
-                                    progress = { progress },
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
-                                    color = saveContentColor,
-                                )
-                            } else {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
-                                    color = saveContentColor,
-                                )
-                            }
-                        }
-
-                        SingleDownloadStatus.SUCCESS -> Icon(
-                            imageVector = Icons.Filled.Check,
-                            contentDescription = null,
-                            tint = saveContentColor,
-                            modifier = Modifier.size(18.dp),
-                        )
-
-                        else -> Icon(
-                            imageVector = MediaIcons.Download,
-                            contentDescription = null,
-                            tint = saveContentColor,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    Text(
-                        text = saveLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = saveContentColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                    style = SignaturePillStyle.SOLID,
+                    icon = saveIcon,
+                    loading = status == SingleDownloadStatus.IN_PROGRESS,
+                    loadingProgress = if (status == SingleDownloadStatus.IN_PROGRESS) {
+                        singleState.progress
+                    } else {
+                        null
+                    },
+                )
             }
         }
-    }
-}
-
-/** Tonal pill used for primary media actions (Save/Download). */
-@Composable
-private fun MediaViewerActionPill(
-    onClick: () -> Unit,
-    enabled: Boolean,
-    containerColor: Color,
-    contentColor: Color,
-    modifier: Modifier = Modifier,
-    content: @Composable RowScope.() -> Unit,
-) {
-    val shape = ExpressiveShapes.pill
-    Box(
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .clip(shape)
-            .background(containerColor)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            content = content,
-        )
     }
 }
 

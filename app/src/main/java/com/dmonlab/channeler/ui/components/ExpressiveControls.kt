@@ -561,5 +561,6 @@ fun FloatingPillButton(
         modifier = modifier,
         style = SignaturePillStyle.SOLID,
         compact = false,
+        visualHeight = FloatingRefreshLayout.ButtonSize,
     )
 }

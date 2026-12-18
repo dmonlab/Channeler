@@ -232,12 +232,6 @@ fun BoardsScreen(
         }
 
         item(key = "overview_summary", contentType = "summary") {
-            val totalBoards = uiState.boards.size + uiState.hiddenBoardCount
-            val fraction = if (totalBoards > 0) {
-                uiState.boards.size.toFloat() / totalBoards.toFloat()
-            } else {
-                0f
-            }
             SummaryCard(
                 title = stringResource(R.string.boards_summary_title),
                 value = stringResource(R.string.boards_summary_value, uiState.boards.size),
@@ -246,7 +240,6 @@ fun BoardsScreen(
                 } else {
                     stringResource(R.string.boards_summary_visible)
                 },
-                progress = fraction,
                 onClick = onOpenSettings,
             )
         }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -54,6 +55,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import com.dmonlab.channeler.ui.theme.LocalSignaturePalette
@@ -83,6 +86,10 @@ fun SignaturePill(
     style: SignaturePillStyle = SignaturePillStyle.SOLID,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     glyph: SignaturePillGlyph = SignaturePillGlyph.SPARKLE,
+    icon: ImageVector? = null,
+    loading: Boolean = false,
+    loadingProgress: Float? = null,
+    visualHeight: Dp? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val palette = LocalSignaturePalette.current
@@ -141,7 +148,8 @@ fun SignaturePill(
         MaterialTheme.typography.labelLarge
     }
     val glyphSize = if (compact) 16.dp else 18.dp
-    val visualMinHeight = if (compact) 36.dp else 44.dp
+    val visualMinHeight = visualHeight ?: if (compact) 36.dp else 44.dp
+    val touchMinHeight = if (visualMinHeight > 48.dp) visualMinHeight else 48.dp
     val cellDp = if (compact) {
         SignatureShimmerSpec.CELL_DP_COMPACT
     } else {
@@ -159,7 +167,7 @@ fun SignaturePill(
     Box(
         modifier = modifier
             .widthIn(min = 48.dp)
-            .heightIn(min = 48.dp)
+            .heightIn(min = touchMinHeight)
             .clip(shape)
             .semantics(mergeDescendants = true) {
                 role = Role.Button
@@ -265,17 +273,43 @@ fun SignaturePill(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
             ) {
-                when (glyph) {
-                    SignaturePillGlyph.SPARKLE -> MonochromeSparkleGlyph(
-                        tint = labelColor,
-                        size = glyphSize,
-                    )
-                    SignaturePillGlyph.MAGIC_PENCIL -> Icon(
-                        imageVector = Icons.Filled.Edit,
+                when {
+                    loading -> {
+                        if (loadingProgress != null) {
+                            CircularProgressIndicator(
+                                progress = { loadingProgress },
+                                modifier = Modifier.size(glyphSize),
+                                strokeWidth = 2.dp,
+                                color = labelColor,
+                            )
+                        } else {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(glyphSize),
+                                strokeWidth = 2.dp,
+                                color = labelColor,
+                            )
+                        }
+                    }
+
+                    icon != null -> Icon(
+                        imageVector = icon,
                         contentDescription = null,
                         tint = labelColor,
                         modifier = Modifier.size(glyphSize),
                     )
+
+                    else -> when (glyph) {
+                        SignaturePillGlyph.SPARKLE -> MonochromeSparkleGlyph(
+                            tint = labelColor,
+                            size = glyphSize,
+                        )
+                        SignaturePillGlyph.MAGIC_PENCIL -> Icon(
+                            imageVector = Icons.Filled.Edit,
+                            contentDescription = null,
+                            tint = labelColor,
+                            modifier = Modifier.size(glyphSize),
+                        )
+                    }
                 }
                 Text(
                     text = text,
