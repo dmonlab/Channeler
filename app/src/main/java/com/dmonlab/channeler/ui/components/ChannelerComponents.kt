@@ -2,9 +2,11 @@ package com.dmonlab.channeler.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -581,16 +583,18 @@ fun ChannelerFilterChip(
     val scheme = MaterialTheme.colorScheme
     val container = if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh
     val content = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .heightIn(min = ChannelerSpacing.minTouchTarget)
-            .clip(ExpressiveShapes.pill)
             .semantics {
                 role = Role.Checkbox
                 this.selected = selected
                 contentDescription = label
             }
             .clickable(
+                interactionSource = interactionSource,
+                indication = null,
                 enabled = enabled,
                 role = Role.Checkbox,
                 onClick = onClick,
@@ -602,6 +606,7 @@ fun ChannelerFilterChip(
                 .heightIn(min = ChannelerSpacing.chipVisualHeight)
                 .clip(ExpressiveShapes.pill)
                 .background(if (enabled) container else scheme.surfaceVariant)
+                .indication(interactionSource, LocalIndication.current)
                 .padding(horizontal = ChannelerSpacing.sm, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -708,12 +713,16 @@ fun ChannelerBottomBar(
             destinations.forEach { destination ->
                 val selected = destination.route == activeRoute
                 val content = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant
+                val interactionSource = remember(destination.route) { MutableInteractionSource() }
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 64.dp)
-                        .clip(ExpressiveShapes.cardSmall)
-                        .clickable(role = Role.Tab) { onSelect(destination.route) }
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            role = Role.Tab,
+                        ) { onSelect(destination.route) }
                         .semantics {
                             role = Role.Tab
                             contentDescription = destination.label
@@ -731,6 +740,7 @@ fun ChannelerBottomBar(
                             .background(
                                 if (selected) scheme.primaryContainer else Color.Transparent,
                             )
+                            .indication(interactionSource, LocalIndication.current)
                             .padding(horizontal = ChannelerSpacing.md, vertical = 4.dp),
                         contentAlignment = Alignment.Center,
                     ) {

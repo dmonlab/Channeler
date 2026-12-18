@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -167,7 +168,7 @@ fun SignaturePill(
             }
             .clickable(
                 interactionSource = interactionSource,
-                indication = LocalIndication.current,
+                indication = null,
                 enabled = enabled,
                 role = Role.Button,
                 onClick = {
@@ -185,7 +186,11 @@ fun SignaturePill(
                 }
                 .heightIn(min = visualMinHeight)
                 .widthIn(min = 48.dp)
-                .clip(shape),
+                .clip(shape)
+                .indication(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             if (isShimmerStyle) {

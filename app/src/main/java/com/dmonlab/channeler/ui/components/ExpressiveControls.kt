@@ -8,7 +8,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -158,11 +160,13 @@ fun ExpressiveCircleIconChip(
         animationSpec = motion.standard(),
         label = "circleChipContent",
     )
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .size(ChannelerSpacing.minTouchTarget)
-            .clip(CircleShape)
             .clickable(
+                interactionSource = interactionSource,
+                indication = null,
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick,
@@ -177,7 +181,8 @@ fun ExpressiveCircleIconChip(
             modifier = Modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(containerColor),
+                .background(containerColor)
+                .indication(interactionSource, LocalIndication.current),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -237,11 +242,13 @@ fun ExpressiveFilterChip(
     val scheme = MaterialTheme.colorScheme
     val container = if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh
     val content = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .heightIn(min = ChannelerSpacing.minTouchTarget)
-            .clip(ExpressiveShapes.pill)
             .clickable(
+                interactionSource = interactionSource,
+                indication = null,
                 enabled = enabled,
                 role = Role.Checkbox,
                 onClick = onClick,
@@ -254,6 +261,7 @@ fun ExpressiveFilterChip(
                 .heightIn(min = ChannelerSpacing.chipVisualHeight)
                 .clip(ExpressiveShapes.pill)
                 .background(if (enabled) container else scheme.surfaceVariant)
+                .indication(interactionSource, LocalIndication.current)
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),

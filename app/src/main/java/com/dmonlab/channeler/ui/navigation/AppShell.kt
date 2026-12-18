@@ -277,11 +277,22 @@ fun AppShell(
                         destinations = destinations,
                         activeRoute = ShellTopBar.activeBottomRoute(currentRoute),
                         onSelect = { route ->
-                            if (currentRoute != route) {
+                            if (route == AppRoutes.BOARDS) {
+                                if (currentRoute != AppRoutes.BOARDS) {
+                                    val popped = navController.popBackStack(
+                                        AppRoutes.BOARDS,
+                                        inclusive = false,
+                                    )
+                                    if (!popped) {
+                                        navController.navigate(AppRoutes.BOARDS) {
+                                            launchSingleTop = true
+                                        }
+                                    }
+                                }
+                            } else if (currentRoute != route) {
                                 navController.navigate(route) {
-                                    popUpTo(AppRoutes.BOARDS) { saveState = true }
+                                    popUpTo(AppRoutes.BOARDS) { inclusive = false }
                                     launchSingleTop = true
-                                    restoreState = true
                                 }
                             }
                         },
