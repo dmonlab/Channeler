@@ -114,7 +114,7 @@ class SettingsViewModelTest {
         val harness = Harness()
 
         harness.viewModel.setThemeMode(ThemeMode.DARK)
-        harness.viewModel.setThemePalette(ThemePalette.BLUE)
+        harness.viewModel.setThemePalette(ThemePalette.DYNAMIC)
         harness.viewModel.setUiScale(1.1f)
         harness.viewModel.setLayoutType(LayoutType.LIST)
         harness.viewModel.setFontScale(1.2f)
@@ -124,7 +124,7 @@ class SettingsViewModelTest {
 
         val settings = harness.viewModel.uiState.value.settings
         assertEquals(ThemeMode.DARK, settings.themeMode)
-        assertEquals(ThemePalette.BLUE, settings.themePalette)
+        assertEquals(ThemePalette.DYNAMIC, settings.themePalette)
         assertEquals(1.1f, settings.uiScale, 0.0001f)
         assertEquals(LayoutType.LIST, settings.layoutType)
         assertEquals(1.2f, settings.fontSizeScale, 0.0001f)

@@ -47,7 +47,7 @@ fun FrostedSurface(
     shape: Shape = ExpressiveShapes.container,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
-    borderColor: Color? = MaterialTheme.colorScheme.outlineVariant,
+    borderColor: Color? = null,
     accentBorder: Boolean = false,
     accentWidth: Dp = 1.dp,
     accentIntensity: Float = 1f,
@@ -102,7 +102,7 @@ fun ExpressiveCard(
     shape: Shape = ExpressiveShapes.card,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
-    borderColor: Color? = MaterialTheme.colorScheme.outlineVariant,
+    borderColor: Color? = null,
     accentBorder: Boolean = false,
     accentIntensity: Float = 1f,
     accentColors: List<Color>? = null,
@@ -154,7 +154,7 @@ fun ExpressiveCard(
 fun Modifier.expressiveSurface(
     shape: Shape = ExpressiveShapes.container,
     color: Color = MaterialTheme.colorScheme.surfaceContainerLow,
-    borderColor: Color? = MaterialTheme.colorScheme.outlineVariant,
+    borderColor: Color? = null,
 ): Modifier = this
     .clip(shape)
     .background(MaterialSurfaces.opaque(color))

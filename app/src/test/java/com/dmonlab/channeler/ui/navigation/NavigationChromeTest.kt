@@ -9,12 +9,16 @@ import org.junit.Test
 class NavigationChromeTest {
 
     @Test
-    fun onlyBoardsRemainsAsRootDestinationWithoutFiltersTab() {
+    fun shellUsesFourTopLevelDestinations() {
         val routes = TopLevelDestination.entries.map { it.route }
-        assertEquals(listOf(AppRoutes.BOARDS), routes)
-        assertFalse(AppRoutes.FILTERS in routes)
-        assertFalse(AppRoutes.ARCHIVES in routes)
-        assertFalse(AppRoutes.SETTINGS in routes)
+        assertEquals(
+            listOf(AppRoutes.BOARDS, AppRoutes.ARCHIVES, AppRoutes.FILTERS, AppRoutes.SETTINGS),
+            routes,
+        )
+        assertTrue(AppRoutes.isTopLevel(AppRoutes.FILTERS))
+        assertTrue(AppRoutes.isTopLevel(AppRoutes.ARCHIVES))
+        assertTrue(AppRoutes.isTopLevel(AppRoutes.SETTINGS))
+        assertFalse(AppRoutes.isTopLevel(AppRoutes.THREAD_LIST))
     }
 
     @Test

@@ -322,7 +322,7 @@ private fun CaptchaSessionHost(
             },
             shape = ExpressiveShapes.dialog,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            borderColor = MaterialTheme.colorScheme.outlineVariant,
+            borderColor = null,
             contentPadding = if (minimized) PaddingValues(0.dp) else PaddingValues(20.dp),
         ) {
             Row(
@@ -357,7 +357,7 @@ private fun CaptchaSessionHost(
                     shape = ExpressiveShapes.container,
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    borderColor = MaterialTheme.colorScheme.outlineVariant,
+                    borderColor = null,
                     contentPadding = PaddingValues(14.dp),
                 ) {
                     Text(
@@ -405,7 +405,7 @@ private fun CaptchaSessionHost(
                     .height(204.dp),
                 shape = ExpressiveShapes.container,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                borderColor = MaterialTheme.colorScheme.outlineVariant,
+                borderColor = null,
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     AndroidView(

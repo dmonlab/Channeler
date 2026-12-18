@@ -1,5 +1,6 @@
 package com.dmonlab.channeler.ui.theme
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -20,30 +21,25 @@ import com.dmonlab.channeler.data.settings.AppSettings
 import com.dmonlab.channeler.data.settings.ThemeMode
 import com.dmonlab.channeler.data.settings.ThemePalette
 
-/** Resolves the static fallback colour scheme for [palette] and [darkTheme]. */
-fun staticColorSchemeFor(palette: ThemePalette, darkTheme: Boolean): ColorScheme =
-    when (palette) {
-        ThemePalette.DYNAMIC, ThemePalette.FOREST ->
-            if (darkTheme) DarkColorScheme else LightColorScheme
-
-        ThemePalette.BLUE -> if (darkTheme) BlueDarkColorScheme else BlueLightColorScheme
-        ThemePalette.PURPLE -> if (darkTheme) PurpleDarkColorScheme else PurpleLightColorScheme
-        ThemePalette.ORANGE -> if (darkTheme) OrangeDarkColorScheme else OrangeLightColorScheme
-        ThemePalette.MONOCHROME ->
-            if (darkTheme) MonochromeDarkColorScheme else MonochromeLightColorScheme
-    }
+/**
+ * Resolves the complete static Multicolor fallback scheme. Dynamic selection falls back
+ * to the same static palette when the platform palette is unavailable.
+ */
+fun staticColorSchemeFor(
+    @Suppress("UNUSED_PARAMETER") palette: ThemePalette,
+    darkTheme: Boolean,
+): ColorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
 /**
- * App-wide Material 3 theme.
- *
- * Supports System/Light/Dark mode, Dynamic Material You colours on Android 12+ with fixed
- * fallback palettes, UI element scaling (density), separate font-size scaling, and
- * animation settings exposed through [LocalAnimationSettings].
+ * App-wide theme. One active scheme is resolved: the locked static Multicolor palette by
+ * default, or direct OS/dynamic roles when the explicit Wallpaper colours setting is on
+ * and supported. One resolved signature palette drives pills, badges, glyphs, hero cards
+ * and the six category slots.
  */
 @Composable
 fun AppTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    palette: ThemePalette = ThemePalette.DYNAMIC,
+    palette: ThemePalette = ThemePalette.MULTICOLOR,
     uiScale: Float = AppSettings.DEFAULT_UI_SCALE,
     fontSizeScale: Float = AppSettings.DEFAULT_FONT_SCALE,
     animationsEnabled: Boolean = true,
@@ -58,12 +54,18 @@ fun AppTheme(
 
     val context = LocalContext.current
     val dynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val colorScheme = when {
-        palette == ThemePalette.DYNAMIC && dynamicAvailable -> {
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        else -> staticColorSchemeFor(palette, darkTheme)
+    val dynamicActive = palette == ThemePalette.DYNAMIC && dynamicAvailable
+    val colorScheme = if (dynamicActive) {
+        if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else {
+        staticColorSchemeFor(palette, darkTheme)
+    }
+    val signaturePalette = remember(colorScheme, darkTheme, dynamicActive) {
+        resolveSignaturePalette(
+            scheme = colorScheme,
+            darkTheme = darkTheme,
+            dynamic = dynamicActive,
+        )
     }
 
     val view = LocalView.current
@@ -86,6 +88,7 @@ fun AppTheme(
             fontScale = baseDensity.fontScale * fontSizeScale,
         )
     }
+    val systemReducedMotion = remember { !ValueAnimator.areAnimatorsEnabled() }
     val animationSettings = remember(animationsEnabled, animationSpeed) {
         AnimationSettings(enabled = animationsEnabled, speed = animationSpeed)
     }
@@ -97,6 +100,8 @@ fun AppTheme(
         LocalAnimationSettings provides animationSettings,
         LocalMotionSpecs provides motionSpecs,
         LocalAppTextStyles provides AppTextStyles,
+        LocalSignaturePalette provides signaturePalette,
+        LocalSystemReducedMotion provides systemReducedMotion,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

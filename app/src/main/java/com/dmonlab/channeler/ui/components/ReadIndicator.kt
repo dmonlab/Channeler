@@ -66,7 +66,7 @@ fun ViewedIndicator(
         shape = CircleShape,
         color = containerColor,
         contentColor = contentColor,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = null,
         tonalElevation = 0.dp,
     ) {
         Icon(

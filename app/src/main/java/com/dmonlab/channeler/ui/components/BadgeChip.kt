@@ -1,6 +1,5 @@
 package com.dmonlab.channeler.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -18,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 
-/** Compact full-pill badge used for sticky/closed/archived/media labels. */
+/** Compact tonal full-pill badge used for sticky/closed/archived/media labels. */
 @Composable
 fun BadgeChip(
     text: String,
@@ -33,7 +32,7 @@ fun BadgeChip(
         shape = ExpressiveShapes.pill,
         color = containerColor,
         contentColor = contentColor,
-        border = BorderStroke(1.dp, contentColor),
+        border = null,
         tonalElevation = 0.dp,
     ) {
         Text(
@@ -41,7 +40,7 @@ fun BadgeChip(
             style = textStyle,
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
         )
     }
 }
@@ -58,7 +57,7 @@ fun ThreadBadgeRow(
     if (!isSticky && !isClosed && !isArchived) return
     FlowRow(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (isSticky) {

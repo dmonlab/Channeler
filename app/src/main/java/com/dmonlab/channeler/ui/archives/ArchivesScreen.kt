@@ -59,6 +59,7 @@ import com.dmonlab.channeler.data.archive.ArchivedThread
 import com.dmonlab.channeler.data.archive.ArchivedThreadStatus
 import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.EmptyState
+import com.dmonlab.channeler.ui.components.SkeletonCard
 import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.ExpressiveSwitch
@@ -133,13 +134,20 @@ fun ArchivesScreen(
     Box(modifier = modifier.fillMaxSize()) {
         when {
             uiState.isLoading -> {
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(top = topInset, bottom = chrome.bottom),
-                    contentAlignment = Alignment.Center,
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = topInset + 8.dp,
+                            bottom = chrome.bottom,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    CircularProgressIndicator()
+                    SkeletonCard(height = 96.dp)
+                    SkeletonCard(height = 96.dp)
+                    SkeletonCard(height = 96.dp)
                 }
             }
 
@@ -174,12 +182,12 @@ fun ArchivesScreen(
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = 12.dp,
-                    end = 12.dp,
+                    start = 16.dp,
+                    end = 16.dp,
                     top = topInset + 4.dp,
                     bottom = chrome.scrollContentBottomPadding(24.dp),
                 ),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item(key = "archives_header", contentType = "archives_header") {
                     ArchivesHeader(
@@ -266,7 +274,6 @@ private fun ArchivesHeader(
         modifier = modifier.fillMaxWidth(),
         shape = ExpressiveShapes.card,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        borderColor = MaterialTheme.colorScheme.outlineVariant,
     ) {
         Column(
             modifier = Modifier
@@ -445,9 +452,7 @@ private fun ArchivedThreadCard(
             .clickable(onClick = onOpen),
         shape = shape,
         containerColor = containerColor,
-        borderColor = scheme.outlineVariant,
-        accentBorder = isSyncing,
-        accentIntensity = 0.85f,
+        accentBorder = false,
         contentPadding = PaddingValues(12.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

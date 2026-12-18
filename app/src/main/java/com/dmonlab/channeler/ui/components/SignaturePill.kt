@@ -1,0 +1,423 @@
+package com.dmonlab.channeler.ui.components
+
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
+import com.dmonlab.channeler.ui.theme.LocalSignaturePalette
+import com.dmonlab.channeler.ui.theme.LocalSystemReducedMotion
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.sin
+
+enum class SignaturePillStyle { HERO, SOLID, TONAL }
+
+/**
+ * Signature action pill: circular four-lobe sparkle badge + medium-weight sentence-case
+ * label. Solid/Hero styles carry the ambient upright-star lattice; Tonal and disabled stay
+ * plain. Press scales to 0.95 on pressSpring with one confirm haptic.
+ */
+@Composable
+fun SignaturePill(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    compact: Boolean = false,
+    style: SignaturePillStyle = SignaturePillStyle.SOLID,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+) {
+    val scheme = MaterialTheme.colorScheme
+    val palette = LocalSignaturePalette.current
+    val motion = LocalMotionSpecs.current
+    val reducedMotion = LocalSystemReducedMotion.current
+    val view = LocalView.current
+    val density = LocalDensity.current
+
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.95f else 1f,
+        animationSpec = motion.press(),
+        label = "signaturePillPressScale",
+    )
+
+    val shape = RoundedCornerShape(percent = 50)
+    val isShimmerStyle = style != SignaturePillStyle.TONAL && enabled
+    val animateShimmer = isShimmerStyle && !reducedMotion && motion.enabled
+    val phase = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(animateShimmer, motion.speed) {
+        if (!animateShimmer) {
+            phase.floatValue = 0f
+            return@LaunchedEffect
+        }
+        val start = withFrameNanos { it }
+        while (true) {
+            withFrameNanos { now ->
+                phase.floatValue = ((now - start) / 1_000_000_000f) * motion.speed.coerceIn(0.5f, 2f)
+            }
+        }
+    }
+
+    val fillStops = when {
+        !enabled -> listOf(scheme.surfaceVariant, scheme.surfaceVariant, scheme.surfaceVariant)
+        style == SignaturePillStyle.TONAL -> listOf(
+            scheme.primaryContainer,
+            scheme.primaryContainer,
+            scheme.primaryContainer,
+        )
+        style == SignaturePillStyle.HERO -> palette.heroPillStops
+        else -> palette.solidPillStops
+    }
+    val labelColor = when {
+        !enabled -> scheme.onSurface.copy(alpha = 0.38f)
+        style == SignaturePillStyle.TONAL -> scheme.onPrimaryContainer
+        else -> palette.pillLabel
+    }
+    val labelStyle = if (compact) {
+        MaterialTheme.typography.labelMedium
+    } else {
+        MaterialTheme.typography.labelLarge
+    }
+    val badgeSize = if (compact) 24.dp else 32.dp
+    val visualMinHeight = if (compact) 36.dp else 44.dp
+    val cellDp = if (compact) 6f else 7f
+    val cellPx = with(density) { cellDp.dp.toPx() }
+    val edgeBandPx = cellPx
+    val featherPx = with(density) { 1.5.dp.toPx() }
+    val labelPadPx = with(density) { 4.dp.toPx() }
+    val labelFeatherPx = with(density) { 8.dp.toPx() }
+
+    var pillBounds by remember { mutableStateOf<Rect?>(null) }
+    var labelBounds by remember { mutableStateOf<Rect?>(null) }
+
+    Box(
+        modifier = modifier
+            .widthIn(min = 48.dp)
+            .heightIn(min = 48.dp)
+            .clip(shape)
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                contentDescription = text
+                if (!enabled) stateDescription = "Disabled"
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = {
+                    view.performConfirmHaptic()
+                    onClick()
+                },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .heightIn(min = visualMinHeight)
+                .widthIn(min = 48.dp)
+                .clip(shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isShimmerStyle) {
+                Canvas(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .onGloballyPositioned { pillBounds = it.boundsInRoot() },
+                ) {
+                    val bounds = pillBounds
+                    val labelRect = bounds?.let { root ->
+                        labelBounds?.let { label ->
+                            Rect(
+                                left = label.left - root.left,
+                                top = label.top - root.top,
+                                right = label.right - root.left,
+                                bottom = label.bottom - root.top,
+                            )
+                        }
+                    }
+                    drawPillFillAndShimmer(
+                        stops = fillStops,
+                        phaseSeconds = phase.floatValue,
+                        cellPx = cellPx,
+                        edgeBandPx = edgeBandPx,
+                        featherPx = featherPx,
+                        labelRect = labelRect,
+                        labelPadPx = labelPadPx,
+                        labelFeatherPx = labelFeatherPx,
+                        animated = animateShimmer,
+                        topGloss = palette.topGloss,
+                    )
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            brush = Brush.horizontalGradient(fillStops),
+                            shape = shape,
+                        ),
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .heightIn(min = visualMinHeight)
+                    .padding(
+                        start = if (compact) 6.dp else 6.dp,
+                        end = if (compact) 14.dp else 16.dp,
+                        top = 4.dp,
+                        bottom = 4.dp,
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
+            ) {
+                SparkleBadge(
+                    size = badgeSize,
+                    modifier = Modifier.onGloballyPositioned { /* badge stays decorative */ },
+                )
+                Text(
+                    text = text,
+                    style = labelStyle,
+                    fontWeight = FontWeight.Medium,
+                    color = labelColor,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Visible,
+                    modifier = Modifier.onGloballyPositioned { coordinates ->
+                        labelBounds = coordinates.boundsInRoot()
+                    },
+                )
+            }
+        }
+    }
+}
+
+private fun android.view.View.performConfirmHaptic() {
+    val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        HapticFeedbackConstants.CONFIRM
+    } else {
+        HapticFeedbackConstants.CLOCK_TICK
+    }
+    performHapticFeedback(constant)
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPillFillAndShimmer(
+    stops: List<Color>,
+    phaseSeconds: Float,
+    cellPx: Float,
+    edgeBandPx: Float,
+    featherPx: Float,
+    labelRect: Rect?,
+    labelPadPx: Float,
+    labelFeatherPx: Float,
+    animated: Boolean,
+    topGloss: Color?,
+) {
+    val w = size.width
+    val h = size.height
+    val r = h / 2f
+    val rectPath = Path().apply {
+        addRoundRect(
+            androidx.compose.ui.geometry.RoundRect(
+                rect = Rect(0f, 0f, w, h),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+            ),
+        )
+    }
+    clipPath(rectPath) {
+        // Base fill gradient across the pill.
+        drawRect(
+            brush = Brush.horizontalGradient(
+                colors = stops,
+                startX = 0f,
+                endX = w,
+            ),
+            topLeft = Offset.Zero,
+            size = Size(w, h),
+        )
+
+        // 45-degree rotated lattice of upright concave four-point stars.
+        val cell = cellPx.coerceAtLeast(1f)
+        val cos45 = 0.70710677f
+        val centerX = w / 2f
+        val centerY = h / 2f
+        val halfDiag = (w + h) / cell + 2f
+        val range = (halfDiag / 2f).toInt().coerceAtMost(90)
+        val displayPhase = if (animated) phaseSeconds else 0f
+        val flowPhase = displayPhase * 1.18f
+        val ambientSpeed = 0.75f
+        val warpAmount = 0.13f * cell
+
+        for (i in -range..range) {
+            for (j in -range..range) {
+                // Rotated cell basis; the star itself is drawn screen-upright.
+                val gx = i * cell
+                val gy = j * cell
+                val baseX = centerX + (gx * cos45 - gy * cos45)
+                val baseY = centerY + (gx * cos45 + gy * cos45)
+
+                // Slow low-frequency domain warp (inverted at cell centre so stars stay whole).
+                val wx = sin(baseY * 0.045f + flowPhase * 0.71f) + cos(baseX * 0.031f - flowPhase * 0.53f)
+                val wy = cos(baseX * 0.041f + flowPhase * 0.63f) + sin(baseY * 0.027f - flowPhase * 0.47f)
+                val x = baseX + wx * warpAmount * 0.5f
+                val y = baseY + wy * warpAmount * 0.5f
+                if (x < -cell || x > w + cell || y < -cell || y > h + cell) continue
+
+                // Ambient layered energy field with soft left/bottom bias.
+                val bias = 0.16f * (1f - x / w) + 0.12f * (y / h)
+                val wave = sin(x * 0.035f + y * 0.021f + displayPhase * ambientSpeed * 2.2f) *
+                    cos(y * 0.028f - x * 0.017f - displayPhase * ambientSpeed * 1.35f)
+                val energy = (0.58f + 0.34f * wave + bias).coerceIn(0f, 1f)
+
+                // Two-zone rounded-pill edge: 0 at boundary -> 0.55 across 1.5dp -> 1 by band.
+                val edgeDist = distanceInsidePill(x, y, w, h, r)
+                if (edgeDist <= 0f) continue
+                val edgeOpacity = when {
+                    edgeDist < featherPx -> 0.55f * (edgeDist / featherPx)
+                    edgeDist < edgeBandPx -> 0.55f + 0.45f * ((edgeDist - featherPx) / (edgeBandPx - featherPx).coerceAtLeast(0.01f))
+                    else -> 1f
+                }.coerceIn(0f, 1f)
+
+                // Whole-star label mask: energy -40%, max size -38% inside measured label rect.
+                val labelFactor = labelMaskFactor(x, y, labelRect, labelPadPx, labelFeatherPx)
+                val starEnergy = energy * (1f - 0.40f * labelFactor)
+                val maxSizeFactor = 1f - 0.38f * labelFactor
+                val tipRadius = (cell * (0.12f + 0.42f * starEnergy) * maxSizeFactor)
+                    .coerceAtMost(cell * 0.58f * maxSizeFactor)
+                val radiusFactor = (0.5f + 0.5f * edgeOpacity) * maxSizeFactor
+                val radius = (tipRadius * radiusFactor).coerceAtLeast(cell * 0.04f)
+                val alpha = (edgeOpacity * (0.28f + 0.62f * energy) * (1f - 0.25f * labelFactor))
+                    .coerceIn(0f, 1f)
+
+                val starColor = pickStarColor(stops, x / w)
+                drawPath(
+                    path = fourPointStarPath(x, y, radius),
+                    color = starColor.copy(alpha = alpha),
+                )
+            }
+        }
+
+        // Static-only top gloss (absent in dynamic mode).
+        if (topGloss != null) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(topGloss, Color.Transparent),
+                    startY = 0f,
+                    endY = h * 0.55f,
+                ),
+                topLeft = Offset.Zero,
+                size = Size(w, h * 0.55f),
+            )
+        }
+    }
+}
+
+private fun pickStarColor(stops: List<Color>, fraction: Float): Color {
+    if (stops.isEmpty()) return Color.Transparent
+    val pos = fraction.coerceIn(0f, 1f) * (stops.size - 1)
+    val low = pos.toInt().coerceIn(0, stops.lastIndex)
+    val high = (low + 1).coerceAtMost(stops.lastIndex)
+    val t = pos - low
+    val a = stops[low]
+    val b = stops[high]
+    return Color(
+        red = a.red + (b.red - a.red) * t,
+        green = a.green + (b.green - a.green) * t,
+        blue = a.blue + (b.blue - a.blue) * t,
+        alpha = 1f,
+    )
+}
+
+private fun distanceInsidePill(x: Float, y: Float, w: Float, h: Float, r: Float): Float {
+    // Signed distance to a rounded rectangle, positive inside.
+    val px = x - w / 2f
+    val py = y - h / 2f
+    val qx = kotlin.math.abs(px) - (w / 2f - r)
+    val qy = kotlin.math.abs(py) - (h / 2f - r)
+    val outside = kotlin.math.hypot(kotlin.math.max(qx, 0f), kotlin.math.max(qy, 0f))
+    val inside = min(kotlin.math.max(qx, qy), 0f)
+    val sdf = outside + inside - r
+    return -sdf
+}
+
+private fun labelMaskFactor(
+    x: Float,
+    y: Float,
+    labelRect: Rect?,
+    padPx: Float,
+    featherPx: Float,
+): Float {
+    if (labelRect == null) return 0f
+    val left = labelRect.left - padPx
+    val top = labelRect.top - padPx
+    val right = labelRect.right + padPx
+    val bottom = labelRect.bottom + padPx
+    val dx = maxOf(left - x, 0f, x - right)
+    val dy = maxOf(top - y, 0f, y - bottom)
+    val dist = kotlin.math.hypot(dx, dy)
+    return (1f - dist / featherPx).coerceIn(0f, 1f)
+}
+
+private fun fourPointStarPath(cx: Float, cy: Float, radius: Float): Path {
+    val waist = radius * 0.12f
+    return Path().apply {
+        moveTo(cx, cy - radius)
+        quadraticBezierTo(cx + waist, cy - waist, cx + radius, cy)
+        quadraticBezierTo(cx + waist, cy + waist, cx, cy + radius)
+        quadraticBezierTo(cx - waist, cy + waist, cx - radius, cy)
+        quadraticBezierTo(cx - waist, cy - waist, cx, cy - radius)
+        close()
+    }
+}

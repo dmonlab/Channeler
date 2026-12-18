@@ -49,7 +49,6 @@ fun FilteredPostPlaceholder(
         modifier = modifier.fillMaxWidth(),
         shape = ExpressiveShapes.card,
         containerColor = scheme.surfaceContainer,
-        borderColor = scheme.secondary,
         contentPadding = PaddingValues(12.dp),
     ) {
         Row(
@@ -120,7 +119,6 @@ fun ThreadFilterBanner(
         shape = ExpressiveShapes.card,
         containerColor = scheme.secondaryContainer,
         contentColor = scheme.onSecondaryContainer,
-        borderColor = scheme.secondary,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Row(

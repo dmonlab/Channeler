@@ -71,8 +71,17 @@ class NavigationTransitionsTest {
 
         assertEquals(false, ShellTopBar.canNavigateBack(AppRoutes.BOARDS))
         assertEquals(false, ShellTopBar.canNavigateBack(null))
-        assertTrue(ShellTopBar.canNavigateBack(AppRoutes.ARCHIVES))
-        assertTrue(ShellTopBar.canNavigateBack(AppRoutes.SETTINGS))
-        assertTrue(ShellTopBar.canNavigateBack(AppRoutes.FILTERS))
+        assertEquals(false, ShellTopBar.canNavigateBack(AppRoutes.ARCHIVES))
+        assertEquals(false, ShellTopBar.canNavigateBack(AppRoutes.SETTINGS))
+        assertEquals(false, ShellTopBar.canNavigateBack(AppRoutes.FILTERS))
+        assertTrue(ShellTopBar.canNavigateBack(AppRoutes.THREAD_LIST))
+        assertTrue(ShellTopBar.canNavigateBack(AppRoutes.THREAD_DETAIL))
+        assertTrue(ShellTopBar.canNavigateBack(AppRoutes.ARCHIVED_THREAD))
+
+        assertTrue(ShellTopBar.showsBottomBar(AppRoutes.BOARDS))
+        assertTrue(ShellTopBar.showsBottomBar(AppRoutes.ARCHIVES))
+        assertTrue(ShellTopBar.showsBottomBar(AppRoutes.THREAD_LIST))
+        assertEquals(false, ShellTopBar.showsBottomBar(AppRoutes.THREAD_DETAIL))
+        assertEquals(AppRoutes.BOARDS, ShellTopBar.activeBottomRoute(AppRoutes.THREAD_LIST))
     }
 }

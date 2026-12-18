@@ -40,6 +40,9 @@ val LocalAppSettings = staticCompositionLocalOf { AppSettings() }
 /** Current animation settings, available to any composable. */
 val LocalAnimationSettings = staticCompositionLocalOf { AnimationSettings() }
 
+/** True when OS animators are disabled (reduced motion). Freezes ambient shimmer only. */
+val LocalSystemReducedMotion = staticCompositionLocalOf { false }
+
 /**
  * Persisted reading/view history, available to any composable that tracks read position,
  * viewed threads or viewed media. Null outside the app root (previews/tests).

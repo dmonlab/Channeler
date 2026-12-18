@@ -57,6 +57,7 @@ import com.dmonlab.channeler.data.watch.WatchSource
 import com.dmonlab.channeler.data.watch.WatchStatus
 import com.dmonlab.channeler.data.watch.WatchedThread
 import com.dmonlab.channeler.ui.archives.ArchivesRoute
+import com.dmonlab.channeler.ui.components.ChannelerFilterChip
 import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
 import com.dmonlab.channeler.ui.components.ExpressiveFilterChip
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
@@ -88,32 +89,31 @@ fun ArchiveHubRoute(
     }
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            TabRow(
-                selectedTabIndex = selectedTab,
-                modifier = Modifier.padding(top = chrome.top),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = chrome.top + 8.dp, start = 16.dp, end = 16.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Tab(
+                ChannelerFilterChip(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    text = { Text(stringResource(R.string.archive_tab_archives)) },
+                    label = stringResource(R.string.archive_tab_archives),
                 )
-                Tab(
+                ChannelerFilterChip(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    text = { Text(stringResource(R.string.archive_tab_watcher)) },
+                    label = stringResource(R.string.archive_tab_watcher),
                 )
-                Tab(
+                val unread = uiState.unreadCount
+                ChannelerFilterChip(
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
-                    text = {
-                        val unread = uiState.unreadCount
-                        Text(
-                            if (unread > 0) {
-                                stringResource(R.string.archive_tab_inbox) + " ($unread)"
-                            } else {
-                                stringResource(R.string.archive_tab_inbox)
-                            },
-                        )
+                    label = if (unread > 0) {
+                        stringResource(R.string.archive_tab_inbox) + " ($unread)"
+                    } else {
+                        stringResource(R.string.archive_tab_inbox)
                     },
                 )
             }

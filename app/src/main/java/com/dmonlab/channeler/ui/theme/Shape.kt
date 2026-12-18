@@ -1,12 +1,15 @@
 package com.dmonlab.channeler.ui.theme
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
 /**
- * Material 3 Expressive shape scale. The M3 slots are deliberately rounder than the
- * baseline (20–28 dp for cards and sheets) so surfaces read as friendly, tactile layers.
+ * Shape token family from docs/design/04-shape-spacing-layout.md.
+ * pill = full; sheetTop = 32dp top; hero/cardLarge = 28; card = 24; cardSmall = 20;
+ * iconTile = 14. No ad-hoc radii in screens.
  */
 val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
@@ -16,52 +19,68 @@ val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
-/**
- * Reusable expressive shapes for containers, cards, pills and sheets. Prefer these over
- * hard-coded radii so every surface stays consistent across the app (and Part 2 screens).
- */
 object ExpressiveShapes {
-    /** Full pill shape for badges, filter chips, segmented selectors and FAB-like controls. */
-    val pill = RoundedCornerShape(percent = 50)
+    /** Fully rounded pill: signature pills, chips, search bar, floating actions, badges. */
+    val pill: Shape = CircleShape
+    val badge: Shape = CircleShape
+    val badgeCircle: Shape = CircleShape
 
-    /** Alias for badge pills. */
-    val badge = pill
+    /** Hero/banner and large summary cards. */
+    val hero: Shape = RoundedCornerShape(28.dp)
+    val cardLarge: Shape = RoundedCornerShape(28.dp)
 
-    /** Standard expressive card (image/text cards, settings groups). */
-    val card = RoundedCornerShape(24.dp)
+    /** Standard category/content cards. */
+    val card: Shape = RoundedCornerShape(24.dp)
+    val cardAsymmetric: Shape = RoundedCornerShape(24.dp)
 
-    /** Expressive card with a tighter bottom-start corner for a subtle asymmetric feel. */
-    val cardAsymmetric = RoundedCornerShape(
-        topStart = 24.dp,
-        topEnd = 24.dp,
-        bottomEnd = 24.dp,
-        bottomStart = 16.dp,
-    )
+    /** Small tiles, compact cards, inner grouped panels. */
+    val cardSmall: Shape = RoundedCornerShape(20.dp)
+    val container: Shape = RoundedCornerShape(20.dp)
+    val mediaThumb: Shape = RoundedCornerShape(20.dp)
+    val mediaThumbSmall: Shape = RoundedCornerShape(14.dp)
+    val smallContainer: Shape = RoundedCornerShape(12.dp)
 
-    /** Dense inner container / group inside a card. */
-    val container = RoundedCornerShape(16.dp)
+    /** Icon tiles inside cards/rows. */
+    val iconTile: Shape = RoundedCornerShape(14.dp)
 
-    /** Crisp rounded media/card thumbnails (16–20 dp). */
-    val mediaThumb = RoundedCornerShape(18.dp)
+    /** Modal bottom sheets: 32dp top corners. */
+    val sheet: Shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+    val sheetTop: Shape = sheet
 
-    /** Compact rounded media thumbnail for dense thread previews. */
-    val mediaThumbSmall = RoundedCornerShape(16.dp)
+    /** Optional floating bottom navigation container. */
+    val bottomBar: Shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
-    /** Compact container for inline controls and input fields. */
-    val smallContainer = RoundedCornerShape(12.dp)
-
-    /** Bottom-sheet style sheet with expressive top corners (28 dp). */
-    val sheet = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-
-    /** Modal dialog / popover surface. */
-    val dialog = RoundedCornerShape(28.dp)
-
-    /** Floating toolbar / docked overlay surface. */
-    val floatingBar = RoundedCornerShape(24.dp)
-
-    /** Dock attached to the end edge of the window (for example a navigation rail). */
-    val rail = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
-
-    /** Search field / expressive large input. */
-    val input = RoundedCornerShape(24.dp)
+    /** Dialogs / popover surfaces. */
+    val dialog: Shape = RoundedCornerShape(28.dp)
+    val floatingBar: Shape = RoundedCornerShape(24.dp)
+    val rail: Shape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
+    val input: Shape = CircleShape
 }
+
+/** 4dp spacing grid plus screen/touch constants. */
+object ChannelerSpacing {
+    val xxs = 4.dp
+    val xs = 8.dp
+    val sm = 12.dp
+    val md = 16.dp
+    val lg = 20.dp
+    val xl = 24.dp
+    val xxl = 32.dp
+
+    val screenPadding = 16.dp
+    val sectionGap = 20.dp
+    val intraSection = 12.dp
+    val minTouchTarget = 48.dp
+    val topBarHeight = 56.dp
+    val bottomBarHeight = 80.dp
+    val searchBarHeight = 56.dp
+    val heroMinHeight = 120.dp
+    val summaryMinHeight = 76.dp
+    val listRowMinHeight = 64.dp
+    val tileMinHeight = 132.dp
+    val chipVisualHeight = 32.dp
+
+    val categoryGap = 10.dp
+    val contentGap = 12.dp
+}
+

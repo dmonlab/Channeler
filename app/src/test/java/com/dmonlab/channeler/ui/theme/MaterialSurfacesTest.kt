@@ -26,7 +26,7 @@ class MaterialSurfacesTest {
     }
 
     @Test
-    fun allPaletteSurfaceContainersAndOutlinesAreOpaque() {
+    fun staticPaletteSurfaceContainersAndOutlinesAreOpaque() {
         for (palette in ThemePalette.entries) {
             for (dark in listOf(false, true)) {
                 val scheme = staticColorSchemeFor(palette, dark)

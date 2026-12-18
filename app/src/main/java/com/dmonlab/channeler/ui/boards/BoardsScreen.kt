@@ -1,10 +1,5 @@
 package com.dmonlab.channeler.ui.boards
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,10 +11,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -27,50 +21,47 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.model.Board
-import com.dmonlab.channeler.ui.components.BadgeChip
+import com.dmonlab.channeler.ui.components.CategoryGrid
+import com.dmonlab.channeler.ui.components.CategoryGridItem
+import com.dmonlab.channeler.ui.components.ChannelerFilterChip
+import com.dmonlab.channeler.ui.components.ChannelerListRow
 import com.dmonlab.channeler.ui.components.EmptyState
-import com.dmonlab.channeler.ui.components.ExpressiveFilterChip
-import com.dmonlab.channeler.ui.components.ExpressiveSearchField
+import com.dmonlab.channeler.ui.components.HeroCard
+import com.dmonlab.channeler.ui.components.SearchPillBar
+import com.dmonlab.channeler.ui.components.SignaturePill
+import com.dmonlab.channeler.ui.components.SignaturePillStyle
+import com.dmonlab.channeler.ui.components.SkeletonCard
+import com.dmonlab.channeler.ui.components.SummaryCard
 import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
-import com.dmonlab.channeler.ui.theme.ExpressiveCard
-import com.dmonlab.channeler.ui.theme.ExpressiveShapes
-import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
-import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import com.dmonlab.channeler.ui.theme.CategorySlot
+import com.dmonlab.channeler.ui.theme.ChannelerSpacing
 
 @Composable
 fun BoardsRoute(
@@ -112,165 +103,343 @@ fun BoardsScreen(
     onOpenSettings: () -> Unit = {},
 ) {
     val chrome = LocalShellChromeInsets.current
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(top = chrome.top),
+    val categorySlotByLabel = uiState.categories.mapIndexed { index, category ->
+        category to categorySlots[index % categorySlots.size]
+    }.toMap()
+    val categoryItems = uiState.categories.mapIndexed { index, category ->
+        CategoryGridItem(
+            slot = categorySlots[index % categorySlots.size],
+            label = category,
+            icon = categoryIcons[index % categoryIcons.size],
+        )
+    }
+    val gridItems = if (categoryItems.size <= 5) {
+        listOf(
+            CategoryGridItem(
+                slot = CategorySlot.MINT,
+                label = stringResource(R.string.boards_filter_all),
+                icon = Icons.Filled.Home,
+            ),
+        ) + categoryItems
+    } else {
+        categoryItems.take(6)
+    }
+    val scrollContentPadding = PaddingValues(
+        start = ChannelerSpacing.screenPadding,
+        end = ChannelerSpacing.screenPadding,
+        top = chrome.top + ChannelerSpacing.xs,
+        bottom = chrome.scrollContentBottomPadding(ChannelerSpacing.xl),
+    )
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = scrollContentPadding,
+        verticalArrangement = Arrangement.spacedBy(ChannelerSpacing.sm),
     ) {
-        BoardsHeader(
-            query = uiState.query,
-            onQueryChange = onQueryChange,
-            showNsfwToggle = uiState.showNsfwToggleOnHome,
-            showNsfwBoards = uiState.showNsfwBoards,
-            onShowNsfwBoardsChange = onShowNsfwBoardsChange,
-            onOpenArchives = onOpenArchives,
-            onOpenSettings = onOpenSettings,
-        )
-        HomeTabChips(
-            selectedTab = uiState.homeTab,
-            onTabSelected = onHomeTabSelected,
-        )
-        if (uiState.categoriesEnabled && uiState.categories.isNotEmpty()) {
-            CategoryChips(
-                categories = uiState.categories,
-                selectedCategory = uiState.selectedCategory,
-                onCategorySelected = onCategorySelected,
+        item(key = "overview_search", contentType = "search") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs),
+            ) {
+                SearchPillBar(
+                    value = uiState.query,
+                    onValueChange = onQueryChange,
+                    placeholder = stringResource(R.string.boards_search_placeholder),
+                    modifier = Modifier.weight(1f),
+                    trailingIcon = {
+                        if (uiState.query.isNotEmpty()) {
+                            IconButton(
+                                onClick = { onQueryChange("") },
+                                modifier = Modifier.size(ChannelerSpacing.minTouchTarget),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = stringResource(R.string.action_clear_search),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    },
+                )
+                if (uiState.showNsfwToggleOnHome) {
+                    NsfwToggleButton(
+                        showNsfwBoards = uiState.showNsfwBoards,
+                        onShowNsfwBoardsChange = onShowNsfwBoardsChange,
+                    )
+                }
+            }
+        }
+
+        item(key = "overview_hero", contentType = "hero") {
+            val pinnedCount = uiState.boards.count { it.isPinned }
+            val statusLine = when {
+                uiState.query.isNotBlank() -> stringResource(
+                    R.string.boards_hero_search,
+                    uiState.boards.size,
+                    uiState.query.trim(),
+                )
+
+                uiState.selectedCategory != null -> stringResource(
+                    R.string.boards_hero_category,
+                    uiState.boards.size,
+                    uiState.selectedCategory,
+                )
+
+                uiState.homeTab == BoardHomeTab.PINNED ->
+                    stringResource(R.string.boards_hero_pinned, uiState.boards.size)
+
+                else -> stringResource(R.string.boards_hero_boards, uiState.boards.size)
+            }
+            HeroCard(
+                statusLine = statusLine,
+                supportingText = stringResource(R.string.boards_hero_supporting),
+                actions = {
+                    if (uiState.pinnedAvailable) {
+                        SignaturePill(
+                            text = stringResource(
+                                if (uiState.homeTab == BoardHomeTab.PINNED) {
+                                    R.string.boards_tab_boards
+                                } else {
+                                    R.string.boards_tab_pinned
+                                },
+                            ),
+                            onClick = {
+                                onHomeTabSelected(
+                                    if (uiState.homeTab == BoardHomeTab.PINNED) {
+                                        BoardHomeTab.BOARDS
+                                    } else {
+                                        BoardHomeTab.PINNED
+                                    },
+                                )
+                            },
+                            style = SignaturePillStyle.SOLID,
+                            compact = true,
+                        )
+                    }
+                    SignaturePill(
+                        text = stringResource(R.string.nav_archives),
+                        onClick = onOpenArchives,
+                        style = SignaturePillStyle.SOLID,
+                        compact = true,
+                    )
+                },
             )
         }
-        Spacer(Modifier.height(4.dp))
+
+        item(key = "overview_summary", contentType = "summary") {
+            val totalBoards = uiState.boards.size + uiState.hiddenBoardCount
+            val fraction = if (totalBoards > 0) {
+                uiState.boards.size.toFloat() / totalBoards.toFloat()
+            } else {
+                0f
+            }
+            SummaryCard(
+                title = stringResource(R.string.boards_summary_title),
+                value = stringResource(R.string.boards_summary_value, uiState.boards.size),
+                supportingText = if (uiState.hiddenBoardCount > 0) {
+                    stringResource(R.string.boards_summary_hidden, uiState.hiddenBoardCount)
+                } else {
+                    stringResource(R.string.boards_summary_visible)
+                },
+                progress = fraction,
+                onClick = onOpenSettings,
+            )
+        }
+
+        if (uiState.categoriesEnabled && gridItems.isNotEmpty() && uiState.homeTab == BoardHomeTab.BOARDS) {
+            item(key = "overview_categories", contentType = "categories") {
+                Column(verticalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs)) {
+                    Text(
+                        text = stringResource(R.string.boards_categories_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    val allLabel = stringResource(R.string.boards_filter_all)
+                    CategoryGrid(
+                        items = gridItems,
+                        selectedLabel = uiState.selectedCategory ?: allLabel,
+                        onSelect = { item ->
+                            if (item.label == allLabel) {
+                                onCategorySelected(null)
+                            } else {
+                                onCategorySelected(
+                                    item.label.takeIf { it != uiState.selectedCategory },
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
+        item(key = "overview_tabs", contentType = "chips") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BoardHomeTab.entries.forEach { tab ->
+                    ChannelerFilterChip(
+                        selected = uiState.homeTab == tab,
+                        onClick = { onHomeTabSelected(tab) },
+                        label = stringResource(
+                            when (tab) {
+                                BoardHomeTab.BOARDS -> R.string.boards_tab_boards
+                                BoardHomeTab.PINNED -> R.string.boards_tab_pinned
+                            },
+                        ),
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = uiState.boards.size.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
 
         when {
-            uiState.isLoading || uiState.boards.isEmpty() -> {
-                if (uiState.isLoading) {
+            uiState.isLoading -> {
+                items(3, key = { "skeleton_$it" }) {
+                    SkeletonCard(height = 80.dp)
+                }
+            }
+
+            uiState.isPinnedEmpty -> {
+                item(key = "pinned_empty", contentType = "empty") {
                     Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .fillParentMaxHeight(0.55f),
                     ) {
-                        CircularProgressIndicator()
+                        EmptyState(
+                            icon = Icons.Outlined.Star,
+                            title = stringResource(R.string.boards_pinned_empty_title),
+                            message = stringResource(R.string.boards_pinned_empty_message),
+                            actionLabel = stringResource(R.string.boards_pinned_browse_boards),
+                            onAction = { onHomeTabSelected(BoardHomeTab.BOARDS) },
+                        )
                     }
-                } else if (uiState.isPinnedEmpty) {
-                    EmptyState(
-                        icon = Icons.Outlined.Star,
-                        title = stringResource(R.string.boards_pinned_empty_title),
-                        message = stringResource(R.string.boards_pinned_empty_message),
-                        actionLabel = stringResource(R.string.boards_pinned_browse_boards),
-                        onAction = { onHomeTabSelected(BoardHomeTab.BOARDS) },
-                    )
-                } else {
-                    EmptyBoardsState(
-                        hasActiveFilters = uiState.hasActiveFilters,
-                        onClearFilters = onClearFilters,
-                    )
+                }
+            }
+
+            uiState.boards.isEmpty() -> {
+                item(key = "boards_empty", contentType = "empty") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .fillParentMaxHeight(0.55f),
+                    ) {
+                        EmptyState(
+                            icon = Icons.Filled.Search,
+                            title = stringResource(R.string.boards_empty_title),
+                            message = stringResource(R.string.boards_empty_message),
+                            actionLabel = if (uiState.hasActiveFilters) {
+                                stringResource(R.string.boards_clear_filters)
+                            } else {
+                                null
+                            },
+                            onAction = if (uiState.hasActiveFilters) onClearFilters else null,
+                        )
+                    }
                 }
             }
 
             else -> {
-                BoardsList(
-                    uiState = uiState,
-                    onTogglePin = onTogglePin,
-                    onBoardClick = onBoardClick,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun BoardsHeader(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    showNsfwToggle: Boolean,
-    showNsfwBoards: Boolean,
-    onShowNsfwBoardsChange: (Boolean) -> Unit,
-    onOpenArchives: () -> Unit,
-    onOpenSettings: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            ExpressiveSearchField(
-                value = query,
-                onValueChange = onQueryChange,
-                placeholder = stringResource(R.string.boards_search_placeholder),
-                modifier = Modifier.weight(1f),
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(
-                            onClick = { onQueryChange("") },
-                            modifier = Modifier.size(28.dp),
+                if (uiState.categoriesEnabled && uiState.categories.isNotEmpty()) {
+                    item(key = "category_chips", contentType = "chips") {
+                        LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs),
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = stringResource(R.string.action_clear_search),
-                            )
+                            item(key = "category_all") {
+                                ChannelerFilterChip(
+                                    selected = uiState.selectedCategory == null,
+                                    onClick = { onCategorySelected(null) },
+                                    label = stringResource(R.string.boards_filter_all),
+                                )
+                            }
+                            items(uiState.categories, key = { it }) { category ->
+                                ChannelerFilterChip(
+                                    selected = uiState.selectedCategory == category,
+                                    onClick = { onCategorySelected(category) },
+                                    label = category,
+                                )
+                            }
                         }
                     }
-                },
-            )
-            if (showNsfwToggle) {
-                NsfwCircleButton(
-                    showNsfwBoards = showNsfwBoards,
-                    onShowNsfwBoardsChange = onShowNsfwBoardsChange,
-                )
+                }
+                items(
+                    items = uiState.boards,
+                    key = { board -> board.code },
+                    contentType = { "board" },
+                ) { board ->
+                    BoardRow(
+                        board = board,
+                        slot = categorySlotByLabel[board.category] ?: CategorySlot.MOONSTONE,
+                        onTogglePin = { onTogglePin(board.code) },
+                        onClick = { onBoardClick(board.code) },
+                    )
+                }
             }
-            CircleIconButton(
-                icon = Icons.Filled.DateRange,
-                contentDescription = stringResource(R.string.nav_archives),
-                onClick = onOpenArchives,
-            )
-            CircleIconButton(
-                icon = Icons.Filled.Settings,
-                contentDescription = stringResource(R.string.settings_open),
-                onClick = onOpenSettings,
-            )
         }
     }
 }
 
+private val categorySlots = listOf(
+    CategorySlot.MINT,
+    CategorySlot.CORAL,
+    CategorySlot.IRIS,
+    CategorySlot.PLUM,
+    CategorySlot.GOLD,
+    CategorySlot.MOONSTONE,
+)
+
+private val categoryIcons: List<ImageVector> = listOf(
+    Icons.Filled.Home,
+    Icons.Filled.Search,
+    Icons.Filled.DateRange,
+    Icons.Filled.PlayArrow,
+    Icons.Filled.Star,
+    Icons.Filled.Settings,
+)
+
 @Composable
-private fun NsfwCircleButton(
+private fun NsfwToggleButton(
     showNsfwBoards: Boolean,
     onShowNsfwBoardsChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val description = stringResource(R.string.boards_show_nsfw)
-    Surface(
-        onClick = { onShowNsfwBoardsChange(!showNsfwBoards) },
+    Box(
         modifier = modifier
-            .size(44.dp)
+            .size(ChannelerSpacing.minTouchTarget)
+            .clip(CircleShape)
+            .clickable(role = Role.Button) { onShowNsfwBoardsChange(!showNsfwBoards) }
             .semantics { contentDescription = description },
-        shape = CircleShape,
-        color = if (showNsfwBoards) scheme.primaryContainer else scheme.surfaceContainerHigh,
-        contentColor = if (showNsfwBoards) {
-            scheme.onPrimaryContainer
-        } else {
-            scheme.onSurfaceVariant
-        },
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (showNsfwBoards) scheme.primary else scheme.outlineVariant,
-        ),
-        tonalElevation = 0.dp,
+        contentAlignment = Alignment.Center,
     ) {
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(
+                    if (showNsfwBoards) scheme.primaryContainer else scheme.surfaceContainerHigh,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = "18+",
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Medium,
+                color = if (showNsfwBoards) {
+                    scheme.onPrimaryContainer
+                } else {
+                    scheme.onSurfaceVariant
+                },
                 maxLines = 1,
             )
         }
@@ -278,363 +447,38 @@ private fun NsfwCircleButton(
 }
 
 @Composable
-private fun CircleIconButton(
-    icon: ImageVector,
-    contentDescription: String,
+private fun BoardRow(
+    board: Board,
+    slot: CategorySlot,
+    onTogglePin: () -> Unit,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Surface(
+    val subtitle = buildString {
+        append("/${board.code}/")
+        if (board.category.isNotBlank()) {
+            append(" · ")
+            append(board.category)
+        }
+        if (board.isNsfw) {
+            append(" · ")
+            append(stringResource(R.string.label_nsfw))
+        }
+        if (board.description.isNotBlank()) {
+            append(" · ")
+            append(board.description)
+        }
+    }
+    ChannelerListRow(
+        title = board.name,
+        subtitle = subtitle,
+        icon = Icons.Filled.Home,
+        slot = slot,
         onClick = onClick,
-        modifier = modifier
-            .size(44.dp)
-            .semantics { this.contentDescription = contentDescription },
-        shape = CircleShape,
-        color = scheme.surfaceContainerHigh,
-        contentColor = scheme.onSurfaceVariant,
-        border = BorderStroke(1.dp, scheme.outlineVariant),
-        tonalElevation = 0.dp,
-    ) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun HomeTabChips(
-    selectedTab: BoardHomeTab,
-    onTabSelected: (BoardHomeTab) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        BoardHomeTab.entries.forEach { tab ->
-            ExpressiveFilterChip(
-                selected = selectedTab == tab,
-                onClick = { onTabSelected(tab) },
-                label = {
-                    Text(
-                        stringResource(
-                            when (tab) {
-                                BoardHomeTab.BOARDS -> R.string.boards_tab_boards
-                                BoardHomeTab.PINNED -> R.string.boards_tab_pinned
-                            },
-                        ),
-                    )
-                },
-            )
-        }
-    }
-}
-
-@Composable
-private fun CategoryChips(
-    categories: List<String>,
-    selectedCategory: String?,
-    onCategorySelected: (String?) -> Unit,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-) {
-    LazyRow(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item(key = "category_all") {
-            ExpressiveFilterChip(
-                selected = selectedCategory == null,
-                onClick = { onCategorySelected(null) },
-                label = { Text(stringResource(R.string.boards_filter_all)) },
-            )
-        }
-        items(categories, key = { it }) { category ->
-            ExpressiveFilterChip(
-                selected = selectedCategory == category,
-                onClick = { onCategorySelected(category) },
-                label = { Text(category) },
-            )
-        }
-    }
-}
-
-private data class BoardsListDisplayState(
-    val boards: List<Board> = emptyList(),
-    val enteringCodes: Set<String> = emptySet(),
-)
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun BoardsList(
-    uiState: BoardsUiState,
-    onTogglePin: (String) -> Unit,
-    onBoardClick: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val chrome = LocalShellChromeInsets.current
-    val motion = LocalMotionSpecs.current
-    val placementAnimationSpec = motion.snappy<IntOffset>()
-    val headerTitle = uiState.selectedCategory ?: stringResource(
-        if (uiState.homeTab == BoardHomeTab.PINNED) {
-            R.string.boards_tab_pinned
-        } else {
-            R.string.boards_tab_boards
-        },
-    )
-    var displayState by remember { mutableStateOf(BoardsListDisplayState()) }
-
-    LaunchedEffect(uiState.boards) {
-        val incoming = uiState.boards
-        val previousCodes = displayState.boards.mapTo(HashSet()) { it.code }
-        val enteringCodes = incoming
-            .asSequence()
-            .map { it.code }
-            .filterTo(HashSet()) { it !in previousCodes }
-        displayState = BoardsListDisplayState(
-            boards = incoming,
-            enteringCodes = enteringCodes,
-        )
-        // Only rows composed for this update fade in; rows that enter composition later
-        // while scrolling should already be fully visible.
-        if (enteringCodes.isNotEmpty()) {
-            delay(ENTER_ANIMATION_WINDOW_MILLIS)
-            displayState = displayState.copy(enteringCodes = emptySet())
-        }
-    }
-
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = 4.dp,
-            bottom = chrome.scrollContentBottomPadding(14.dp),
-        ),
-    ) {
-        item(key = "boards_header", contentType = "header") {
-            // Spacing lives inside each row so it moves with the row's placement animation
-            // and collapses cleanly when the row is removed.
-            Column(modifier = Modifier.fillMaxWidth()) {
-                SectionHeader(
-                    title = headerTitle,
-                    count = uiState.boards.size,
-                    modifier = Modifier.animateItemPlacement(animationSpec = placementAnimationSpec),
-                )
-                Spacer(Modifier.height(10.dp))
-            }
-        }
-        items(
-            items = displayState.boards,
-            key = { board -> board.code },
-            contentType = { "board" },
-        ) { board ->
-            AnimatedBoardRow(
-                board = board,
-                animateEnter = board.code in displayState.enteringCodes,
-                showCategory = uiState.categoriesEnabled,
-                onTogglePin = { onTogglePin(board.code) },
-                onClick = { onBoardClick(board.code) },
-                modifier = Modifier.animateItemPlacement(animationSpec = placementAnimationSpec),
-            )
-        }
-    }
-}
-
-private const val ENTER_ANIMATION_WINDOW_MILLIS = 150L
-
-@Composable
-private fun AnimatedBoardRow(
-    board: Board,
-    animateEnter: Boolean,
-    showCategory: Boolean,
-    onTogglePin: () -> Unit,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val motion = LocalMotionSpecs.current
-    val startsHidden = remember(board.code) { animateEnter }
-    val alphaFraction = remember(board.code) {
-        Animatable(if (startsHidden) 0f else 1f)
-    }
-    val scaleFraction = remember(board.code) {
-        Animatable(if (startsHidden) 0.96f else 1f)
-    }
-
-    LaunchedEffect(board.code) {
-        if (startsHidden) {
-            coroutineScope {
-                launch {
-                    alphaFraction.animateTo(
-                        targetValue = 1f,
-                        animationSpec = motion.fade(),
-                    )
-                }
-                launch {
-                    scaleFraction.animateTo(
-                        targetValue = 1f,
-                        animationSpec = motion.emphasized(),
-                    )
-                }
-            }
-        }
-    }
-
-    Column(modifier = modifier.fillMaxWidth()) {
-        BoardCard(
-            board = board,
-            showCategory = showCategory,
-            onTogglePin = onTogglePin,
-            onClick = onClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .graphicsLayer {
-                    alpha = alphaFraction.value
-                    scaleX = scaleFraction.value
-                    scaleY = scaleFraction.value
-                },
-        )
-        Spacer(Modifier.height(10.dp))
-    }
-}
-
-@Composable
-private fun SectionHeader(
-    title: String,
-    count: Int,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(top = 8.dp, bottom = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(ExpressiveShapes.pill)
-                .background(MaterialTheme.colorScheme.primary),
-        )
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        BadgeChip(
-            text = count.toString(),
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            textStyle = LocalAppTextStyles.current.numeric,
-        )
-    }
-}
-
-@Composable
-private fun BoardCard(
-    board: Board,
-    showCategory: Boolean,
-    onTogglePin: () -> Unit,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val motion = LocalMotionSpecs.current
-    val shape = ExpressiveShapes.card
-    val containerColor by animateColorAsState(
-        targetValue = if (board.isPinned) {
-            MaterialTheme.colorScheme.surfaceContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        animationSpec = motion.smooth(),
-        label = "boardCardContainer",
-    )
-    val starTint by animateColorAsState(
-        targetValue = if (board.isPinned) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        animationSpec = motion.quick(),
-        label = "boardStarTint",
-    )
-    val starScale by animateFloatAsState(
-        targetValue = if (board.isPinned) 1.12f else 1f,
-        animationSpec = motion.snappy(),
-        label = "boardStarScale",
-    )
-    ExpressiveCard(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .clickable(onClick = onClick),
-        shape = shape,
-        containerColor = containerColor,
-        borderColor = MaterialTheme.colorScheme.outlineVariant,
-        accentBorder = board.isPinned,
-        accentIntensity = 0.7f,
-        contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BoardCodeBadge(code = board.code)
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = board.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (board.isNsfw) {
-                        NsfwBadge()
-                    }
-                }
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = board.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (showCategory && board.category.isNotBlank()) {
-                    Spacer(Modifier.height(6.dp))
-                    BadgeChip(
-                        text = board.category,
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    )
-                }
-            }
+        trailing = {
             IconButton(
                 onClick = onTogglePin,
-                modifier = Modifier.graphicsLayer {
-                    scaleX = starScale
-                    scaleY = starScale
-                },
+                modifier = Modifier.size(ChannelerSpacing.minTouchTarget),
             ) {
                 Icon(
                     imageVector = if (board.isPinned) Icons.Filled.Star else Icons.Outlined.Star,
@@ -642,70 +486,9 @@ private fun BoardCard(
                         if (board.isPinned) R.string.action_unpin_board else R.string.action_pin_board,
                         board.code,
                     ),
-                    tint = starTint,
+                    tint = if (board.isPinned) scheme.primary else scheme.onSurfaceVariant,
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun BoardCodeBadge(code: String) {
-    Surface(
-        shape = ExpressiveShapes.pill,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-    ) {
-        Box(
-            modifier = Modifier
-                .widthIn(min = 56.dp)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = "/$code/",
-                style = LocalAppTextStyles.current.boardCode,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun NsfwBadge() {
-    Surface(
-        shape = ExpressiveShapes.pill,
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-    ) {
-        Text(
-            text = stringResource(R.string.label_nsfw),
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-        )
-    }
-}
-
-@Composable
-private fun EmptyBoardsState(
-    hasActiveFilters: Boolean,
-    onClearFilters: () -> Unit,
-) {
-    if (hasActiveFilters) {
-        EmptyState(
-            icon = Icons.Filled.Search,
-            title = stringResource(R.string.boards_empty_title),
-            message = stringResource(R.string.boards_empty_message),
-            actionLabel = stringResource(R.string.boards_clear_filters),
-            onAction = onClearFilters,
-        )
-    } else {
-        EmptyState(
-            icon = Icons.Filled.Search,
-            title = stringResource(R.string.boards_empty_title),
-            message = stringResource(R.string.boards_empty_message),
-        )
-    }
+        },
+    )
 }

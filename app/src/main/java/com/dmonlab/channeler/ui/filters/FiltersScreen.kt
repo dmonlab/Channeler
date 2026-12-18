@@ -64,6 +64,7 @@ import com.dmonlab.channeler.data.filter.FilterRuleValidator
 import com.dmonlab.channeler.data.filter.FilterValidationError
 import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.EmptyState
+import com.dmonlab.channeler.ui.components.SkeletonCard
 import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.ExpressiveSwitch
@@ -137,13 +138,20 @@ fun FiltersScreen(
     Box(modifier = modifier.fillMaxSize()) {
         when {
             uiState.isLoading -> {
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(top = chrome.top, bottom = chrome.bottom),
-                    contentAlignment = Alignment.Center,
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = chrome.top + 8.dp,
+                            bottom = chrome.bottom,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    CircularProgressIndicator()
+                    SkeletonCard(height = 88.dp)
+                    SkeletonCard(height = 88.dp)
+                    SkeletonCard(height = 88.dp)
                 }
             }
 
@@ -159,12 +167,12 @@ fun FiltersScreen(
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = 12.dp,
-                    end = 12.dp,
+                    start = 16.dp,
+                    end = 16.dp,
                     top = chrome.top + 4.dp,
                     bottom = chrome.scrollContentBottomPadding(24.dp),
                 ),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item(key = "filters_header") {
                     FiltersHeader(
@@ -302,7 +310,6 @@ private fun FilterRuleCard(
         modifier = Modifier.fillMaxWidth(),
         shape = ExpressiveShapes.card,
         containerColor = containerColor,
-        borderColor = scheme.outlineVariant,
         accentBorder = rule.isEnabled,
         accentIntensity = 0.5f,
         contentPadding = PaddingValues(12.dp),

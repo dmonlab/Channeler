@@ -103,13 +103,13 @@ import kotlin.math.roundToInt
 
 private val SyncIntervalOptions = listOf(15, 30, 60, 120, 240)
 private val MaxArchivedThreadOptions = listOf(25, 50, 100, 250, 0)
-private val PaletteRows: List<List<ThemePalette>> = ThemePalette.entries.chunked(2)
 
 @Composable
 fun SettingsRoute(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenFilters: () -> Unit = {},
+    onOpenGallery: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory()),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -159,6 +159,7 @@ fun SettingsRoute(
         onPassSignIn = viewModel::signInPass,
         onPassSignOut = viewModel::signOutPass,
         onOpenFilters = onOpenFilters,
+        onOpenGallery = onOpenGallery,
         modifier = modifier,
     )
 }
@@ -207,6 +208,7 @@ fun SettingsScreen(
     onPassSignIn: (String, String) -> Unit = { _, _ -> },
     onPassSignOut: () -> Unit = {},
     onOpenFilters: () -> Unit = {},
+    onOpenGallery: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -277,9 +279,23 @@ fun SettingsScreen(
                         onSelect = onThemeModeChange,
                     )
                     SettingsDivider()
-                    PaletteChoiceGrid(
-                        selected = uiState.settings.themePalette,
-                        onSelect = onThemePaletteChange,
+                    val dynamicSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    SettingsSwitchRow(
+                        title = stringResource(R.string.settings_wallpaper_colors),
+                        subtitle = stringResource(
+                            if (dynamicSupported) {
+                                R.string.settings_wallpaper_colors_help
+                            } else {
+                                R.string.settings_wallpaper_colors_unsupported
+                            },
+                        ),
+                        checked = uiState.settings.themePalette == ThemePalette.DYNAMIC,
+                        enabled = dynamicSupported,
+                        onCheckedChange = { enabled ->
+                            onThemePaletteChange(
+                                if (enabled) ThemePalette.DYNAMIC else ThemePalette.MULTICOLOR,
+                            )
+                        },
                     )
                     SettingsDivider()
                     SegmentedField(
@@ -723,6 +739,47 @@ fun SettingsScreen(
                         checked = uiState.settings.debugBoardEnabled,
                         onCheckedChange = onDebugBoardEnabledChange,
                     )
+                    val debuggable = (context.applicationInfo.flags and
+                        android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                    if (debuggable) {
+                        SettingsActionRow(
+                            title = stringResource(R.string.gallery_title),
+                            subtitle = stringResource(R.string.gallery_help),
+                            actionLabel = stringResource(R.string.gallery_open),
+                            onAction = onOpenGallery,
+                        )
+                    }
+                }
+            }
+
+            item(key = "section_about", contentType = "section_about") {
+                ExpressiveSectionCard(
+                    title = stringResource(R.string.settings_section_about),
+                    icon = Icons.Filled.Home,
+                    expanded = true,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_about_version),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_about_offline),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_about_license),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
@@ -774,11 +831,7 @@ private fun themeModeLabelRes(mode: ThemeMode): Int = when (mode) {
 
 private fun paletteLabelRes(palette: ThemePalette): Int = when (palette) {
     ThemePalette.DYNAMIC -> R.string.settings_palette_dynamic
-    ThemePalette.FOREST -> R.string.settings_palette_forest
-    ThemePalette.BLUE -> R.string.settings_palette_blue
-    ThemePalette.PURPLE -> R.string.settings_palette_purple
-    ThemePalette.ORANGE -> R.string.settings_palette_orange
-    ThemePalette.MONOCHROME -> R.string.settings_palette_monochrome
+    ThemePalette.MULTICOLOR -> R.string.settings_palette_multicolor
 }
 
 @Composable
@@ -951,11 +1004,12 @@ private fun SettingsSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
+            .clickable(enabled = enabled) { onCheckedChange(!checked) }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -979,6 +1033,7 @@ private fun SettingsSwitchRow(
         ExpressiveSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
+            enabled = enabled,
         )
     }
 }
@@ -1017,107 +1072,6 @@ private fun SettingsActionRow(
         Spacer(Modifier.width(8.dp))
         FilledTonalButton(onClick = onAction) {
             Text(actionLabel)
-        }
-    }
-}
-
-@Composable
-private fun PaletteChoiceGrid(
-    selected: ThemePalette,
-    onSelect: (ThemePalette) -> Unit,
-) {
-    val darkTheme = isSystemInDarkTheme()
-    val scheme = MaterialTheme.colorScheme
-    val motion = LocalMotionSpecs.current
-    val swatches = remember(darkTheme) {
-        ThemePalette.entries.associateWith { palette ->
-            staticColorSchemeFor(
-                if (palette == ThemePalette.DYNAMIC) ThemePalette.FOREST else palette,
-                darkTheme,
-            ).primary
-        }
-    }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 2.dp)
-            .selectableGroup(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        SettingsGroupLabel(
-            text = stringResource(R.string.settings_palette),
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
-        PaletteRows.forEach { rowPalettes ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                rowPalettes.forEach { palette ->
-                    val isSelected = palette == selected
-                    val selectionProgress by animateFloatAsState(
-                        targetValue = if (isSelected) 1f else 0f,
-                        animationSpec = motion.smooth(),
-                        label = "palettePillSelection",
-                    )
-                    val containerColor = lerp(
-                        scheme.surfaceContainerHigh,
-                        scheme.primaryContainer,
-                        selectionProgress,
-                    )
-                    val contentColor = lerp(
-                        scheme.onSurface,
-                        scheme.onPrimaryContainer,
-                        selectionProgress,
-                    )
-                    val borderColor = lerp(
-                        scheme.outlineVariant,
-                        scheme.primary,
-                        selectionProgress,
-                    )
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(ExpressiveShapes.pill)
-                            .background(containerColor)
-                            .border(1.dp, borderColor, ExpressiveShapes.pill)
-                            .selectable(
-                                selected = isSelected,
-                                role = Role.RadioButton,
-                                onClick = { onSelect(palette) },
-                            )
-                            .padding(horizontal = 10.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(18.dp)
-                                .background(swatches.getValue(palette), CircleShape)
-                                .border(1.dp, scheme.outline, CircleShape),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(paletteLabelRes(palette)),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = contentColor,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                if (rowPalettes.size == 1) {
-                    Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-        if (selected == ThemePalette.DYNAMIC) {
-            Text(
-                text = stringResource(R.string.settings_palette_dynamic_help),
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-            )
         }
     }
 }

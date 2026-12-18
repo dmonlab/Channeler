@@ -6,172 +6,99 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
 /**
- * Static Material 3 Expressive palettes used when dynamic Material You colour is
- * unavailable (pre-Android 12) or when the user picks a fixed palette in Settings.
+ * Static Multicolor fallback palette from docs/design/02-color-system.md.
  *
- * Each palette derives a coherent tonal set from a single brand hue, including the full
- * Material 3 surface-container hierarchy (lowest → highest) so screen backgrounds, cards,
- * docked bars and modal sheets establish crisp layered depth in both light and dark mode.
+ * Literal colour values live in the token layer only. Screens and components read the
+ * active [ColorScheme] roles or the resolved [SignaturePalette].
  */
-private fun lightPalette(hue: Float, saturation: Float): ColorScheme {
-    val primary = Color.hsl(hue, saturation, 0.36f)
-    val onPrimary = Color.White
-    val primaryContainer = Color.hsl(hue, saturation * 0.9f, 0.88f)
-    val onPrimaryContainer = Color.hsl(hue, saturation, 0.12f)
-    val secondary = Color.hsl(hue, saturation * 0.45f, 0.40f)
-    val onSecondary = Color.White
-    val secondaryContainer = Color.hsl(hue, saturation * 0.55f, 0.88f)
-    val onSecondaryContainer = Color.hsl(hue, saturation * 0.5f, 0.14f)
-    val tertiary = Color.hsl((hue + 55f) % 360f, saturation * 0.7f, 0.38f)
-    val onTertiary = Color.White
-    val tertiaryContainer = Color.hsl((hue + 55f) % 360f, saturation * 0.6f, 0.88f)
-    val onTertiaryContainer = Color.hsl((hue + 55f) % 360f, saturation * 0.7f, 0.14f)
-    val background = Color.hsl(hue, saturation * 0.25f, 0.985f)
-    val onBackground = Color.hsl(hue, saturation * 0.25f, 0.11f)
-    val surfaceVariant = Color.hsl(hue, saturation * 0.35f, 0.90f)
-    val onSurfaceVariant = Color.hsl(hue, saturation * 0.3f, 0.28f)
-    val outline = Color.hsl(hue, saturation * 0.25f, 0.48f)
-    val outlineVariant = Color.hsl(hue, saturation * 0.22f, 0.76f)
+val LightColorScheme: ColorScheme = lightColorScheme(
+    primary = Color(0xFF1A73E8),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFD2E3FC),
+    onPrimaryContainer = Color(0xFF041E49),
+    inversePrimary = Color(0xFF8AB4F8),
+    secondary = Color(0xFF188038),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFCEEAD6),
+    onSecondaryContainer = Color(0xFF072711),
+    tertiary = Color(0xFFB06000),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFFEEFC3),
+    onTertiaryContainer = Color(0xFF261900),
+    error = Color(0xFFD93025),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFAD2CF),
+    onErrorContainer = Color(0xFF410E0B),
+    background = Color(0xFFF8F8FA),
+    onBackground = Color(0xFF18181B),
+    surface = Color(0xFFF8F8FA),
+    onSurface = Color(0xFF18181B),
+    surfaceVariant = Color(0xFFEFEFF4),
+    onSurfaceVariant = Color(0xFF686873),
+    surfaceTint = Color(0xFF1A73E8),
+    inverseSurface = Color(0xFF18181B),
+    inverseOnSurface = Color(0xFFF8F8FA),
+    outline = Color(0xFFC6C6D0),
+    outlineVariant = Color(0xFFE0E0E7),
+    scrim = Color(0xFF000000),
+    surfaceBright = Color(0xFFFFFFFF),
+    surfaceDim = Color(0xFFE5E5EC),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF3F3F7),
+    surfaceContainer = Color(0xFFFFFFFF),
+    surfaceContainerHigh = Color(0xFFEFEFF4),
+    surfaceContainerHighest = Color(0xFFE5E5EC),
+)
 
-    // Light surface container hierarchy: lowest is the brightest layer (white-ish) and
-    // each step gets progressively deeper as elevation increases.
-    val surfaceContainerLowest = Color.hsl(hue, saturation * 0.20f, 0.992f)
-    val surfaceContainerLow = Color.hsl(hue, saturation * 0.25f, 0.968f)
-    val surfaceContainer = Color.hsl(hue, saturation * 0.27f, 0.945f)
-    val surfaceContainerHigh = Color.hsl(hue, saturation * 0.29f, 0.922f)
-    val surfaceContainerHighest = Color.hsl(hue, saturation * 0.31f, 0.895f)
-    val surfaceDim = Color.hsl(hue, saturation * 0.28f, 0.945f)
-    val surfaceBright = Color.hsl(hue, saturation * 0.20f, 0.998f)
-    val inverseSurface = Color.hsl(hue, saturation * 0.18f, 0.20f)
-    val inverseOnSurface = Color.hsl(hue, saturation * 0.15f, 0.95f)
-    val inversePrimary = Color.hsl(hue, saturation * 0.70f, 0.78f)
+val DarkColorScheme: ColorScheme = darkColorScheme(
+    primary = Color(0xFF8AB4F8),
+    onPrimary = Color(0xFF0E2447),
+    primaryContainer = Color(0xFF1F293B),
+    onPrimaryContainer = Color(0xFFD2E3FC),
+    inversePrimary = Color(0xFF1A73E8),
+    secondary = Color(0xFF81C995),
+    onSecondary = Color(0xFF0F331A),
+    secondaryContainer = Color(0xFF1D2F25),
+    onSecondaryContainer = Color(0xFFCEEAD6),
+    tertiary = Color(0xFFFDD663),
+    onTertiary = Color(0xFF3B2E00),
+    tertiaryContainer = Color(0xFF362F1B),
+    onTertiaryContainer = Color(0xFFFEEFC3),
+    error = Color(0xFFF28B82),
+    onError = Color(0xFF410E0B),
+    errorContainer = Color(0xFF382324),
+    onErrorContainer = Color(0xFFFAD2CF),
+    background = Color(0xFF121214),
+    onBackground = Color(0xFFF2F2F7),
+    surface = Color(0xFF121214),
+    onSurface = Color(0xFFF2F2F7),
+    surfaceVariant = Color(0xFF27272D),
+    onSurfaceVariant = Color(0xFFA0A0AB),
+    surfaceTint = Color(0xFF8AB4F8),
+    inverseSurface = Color(0xFFF2F2F7),
+    inverseOnSurface = Color(0xFF121214),
+    outline = Color(0xFF4A4A55),
+    outlineVariant = Color(0xFF2E2E35),
+    scrim = Color(0xFF000000),
+    surfaceBright = Color(0xFF27272D),
+    surfaceDim = Color(0xFF121214),
+    surfaceContainerLowest = Color(0xFF0E0E10),
+    surfaceContainerLow = Color(0xFF18181C),
+    surfaceContainer = Color(0xFF1E1E22),
+    surfaceContainerHigh = Color(0xFF27272D),
+    // Muted dark plum anchor from the locked static palette.
+    surfaceContainerHighest = Color(0xFF533B49),
+)
 
-    return lightColorScheme(
-        primary = primary,
-        onPrimary = onPrimary,
-        primaryContainer = primaryContainer,
-        onPrimaryContainer = onPrimaryContainer,
-        inversePrimary = inversePrimary,
-        secondary = secondary,
-        onSecondary = onSecondary,
-        secondaryContainer = secondaryContainer,
-        onSecondaryContainer = onSecondaryContainer,
-        tertiary = tertiary,
-        onTertiary = onTertiary,
-        tertiaryContainer = tertiaryContainer,
-        onTertiaryContainer = onTertiaryContainer,
-        background = background,
-        onBackground = onBackground,
-        surface = background,
-        onSurface = onBackground,
-        surfaceVariant = surfaceVariant,
-        onSurfaceVariant = onSurfaceVariant,
-        surfaceTint = primary,
-        inverseSurface = inverseSurface,
-        inverseOnSurface = inverseOnSurface,
-        outline = outline,
-        outlineVariant = outlineVariant,
-        scrim = Color.Black,
-        surfaceBright = surfaceBright,
-        surfaceDim = surfaceDim,
-        surfaceContainerLowest = surfaceContainerLowest,
-        surfaceContainerLow = surfaceContainerLow,
-        surfaceContainer = surfaceContainer,
-        surfaceContainerHigh = surfaceContainerHigh,
-        surfaceContainerHighest = surfaceContainerHighest,
-        error = Color(0xFFBA1A1A),
-        onError = Color.White,
-        errorContainer = Color(0xFFFFDAD6),
-        onErrorContainer = Color(0xFF410002),
-    )
+/** Named locked token references (no ad-hoc values in screens). */
+object ColorTokens {
+    val primaryLight = Color(0xFF1A73E8)
+    val surfaceDark = Color(0xFF121214)
+    val accentContainer = Color(0xFF533B49)
+    val surfaceContainerLowestLight = Color(0xFFFFFFFF)
+    val surfaceContainerLowLight = Color(0xFFF3F3F7)
+    val surfaceContainerHighlight = Color(0xFFEFEFF4)
+    val surfaceContainerHighestLight = Color(0xFFE5E5EC)
+    val surfaceContainerLowestDark = Color(0xFF0E0E10)
+    val surfaceContainerHighestDark = Color(0xFF533B49)
 }
-
-private fun darkPalette(hue: Float, saturation: Float): ColorScheme {
-    val primary = Color.hsl(hue, saturation * 0.75f, 0.72f)
-    val onPrimary = Color.hsl(hue, saturation, 0.16f)
-    val primaryContainer = Color.hsl(hue, saturation * 0.8f, 0.28f)
-    val onPrimaryContainer = Color.hsl(hue, saturation * 0.7f, 0.88f)
-    val secondary = Color.hsl(hue, saturation * 0.45f, 0.76f)
-    val onSecondary = Color.hsl(hue, saturation * 0.5f, 0.18f)
-    val secondaryContainer = Color.hsl(hue, saturation * 0.5f, 0.28f)
-    val onSecondaryContainer = Color.hsl(hue, saturation * 0.5f, 0.88f)
-    val tertiary = Color.hsl((hue + 55f) % 360f, saturation * 0.6f, 0.76f)
-    val onTertiary = Color.hsl((hue + 55f) % 360f, saturation * 0.6f, 0.18f)
-    val tertiaryContainer = Color.hsl((hue + 55f) % 360f, saturation * 0.5f, 0.28f)
-    val onTertiaryContainer = Color.hsl((hue + 55f) % 360f, saturation * 0.6f, 0.88f)
-    val background = Color.hsl(hue, saturation * 0.2f, 0.075f)
-    val onBackground = Color.hsl(hue, saturation * 0.15f, 0.90f)
-    val surfaceVariant = Color.hsl(hue, saturation * 0.25f, 0.22f)
-    val onSurfaceVariant = Color.hsl(hue, saturation * 0.2f, 0.78f)
-    val outline = Color.hsl(hue, saturation * 0.2f, 0.55f)
-    val outlineVariant = Color.hsl(hue, saturation * 0.18f, 0.32f)
-
-    // Dark surface container hierarchy: lowest is the deepest layer and each step gets
-    // lighter as elevation increases, mirroring Material 3 dark tonal roles.
-    val surfaceContainerLowest = Color.hsl(hue, saturation * 0.16f, 0.045f)
-    val surfaceContainerLow = Color.hsl(hue, saturation * 0.19f, 0.095f)
-    val surfaceContainer = Color.hsl(hue, saturation * 0.21f, 0.125f)
-    val surfaceContainerHigh = Color.hsl(hue, saturation * 0.23f, 0.16f)
-    val surfaceContainerHighest = Color.hsl(hue, saturation * 0.25f, 0.20f)
-    val surfaceDim = Color.hsl(hue, saturation * 0.18f, 0.055f)
-    val surfaceBright = Color.hsl(hue, saturation * 0.24f, 0.23f)
-    val inverseSurface = Color.hsl(hue, saturation * 0.15f, 0.90f)
-    val inverseOnSurface = Color.hsl(hue, saturation * 0.15f, 0.13f)
-    val inversePrimary = Color.hsl(hue, saturation * 0.80f, 0.32f)
-
-    return darkColorScheme(
-        primary = primary,
-        onPrimary = onPrimary,
-        primaryContainer = primaryContainer,
-        onPrimaryContainer = onPrimaryContainer,
-        inversePrimary = inversePrimary,
-        secondary = secondary,
-        onSecondary = onSecondary,
-        secondaryContainer = secondaryContainer,
-        onSecondaryContainer = onSecondaryContainer,
-        tertiary = tertiary,
-        onTertiary = onTertiary,
-        tertiaryContainer = tertiaryContainer,
-        onTertiaryContainer = onTertiaryContainer,
-        background = background,
-        onBackground = onBackground,
-        surface = background,
-        onSurface = onBackground,
-        surfaceVariant = surfaceVariant,
-        onSurfaceVariant = onSurfaceVariant,
-        surfaceTint = primary,
-        inverseSurface = inverseSurface,
-        inverseOnSurface = inverseOnSurface,
-        outline = outline,
-        outlineVariant = outlineVariant,
-        scrim = Color.Black,
-        surfaceBright = surfaceBright,
-        surfaceDim = surfaceDim,
-        surfaceContainerLowest = surfaceContainerLowest,
-        surfaceContainerLow = surfaceContainerLow,
-        surfaceContainer = surfaceContainer,
-        surfaceContainerHigh = surfaceContainerHigh,
-        surfaceContainerHighest = surfaceContainerHighest,
-        error = Color(0xFFFFB4AB),
-        onError = Color(0xFF690005),
-        errorContainer = Color(0xFF93000A),
-        onErrorContainer = Color(0xFFFFDAD6),
-    )
-}
-
-/** Forest green fallback palette (also the pre-Android 12 dynamic fallback). */
-val LightColorScheme: ColorScheme = lightPalette(hue = 152f, saturation = 0.42f)
-val DarkColorScheme: ColorScheme = darkPalette(hue = 152f, saturation = 0.42f)
-
-val BlueLightColorScheme: ColorScheme = lightPalette(hue = 212f, saturation = 0.50f)
-val BlueDarkColorScheme: ColorScheme = darkPalette(hue = 212f, saturation = 0.50f)
-
-val PurpleLightColorScheme: ColorScheme = lightPalette(hue = 272f, saturation = 0.46f)
-val PurpleDarkColorScheme: ColorScheme = darkPalette(hue = 272f, saturation = 0.46f)
-
-val OrangeLightColorScheme: ColorScheme = lightPalette(hue = 28f, saturation = 0.58f)
-val OrangeDarkColorScheme: ColorScheme = darkPalette(hue = 28f, saturation = 0.58f)
-
-/** Monochrome palette: zero saturation keeps the same structure in greyscale. */
-val MonochromeLightColorScheme: ColorScheme = lightPalette(hue = 0f, saturation = 0f)
-val MonochromeDarkColorScheme: ColorScheme = darkPalette(hue = 0f, saturation = 0f)

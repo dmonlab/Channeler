@@ -1,6 +1,5 @@
 package com.dmonlab.channeler.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,7 +42,7 @@ fun ExpressiveAlertDialog(
             color = scheme.surfaceContainerHigh.copy(alpha = 1f),
             contentColor = scheme.onSurface,
             tonalElevation = 0.dp,
-            border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 1f)),
+            border = null,
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
                 title?.let { slot ->

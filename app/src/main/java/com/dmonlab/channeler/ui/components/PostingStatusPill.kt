@@ -89,9 +89,8 @@ fun PostingStatusPill(
             shape = shape,
             containerColor = containerColor,
             contentColor = contentColor,
-            borderColor = scheme.outline,
-            accentBorder = true,
-            accentIntensity = 0.7f,
+            borderColor = null,
+            accentBorder = false,
         ) {
             Row(
                 modifier = (if (fillWidth) Modifier.fillMaxSize() else Modifier.fillMaxHeight())

@@ -450,7 +450,6 @@ private fun ArchivedThreadHeader(
         modifier = modifier.fillMaxWidth(),
         shape = ExpressiveShapes.card,
         containerColor = scheme.surfaceContainerLow,
-        borderColor = scheme.outlineVariant,
         accentBorder = thread.status == ArchivedThreadStatus.ACTIVE,
         accentIntensity = 0.55f,
         contentPadding = PaddingValues(12.dp),

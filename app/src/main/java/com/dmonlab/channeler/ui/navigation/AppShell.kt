@@ -81,6 +81,9 @@ import com.dmonlab.channeler.ui.media.MediaViewerRequest
 import com.dmonlab.channeler.ui.media.MediaViewerScreen
 import com.dmonlab.channeler.ui.theme.FrostedSurface
 import com.dmonlab.channeler.ui.theme.LocalReadingHistory
+import com.dmonlab.channeler.ui.components.ChannelerBottomBar
+import com.dmonlab.channeler.ui.components.BottomBarDestination
+import com.dmonlab.channeler.ui.components.SparkleBadge
 
 @Composable
 fun AppShell(
@@ -170,10 +173,11 @@ fun AppShell(
     }
 
     val title = when {
-        currentRoute == AppRoutes.BOARDS -> stringResource(R.string.nav_boards)
+        currentRoute == AppRoutes.BOARDS -> stringResource(R.string.app_name)
         currentRoute == AppRoutes.ARCHIVES -> stringResource(R.string.nav_archives)
         currentRoute == AppRoutes.FILTERS -> stringResource(R.string.nav_filters)
         currentRoute == AppRoutes.SETTINGS -> stringResource(R.string.settings_title)
+        currentRoute == AppRoutes.GALLERY -> stringResource(R.string.gallery_title)
         currentRoute == AppRoutes.THREAD_LIST ->
             stringResource(R.string.thread_list_title, boardCode.orEmpty())
 
@@ -191,7 +195,8 @@ fun AppShell(
     }
 
     val overlayBottomPadding = WindowInsets.navigationBars.asPaddingValues()
-        .calculateBottomPadding() + FloatingRefreshLayout.EdgeMargin
+        .calculateBottomPadding() + FloatingRefreshLayout.EdgeMargin +
+        if (ShellTopBar.showsBottomBar(currentRoute)) ChannelerSpacing.bottomBarHeight else 0.dp
     val currentThreadId = backStackEntry?.arguments?.getLong(AppRoutes.THREAD_ID_ARG) ?: 0L
     LaunchedEffect(
         currentRoute,
@@ -251,10 +256,35 @@ fun AppShell(
                     AppTopBar(
                         title = title,
                         canNavigateBack = canNavigateBack,
+                        showBrand = currentRoute == AppRoutes.BOARDS,
                         onNavigateBack = { navController.popBackStack() },
                         windowInsets = WindowInsets.safeDrawing.only(
                             WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
                         ),
+                    )
+                }
+            },
+            bottomBar = {
+                if (ShellTopBar.showsBottomBar(currentRoute)) {
+                    val destinations = TopLevelDestination.entries.map { destination ->
+                        BottomBarDestination(
+                            route = destination.route,
+                            label = stringResource(destination.labelRes),
+                            icon = destination.icon,
+                        )
+                    }
+                    ChannelerBottomBar(
+                        destinations = destinations,
+                        activeRoute = ShellTopBar.activeBottomRoute(currentRoute),
+                        onSelect = { route ->
+                            if (currentRoute != route) {
+                                navController.navigate(route) {
+                                    popUpTo(AppRoutes.BOARDS) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            }
+                        },
                     )
                 }
             },
@@ -340,33 +370,35 @@ fun AppShell(
 }
 
 /** Compact single-row top app bar height (excluding safe-area insets). */
-private val AppTopBarHeight = 52.dp
+private val AppTopBarHeight = 56.dp
 
 @Composable
 private fun AppTopBar(
     title: String,
     canNavigateBack: Boolean,
+    showBrand: Boolean,
     onNavigateBack: () -> Unit,
     windowInsets: WindowInsets,
 ) {
     FrostedSurface(
         modifier = Modifier.fillMaxWidth(),
         shape = RectangleShape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = MaterialTheme.colorScheme.surface,
         borderColor = null,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                // Keep status-bar and display-cutout clearance (portrait and landscape);
-                // the compact bar height is applied inside the inset padding.
                 .windowInsetsPadding(windowInsets)
                 .heightIn(min = AppTopBarHeight)
-                .padding(horizontal = 4.dp),
+                .padding(horizontal = ChannelerSpacing.xxs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (canNavigateBack) {
-                IconButton(onClick = onNavigateBack) {
+                IconButton(
+                    onClick = onNavigateBack,
+                    modifier = Modifier.size(ChannelerSpacing.minTouchTarget),
+                ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.action_back),
@@ -374,43 +406,48 @@ private fun AppTopBar(
                     )
                 }
             }
+            if (showBrand) {
+                Spacer(Modifier.width(ChannelerSpacing.sm))
+                SparkleBadge(size = 32.dp)
+                Spacer(Modifier.width(ChannelerSpacing.xs))
+            }
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
                     .padding(
-                        start = if (canNavigateBack) 4.dp else 12.dp,
+                        start = if (canNavigateBack) 4.dp else if (showBrand) 0.dp else 12.dp,
                         end = 12.dp,
                         top = 2.dp,
                         bottom = 2.dp,
                     ),
             )
         }
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(MaterialTheme.colorScheme.outlineVariant),
-        )
     }
 }
-
 
 object ShellTopBar {
     fun showsTopBar(@Suppress("UNUSED_PARAMETER") route: String?): Boolean = true
 
+    fun showsBottomBar(route: String?): Boolean =
+        AppRoutes.isTopLevel(route) || route == AppRoutes.THREAD_LIST
+
+    fun activeBottomRoute(route: String?): String = when (route) {
+        AppRoutes.THREAD_LIST, AppRoutes.THREAD_DETAIL -> AppRoutes.BOARDS
+        AppRoutes.ARCHIVED_THREAD -> AppRoutes.ARCHIVES
+        else -> route.orEmpty()
+    }
+
     fun canNavigateBack(route: String?): Boolean =
-        route != null && route != AppRoutes.BOARDS
+        route != null && !AppRoutes.isTopLevel(route)
 }
 
-
-
+private val ChannelerSpacing = com.dmonlab.channeler.ui.theme.ChannelerSpacing
 
 private suspend fun restoreLocation(
     navController: androidx.navigation.NavHostController,

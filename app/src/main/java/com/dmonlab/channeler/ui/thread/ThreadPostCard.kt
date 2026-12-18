@@ -81,27 +81,15 @@ fun ThreadPostCard(
     val accentActive = post.isOp || emphasized
 
     val containerTarget = when {
-        isHighlighted -> lerp(scheme.surfaceContainer, scheme.primaryContainer, 0.55f)
-        post.isOp && isFilterHighlighted ->
-            lerp(scheme.surfaceContainer, scheme.tertiaryContainer, 0.45f)
-
-        post.isOp -> scheme.surfaceContainer
+        isHighlighted -> scheme.primaryContainer
         isFilterHighlighted -> scheme.tertiaryContainer
+        post.isOp -> scheme.surfaceContainer
         else -> scheme.surfaceContainerLow
     }
     val containerColor by animateColorAsState(
         targetValue = containerTarget,
         animationSpec = motion.smooth(),
         label = "postCardContainer",
-    )
-    val elevation by animateDpAsState(
-        targetValue = when {
-            isHighlighted -> 4.dp
-            post.isOp || isFilterHighlighted -> 2.dp
-            else -> 0.dp
-        },
-        animationSpec = motion.snappy(),
-        label = "postCardElevation",
     )
     val pulseScale by animateFloatAsState(
         targetValue = if (isHighlighted) 1.008f else 1f,
@@ -125,11 +113,15 @@ fun ThreadPostCard(
             },
         shape = shape,
         containerColor = containerColor,
-        borderColor = scheme.outlineVariant,
-        accentBorder = accentActive,
-        accentIntensity = accentIntensity,
-        shadowElevation = elevation,
-        tonalElevation = if (post.isOp) 1.dp else 0.dp,
+        contentColor = when {
+            isHighlighted -> scheme.onPrimaryContainer
+            isFilterHighlighted -> scheme.onTertiaryContainer
+            else -> scheme.onSurface
+        },
+        borderColor = null,
+        accentBorder = false,
+        shadowElevation = 0.dp,
+        tonalElevation = 0.dp,
         contentPadding = PaddingValues(12.dp),
     ) {
         PostHeader(post = post, isViewed = isViewed)

@@ -13,6 +13,7 @@ import com.dmonlab.channeler.ui.archives.ArchivedThreadRoute
 import com.dmonlab.channeler.ui.watch.ArchiveHubRoute
 import com.dmonlab.channeler.ui.boards.BoardsRoute
 import com.dmonlab.channeler.ui.catalog.CatalogRoute
+import com.dmonlab.channeler.ui.components.ComponentGalleryScreen
 import com.dmonlab.channeler.ui.filters.FiltersRoute
 import com.dmonlab.channeler.ui.media.MediaDownloadViewModel
 import com.dmonlab.channeler.ui.media.MediaViewerRequest
@@ -113,7 +114,17 @@ fun AppNavHost(
                                 launchSingleTop = true
                             }
                         },
+                        onOpenGallery = {
+                            navController.navigate(AppRoutes.GALLERY) {
+                                launchSingleTop = true
+                            }
+                        },
                     )
+                }
+            }
+            composable(AppRoutes.GALLERY) {
+                RouteSurface {
+                    ComponentGalleryScreen()
                 }
             }
             composable(

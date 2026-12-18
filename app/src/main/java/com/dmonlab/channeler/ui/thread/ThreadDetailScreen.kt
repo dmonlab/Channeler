@@ -76,6 +76,7 @@ import com.dmonlab.channeler.domain.filter.PostFilterState
 import com.dmonlab.channeler.domain.filter.ThreadFilterResolver
 import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.EmptyState
+import com.dmonlab.channeler.ui.components.SkeletonCard
 import com.dmonlab.channeler.ui.components.ExpressiveCircleIconChip
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.ExpressiveSortPill
@@ -456,13 +457,20 @@ fun ThreadDetailScreen(
     Box(modifier = modifier.fillMaxSize()) {
         when {
             uiState.isLoading -> {
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(top = chrome.top, bottom = chrome.bottom),
-                    contentAlignment = Alignment.Center,
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = chrome.top + 8.dp,
+                            bottom = chrome.bottom,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    CircularProgressIndicator()
+                    SkeletonCard(height = 128.dp)
+                    SkeletonCard(height = 128.dp)
+                    SkeletonCard(height = 96.dp)
                 }
             }
 
@@ -641,12 +649,12 @@ private fun ThreadContent(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = 12.dp,
-                end = 12.dp,
+                start = 16.dp,
+                end = 16.dp,
                 top = chrome.top + 8.dp,
                 bottom = bottomPadding,
             ),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "thread_top_actions") {
                 val postSortOptions = listOf(

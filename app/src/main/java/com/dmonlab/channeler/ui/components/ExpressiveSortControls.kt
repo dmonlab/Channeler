@@ -55,12 +55,12 @@ fun <T> ExpressiveSortPill(
     val motion = LocalMotionSpecs.current
     val scheme = MaterialTheme.colorScheme
     val containerColor by animateColorAsState(
-        targetValue = if (expanded) scheme.primaryContainer else scheme.secondaryContainer,
+        targetValue = if (expanded) scheme.primaryContainer else scheme.surfaceContainerHigh,
         animationSpec = motion.smooth(),
         label = "sortPillContainer",
     )
     val contentColor by animateColorAsState(
-        targetValue = if (expanded) scheme.onPrimaryContainer else scheme.onSecondaryContainer,
+        targetValue = if (expanded) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
         animationSpec = motion.smooth(),
         label = "sortPillContent",
     )
@@ -76,7 +76,7 @@ fun <T> ExpressiveSortPill(
             shape = ExpressiveShapes.pill,
             color = containerColor,
             contentColor = contentColor,
-            border = BorderStroke(1.dp, borderColor),
+            border = null,
             tonalElevation = 0.dp,
         ) {
             Row(

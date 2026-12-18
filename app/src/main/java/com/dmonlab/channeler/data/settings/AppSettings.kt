@@ -9,15 +9,13 @@ enum class ThemeMode {
     DARK,
 }
 
-/** Colour palette selection, including Android 12+ dynamic Material You colours. */
+/** Colour mode: the complete static Multicolor palette, or OS wallpaper colours. */
 enum class ThemePalette {
-    /** Dynamic Material You colours on Android 12+, falling back to Forest below that. */
+    /** Complete static Multicolor palette (default, dynamic off). */
+    MULTICOLOR,
+
+    /** Direct OS/wallpaper color roles on Android 12+ (Wallpaper colors, off by default). */
     DYNAMIC,
-    FOREST,
-    BLUE,
-    PURPLE,
-    ORANGE,
-    MONOCHROME,
 }
 
 /** Remembered board-catalog sort key. */
@@ -60,7 +58,7 @@ enum class LayoutType {
  */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val themePalette: ThemePalette = ThemePalette.DYNAMIC,
+    val themePalette: ThemePalette = ThemePalette.MULTICOLOR,
     val uiScale: Float = DEFAULT_UI_SCALE,
     val layoutType: LayoutType = LayoutType.GRID,
     val fontSizeScale: Float = DEFAULT_FONT_SCALE,

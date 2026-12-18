@@ -100,6 +100,7 @@ fun PostComposerSheet(
         },
         modifier = modifier,
         sheetState = sheetState,
+        shape = ExpressiveShapes.sheet,
         windowInsets = WindowInsets.safeDrawing,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {

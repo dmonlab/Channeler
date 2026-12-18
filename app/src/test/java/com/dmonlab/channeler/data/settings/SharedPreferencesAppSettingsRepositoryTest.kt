@@ -21,7 +21,7 @@ class SharedPreferencesAppSettingsRepositoryTest {
         val repository = SharedPreferencesAppSettingsRepository(store)
 
         repository.setThemeMode(ThemeMode.DARK)
-        repository.setThemePalette(ThemePalette.PURPLE)
+        repository.setThemePalette(ThemePalette.DYNAMIC)
         repository.setUiScale(1.15f)
         repository.setLayoutType(LayoutType.LIST)
         repository.setFontScale(1.2f)
@@ -43,7 +43,7 @@ class SharedPreferencesAppSettingsRepositoryTest {
 
         val live = repository.settings.value
         assertEquals(ThemeMode.DARK, live.themeMode)
-        assertEquals(ThemePalette.PURPLE, live.themePalette)
+        assertEquals(ThemePalette.DYNAMIC, live.themePalette)
         assertEquals(1.15f, live.uiScale, 0.0001f)
         assertEquals(LayoutType.LIST, live.layoutType)
         assertEquals(1.2f, live.fontSizeScale, 0.0001f)
@@ -103,7 +103,7 @@ class SharedPreferencesAppSettingsRepositoryTest {
         val settings = SharedPreferencesAppSettingsRepository(store).settings.value
 
         assertEquals(ThemeMode.SYSTEM, settings.themeMode)
-        assertEquals(ThemePalette.DYNAMIC, settings.themePalette)
+        assertEquals(ThemePalette.MULTICOLOR, settings.themePalette)
         assertEquals(LayoutType.GRID, settings.layoutType)
         assertEquals(AppSettings.MIN_UI_SCALE, settings.uiScale, 0.0001f)
         assertEquals(AppSettings.MAX_FONT_SCALE, settings.fontSizeScale, 0.0001f)
@@ -220,7 +220,7 @@ class SharedPreferencesAppSettingsRepositoryTest {
     fun resetAppearanceRestoresAppearanceDefaultsOnly() {
         val repository = SharedPreferencesAppSettingsRepository(InMemorySettingsKeyValueStore())
         repository.setThemeMode(ThemeMode.DARK)
-        repository.setThemePalette(ThemePalette.ORANGE)
+        repository.setThemePalette(ThemePalette.DYNAMIC)
         repository.setUiScale(1.25f)
         repository.setLayoutType(LayoutType.LIST)
         repository.setFontScale(1.4f)
@@ -233,7 +233,7 @@ class SharedPreferencesAppSettingsRepositoryTest {
 
         val settings = repository.settings.value
         assertEquals(ThemeMode.SYSTEM, settings.themeMode)
-        assertEquals(ThemePalette.DYNAMIC, settings.themePalette)
+        assertEquals(ThemePalette.MULTICOLOR, settings.themePalette)
         assertEquals(AppSettings.DEFAULT_UI_SCALE, settings.uiScale, 0.0001f)
         assertEquals(LayoutType.GRID, settings.layoutType)
         assertEquals(AppSettings.DEFAULT_FONT_SCALE, settings.fontSizeScale, 0.0001f)

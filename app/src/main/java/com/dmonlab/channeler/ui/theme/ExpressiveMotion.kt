@@ -44,6 +44,42 @@ data class MotionSpecs(
 
     private val speedSquared: Float = resolvedSpeed * resolvedSpeed
 
+    /** Quick lightly bouncy press spring: scale 0.95 on press/release. */
+    fun <T> press(): FiniteAnimationSpec<T> =
+        if (!enabled) {
+            snap()
+        } else {
+            spring(
+                dampingRatio = 0.75f,
+                stiffness = 300f * speedSquared,
+            )
+        }
+
+    /** Medium-bouncy reveal spring for sheets, cards and overlays. */
+    fun <T> expressiveReveal(): FiniteAnimationSpec<T> =
+        if (!enabled) {
+            snap()
+        } else {
+            spring(
+                dampingRatio = 0.55f,
+                stiffness = 260f * speedSquared,
+            )
+        }
+
+    /** Non-bouncy standard state/progress/colour change spring. */
+    fun <T> standard(): FiniteAnimationSpec<T> =
+        if (!enabled) {
+            snap()
+        } else {
+            spring(
+                dampingRatio = 1f,
+                stiffness = 420f * speedSquared,
+            )
+        }
+
+    /** Quick 180ms fade for small content swaps. */
+    fun <T> quickFade(): FiniteAnimationSpec<T> = fade(180)
+
     /** Snappy spatial spring for chips, toggles, buttons and selection indicators. */
     fun <T> snappy(): FiniteAnimationSpec<T> =
         if (!enabled) {

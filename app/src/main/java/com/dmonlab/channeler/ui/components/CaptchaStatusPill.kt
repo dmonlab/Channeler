@@ -81,8 +81,8 @@ fun CaptchaStatusPill(
             shape = shape,
             containerColor = container,
             contentColor = content,
-            borderColor = scheme.outline,
-            accentBorder = true,
+            borderColor = null,
+            accentBorder = false,
             accentIntensity = 0.7f,
         ) {
             Row(

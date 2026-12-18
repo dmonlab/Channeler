@@ -21,7 +21,7 @@ Channeler is an open-source Android 4chan client built with Kotlin, Jetpack Comp
 
 ## Features
 
-- **Reading:** Material 3 interface with dynamic colours, themes, palettes, UI/font scaling and animation controls; **Boards** and **Pinned** tabs; custom board categories, visibility and NSFW controls; catalog/thread search, sorting, quote links, read state and filter placeholders.
+- **Reading:** Calm, tactile interface with the signature Multicolor palette (default) and optional Wallpaper colors on Android 12+, light/dark/system theme modes, UI/font scaling and animation controls; four-tab shell (**Boards**, **Archives**, **Filters**, **Settings**); Boards and Pinned views, custom board categories, visibility and NSFW controls; catalog/thread search, sorting, quote links, read state and filter placeholders.
 - **Media:** Full-screen image, GIF, WebM and MP4 viewer with swipe navigation, pinch-to-zoom and Media3 playback; optional NSFW preview blur; single/batch downloads via MediaStore or a SAF folder with progress, cancellation and retry.
 - **Filters:** Room-backed keyword and regex rules to hide, collapse or highlight threads, posts and media; filter-aware downloads and archive display.
 - **Archive:** Room-backed offline thread snapshots, post records and linked media; WorkManager background sync with configurable intervals, Wi-Fi-only mode, limits and paused/404 states.
@@ -62,6 +62,10 @@ Validate Fastlane text limits, changelogs and listing graphics with:
 ```bash
 python3 scripts/check_fastlane_metadata.py
 ```
+
+## Design system
+
+The UI follows the design specification in [`docs/design/`](docs/design/README.md): a calm surface canvas, a signature four-point sparkle motif and action pill, locked static Multicolor palette, explicit **Wallpaper colors** setting (off by default), adaptive category/content layouts, 48dp touch targets and 200% text reflow. Debug builds expose a **Component gallery** launcher under Settings → Developer for checking components at normal/200% text in light/dark and static/dynamic modes.
 
 ## Project layout
 

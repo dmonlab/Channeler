@@ -11,7 +11,7 @@ class AppSettingsTest {
     fun defaultsAreSaneForV1() {
         val settings = AppSettings()
         assertEquals(ThemeMode.SYSTEM, settings.themeMode)
-        assertEquals(ThemePalette.DYNAMIC, settings.themePalette)
+        assertEquals(ThemePalette.MULTICOLOR, settings.themePalette)
         assertEquals(1f, settings.uiScale)
         assertEquals(LayoutType.GRID, settings.layoutType)
         assertEquals(1f, settings.fontSizeScale)

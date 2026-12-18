@@ -90,7 +90,7 @@ fun CatalogThreadCard(
     val shape = ExpressiveShapes.card
     val containerColor by animateColorAsState(
         targetValue = if (isHighlighted) {
-            MaterialTheme.colorScheme.tertiaryContainer
+            MaterialTheme.colorScheme.primaryContainer
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         },
@@ -104,9 +104,13 @@ fun CatalogThreadCard(
             .clickable(onClick = onClick),
         shape = shape,
         containerColor = containerColor,
-        borderColor = MaterialTheme.colorScheme.outlineVariant,
-        accentBorder = isHighlighted,
-        accentIntensity = 1f,
+        contentColor = if (isHighlighted) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        borderColor = null,
+        accentBorder = false,
         contentPadding = PaddingValues(0.dp),
     ) {
         Box {

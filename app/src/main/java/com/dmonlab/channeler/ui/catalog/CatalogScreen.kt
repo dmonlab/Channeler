@@ -2,6 +2,7 @@ package com.dmonlab.channeler.ui.catalog
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -53,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,7 +68,9 @@ import com.dmonlab.channeler.data.status.PendingStatusState
 import com.dmonlab.channeler.data.post.PostingPhase
 import com.dmonlab.channeler.data.reading.ReadingHistoryRepository
 import com.dmonlab.channeler.data.settings.LayoutType
+import com.dmonlab.channeler.ui.components.AdaptiveLayout
 import com.dmonlab.channeler.ui.components.EmptyState
+import com.dmonlab.channeler.ui.components.SkeletonCard
 import com.dmonlab.channeler.ui.components.ExpressiveSearchField
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.ExpressiveSortPill
@@ -300,11 +304,15 @@ fun CatalogScreen(
                 ) {
                     when {
                         uiState.isLoading -> {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center,
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                CircularProgressIndicator()
+                                SkeletonCard(height = 128.dp)
+                                SkeletonCard(height = 128.dp)
+                                SkeletonCard(height = 96.dp)
                             }
                         }
 
@@ -548,18 +556,15 @@ private fun CatalogGrid(
     val settings = LocalAppSettings.current
     val layoutType = settings.layoutType
     val blurPreviews = settings.blurNsfwMediaPreviews && uiState.isNsfwBoard
-    val columns = if (layoutType == LayoutType.LIST) {
-        GridCells.Fixed(1)
-    } else {
-        GridCells.Adaptive(minSize = 168.dp)
-    }
+    val density = LocalDensity.current
     val bottomPadding = refreshContentBottomPadding(chrome.bottom)
     val topPadding = chrome.top + 8.dp
-    val contentPadding = if (layoutType == LayoutType.LIST) {
-        PaddingValues(start = 8.dp, end = 8.dp, top = topPadding, bottom = bottomPadding)
-    } else {
-        PaddingValues(start = 12.dp, end = 12.dp, top = topPadding, bottom = bottomPadding)
-    }
+    val contentPadding = PaddingValues(
+        start = 16.dp,
+        end = 16.dp,
+        top = topPadding,
+        bottom = bottomPadding,
+    )
 
     LaunchedEffect(pullState.isRefreshing) {
         if (pullState.isRefreshing) {
@@ -570,17 +575,22 @@ private fun CatalogGrid(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .nestedScroll(pullState.nestedScrollConnection),
     ) {
+        val gridColumns = if (layoutType == LayoutType.LIST) {
+            1
+        } else {
+            AdaptiveLayout.contentColumns(density.fontScale, maxWidth.value)
+        }
         LazyVerticalGrid(
-            columns = columns,
+            columns = GridCells.Fixed(gridColumns),
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(
                 key = "catalog_header",
