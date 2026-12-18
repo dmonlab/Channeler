@@ -26,9 +26,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.dmonlab.channeler.ui.components.ChannelerTonalButton
+import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.data.auth.CaptchaRequest
 import com.dmonlab.channeler.data.auth.CaptchaToken
 import kotlinx.coroutines.delay
@@ -263,7 +265,7 @@ fun CaptchaDialog(
         ) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.extraLarge,
+                shape = ExpressiveShapes.dialog,
                 tonalElevation = 6.dp,
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -316,7 +318,7 @@ fun CaptchaDialog(
                                     color = MaterialTheme.colorScheme.error,
                                 )
                                 Spacer(modifier = Modifier.height(12.dp))
-                                OutlinedButton(onClick = ::reloadCaptcha) {
+                                ChannelerTonalButton(onClick = ::reloadCaptcha) {
                                     Text("Try again")
                                 }
                             }
@@ -350,6 +352,13 @@ fun CaptchaDialog(
                         Button(
                             onClick = ::useCaptchaFromPage,
                             enabled = !isLoading && loadError == null,
+                            shape = ExpressiveShapes.pill,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                            ),
                         ) {
                             Text("Use Captcha")
                         }

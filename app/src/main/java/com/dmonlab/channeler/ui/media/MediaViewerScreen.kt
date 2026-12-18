@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -70,7 +71,6 @@ import com.dmonlab.channeler.ui.theme.FrostedSurface
 import com.dmonlab.channeler.ui.theme.LocalAppSettings
 import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
-import com.dmonlab.channeler.ui.theme.ambientAccentBorder
 
 /**
  * Full-screen, immersive image/WebM viewer.
@@ -285,10 +285,10 @@ private fun MediaViewerTopBar(
     ).joinToString(" · ")
     val styles = LocalAppTextStyles.current
     val scheme = MaterialTheme.colorScheme
-    val shape = ExpressiveShapes.floatingBar
     val viewerInsets = mediaViewerSafeInsets()
+    val status = singleState?.status
 
-    val statusText = when (singleState?.status) {
+    val statusText = when (status) {
         SingleDownloadStatus.IN_PROGRESS -> singleState.progress?.let { progress ->
             stringResource(
                 R.string.media_download_progress_percent,
@@ -301,19 +301,32 @@ private fun MediaViewerTopBar(
         SingleDownloadStatus.SKIPPED -> stringResource(R.string.media_download_skipped_short)
         null -> null
     }
-    val statusColor = when (singleState?.status) {
-        SingleDownloadStatus.FAILED -> Color(0xFFFF8A80)
-        SingleDownloadStatus.SUCCESS -> Color(0xFF8CE99A)
-        else -> Color.White
+    val statusColor = when (status) {
+        SingleDownloadStatus.FAILED -> scheme.error
+        SingleDownloadStatus.SUCCESS -> scheme.secondary
+        else -> scheme.onSurfaceVariant
     }
-
-    val saveEnabled = singleState?.status != SingleDownloadStatus.IN_PROGRESS &&
-        singleState?.status != SingleDownloadStatus.SUCCESS
-    val saveLabel = when (singleState?.status) {
+    val saveEnabled = status != SingleDownloadStatus.IN_PROGRESS &&
+        status != SingleDownloadStatus.SUCCESS
+    val saveLabel = when (status) {
         SingleDownloadStatus.SUCCESS -> stringResource(R.string.media_download_saved_short)
         else -> stringResource(R.string.media_download_button)
     }
-    val showInfoStatus = statusText != null && singleState?.status != SingleDownloadStatus.SUCCESS
+    val saveContainerColor = when (status) {
+        SingleDownloadStatus.SUCCESS -> scheme.secondaryContainer
+        SingleDownloadStatus.FAILED -> scheme.errorContainer
+        else -> if (saveEnabled) scheme.primary else scheme.surfaceVariant
+    }
+    val saveContentColor = when (status) {
+        SingleDownloadStatus.SUCCESS -> scheme.onSecondaryContainer
+        SingleDownloadStatus.FAILED -> scheme.onErrorContainer
+        else -> if (saveEnabled) {
+            scheme.onPrimary
+        } else {
+            scheme.onSurface.copy(alpha = 0.38f)
+        }
+    }
+    val showInfoStatus = statusText != null && status != SingleDownloadStatus.SUCCESS
 
     Box(
         modifier = modifier
@@ -325,14 +338,10 @@ private fun MediaViewerTopBar(
     ) {
         FrostedSurface(
             modifier = Modifier.fillMaxWidth(),
-            shape = shape,
-            containerColor = MediaViewerLayout.OverlayContainerColor,
-            contentColor = Color.White,
-            borderColor = MediaViewerLayout.OverlayBorderColor,
-            accentBorder = true,
-            accentWidth = 1.dp,
-            accentIntensity = 0.6f,
-            accentColors = listOf(Color.White, scheme.primary, scheme.tertiary),
+            shape = ExpressiveShapes.cardLarge,
+            containerColor = scheme.surfaceContainerHigh,
+            contentColor = scheme.onSurface,
+            borderColor = null,
         ) {
             Row(
                 modifier = Modifier
@@ -345,7 +354,7 @@ private fun MediaViewerTopBar(
                     Icon(
                         imageVector = Icons.Filled.Close,
                         contentDescription = stringResource(R.string.media_viewer_close),
-                        tint = Color.White,
+                        tint = scheme.onSurface,
                     )
                 }
                 Column(
@@ -356,14 +365,15 @@ private fun MediaViewerTopBar(
                     Text(
                         text = item.fileName,
                         style = MaterialTheme.typography.titleSmall,
-                        color = Color.White,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        color = scheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = metaLine,
                         style = styles.metadata,
-                        color = Color.White,
+                        color = scheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -380,8 +390,10 @@ private fun MediaViewerTopBar(
                 MediaViewerActionPill(
                     onClick = onSave,
                     enabled = saveEnabled,
+                    containerColor = saveContainerColor,
+                    contentColor = saveContentColor,
                 ) {
-                    when (singleState?.status) {
+                    when (status) {
                         SingleDownloadStatus.IN_PROGRESS -> {
                             val progress = singleState.progress
                             if (progress != null) {
@@ -389,13 +401,13 @@ private fun MediaViewerTopBar(
                                     progress = { progress },
                                     modifier = Modifier.size(16.dp),
                                     strokeWidth = 2.dp,
-                                    color = Color.White,
+                                    color = saveContentColor,
                                 )
                             } else {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
                                     strokeWidth = 2.dp,
-                                    color = Color.White,
+                                    color = saveContentColor,
                                 )
                             }
                         }
@@ -403,25 +415,21 @@ private fun MediaViewerTopBar(
                         SingleDownloadStatus.SUCCESS -> Icon(
                             imageVector = Icons.Filled.Check,
                             contentDescription = null,
-                            tint = Color(0xFF8CE99A),
+                            tint = saveContentColor,
                             modifier = Modifier.size(18.dp),
                         )
 
                         else -> Icon(
                             imageVector = MediaIcons.Download,
                             contentDescription = null,
-                            tint = if (singleState?.status == SingleDownloadStatus.FAILED) {
-                                Color(0xFFFF8A80)
-                            } else {
-                                Color.White
-                            },
+                            tint = saveContentColor,
                             modifier = Modifier.size(18.dp),
                         )
                     }
                     Text(
                         text = saveLabel,
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color.White,
+                        color = saveContentColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -431,39 +439,27 @@ private fun MediaViewerTopBar(
     }
 }
 
-/** Solid opaque pill used for primary media actions (Save/Download). */
+/** Tonal pill used for primary media actions (Save/Download). */
 @Composable
 private fun MediaViewerActionPill(
     onClick: () -> Unit,
     enabled: Boolean,
+    containerColor: Color,
+    contentColor: Color,
     modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
     val shape = ExpressiveShapes.pill
-    val scheme = MaterialTheme.colorScheme
     Box(
         modifier = modifier
+            .heightIn(min = 48.dp)
             .clip(shape)
-            .background(
-                if (enabled) {
-                    MediaViewerLayout.OverlayPillColor
-                } else {
-                    MediaViewerLayout.OverlayPillDisabledColor
-                },
-            )
-            .clickable(enabled = enabled, onClick = onClick)
-            .ambientAccentBorder(
-                shape = shape,
-                active = enabled,
-                width = 1.dp,
-                intensity = 0.65f,
-                inactiveColor = MediaViewerLayout.OverlayBorderColor,
-                accentColors = listOf(Color.White, scheme.primary, scheme.tertiary),
-            ),
+            .background(containerColor)
+            .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             content = content,

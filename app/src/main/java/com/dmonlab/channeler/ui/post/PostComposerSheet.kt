@@ -9,7 +9,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,14 +25,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -58,6 +56,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.auth.PassAuthState
+import com.dmonlab.channeler.ui.components.ChannelerTonalButton
+import com.dmonlab.channeler.ui.components.TonalTextField
 import com.dmonlab.channeler.ui.components.formatFileSize
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
@@ -120,7 +120,7 @@ fun PostComposerSheet(
             AuthModeChip(authState = state.authState)
 
             if (state.isNewThread) {
-                OutlinedTextField(
+                TonalTextField(
                     value = state.subject,
                     onValueChange = viewModel::onSubjectChange,
                     modifier = Modifier.fillMaxWidth(),
@@ -149,7 +149,7 @@ fun PostComposerSheet(
                 enter = fadeIn(motion.fade()),
                 exit = fadeOut(motion.fade()),
             ) {
-                OutlinedTextField(
+                TonalTextField(
                     value = state.name,
                     onValueChange = viewModel::onNameChange,
                     modifier = Modifier.fillMaxWidth(),
@@ -159,7 +159,7 @@ fun PostComposerSheet(
                 )
             }
 
-            OutlinedTextField(
+            TonalTextField(
                 value = state.comment,
                 onValueChange = viewModel::onCommentChange,
                 modifier = Modifier.fillMaxWidth(),
@@ -196,6 +196,7 @@ fun PostComposerSheet(
                 TextButton(
                     onClick = onDismiss,
                     enabled = !state.isSubmitting,
+                    shape = ExpressiveShapes.pill,
                 ) {
                     Text(stringResource(R.string.composer_cancel))
                 }
@@ -216,6 +217,13 @@ fun PostComposerSheet(
                         }
                     },
                     enabled = state.canSubmit,
+                    shape = ExpressiveShapes.pill,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                    ),
                 ) {
                     if (state.isSubmitting) {
                         CircularProgressIndicator(
@@ -343,7 +351,7 @@ private fun AttachmentSection(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(
+        ChannelerTonalButton(
             onClick = {
                 picker.launch(
                     PickVisualMediaRequest(
@@ -358,7 +366,6 @@ private fun AttachmentSection(
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
             )
-            Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.composer_attach))
         }
 
@@ -366,9 +373,9 @@ private fun AttachmentSection(
         if (attachment != null) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = ExpressiveShapes.card,
+                shape = ExpressiveShapes.cardSmall,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                border = null,
             ) {
                 Row(
                     modifier = Modifier

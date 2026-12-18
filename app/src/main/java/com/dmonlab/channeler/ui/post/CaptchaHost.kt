@@ -31,9 +31,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import com.dmonlab.channeler.ui.components.ChannelerTonalButton
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import androidx.compose.ui.text.font.FontWeight
@@ -300,7 +301,7 @@ private fun CaptchaSessionHost(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.45f))
+                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f))
                     .clickable(
                         interactionSource = interactionSource,
                         indication = null,
@@ -427,7 +428,7 @@ private fun CaptchaSessionHost(
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             )
                             Spacer(modifier = Modifier.height(10.dp))
-                            OutlinedButton(onClick = ::reloadPage) {
+                            ChannelerTonalButton(onClick = ::reloadPage) {
                                 Text(stringResource(R.string.captcha_try_again))
                             }
                         }
@@ -450,6 +451,11 @@ private fun CaptchaSessionHost(
                 Button(
                     onClick = coordinator::minimize,
                     modifier = Modifier.fillMaxWidth(),
+                    shape = ExpressiveShapes.pill,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                 ) {
                     Text(stringResource(R.string.captcha_wait_in_background))
                 }
@@ -470,6 +476,13 @@ private fun CaptchaSessionHost(
                     onClick = ::useCaptchaFromPage,
                     enabled = !isLoading && loadError == null,
                     modifier = Modifier.fillMaxWidth(),
+                    shape = ExpressiveShapes.pill,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                    ),
                 ) {
                     Text(stringResource(R.string.captcha_use))
                 }

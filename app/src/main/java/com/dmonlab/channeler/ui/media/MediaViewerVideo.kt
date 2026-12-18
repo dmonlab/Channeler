@@ -483,18 +483,14 @@ private fun VideoPlayerContent(
                     animationSpec = motion.emphasized(),
                 ),
             ) {
-                val barShape = ExpressiveShapes.floatingBar
+                val barShape = ExpressiveShapes.cardLarge
                 val scheme = MaterialTheme.colorScheme
                 FrostedSurface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = barShape,
-                    containerColor = MediaViewerLayout.OverlayContainerColor,
-                    contentColor = Color.White,
-                    borderColor = MediaViewerLayout.OverlayBorderColor,
-                    accentBorder = true,
-                    accentWidth = 1.dp,
-                    accentIntensity = 0.6f,
-                    accentColors = listOf(Color.White, scheme.primary, scheme.tertiary),
+                    containerColor = scheme.surfaceContainerHigh,
+                    contentColor = scheme.onSurface,
+                    borderColor = null,
                 ) {
                     Column(
                         modifier = Modifier
@@ -539,14 +535,14 @@ private fun VideoPlayerContent(
                                             R.string.media_viewer_play
                                         },
                                     ),
-                                    tint = Color.White,
+                                    tint = scheme.onSurface,
                                 )
                             }
                             Text(
                                 text = "${formatDuration(displayedPosition)} / " +
                                     formatDuration(durationMs),
                                 style = styles.metadata,
-                                color = Color.White,
+                                color = scheme.onSurface,
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
@@ -566,7 +562,7 @@ private fun VideoPlayerContent(
                                             R.string.media_viewer_mute
                                         },
                                     ),
-                                    tint = Color.White,
+                                    tint = scheme.onSurface,
                                 )
                             }
                         }
@@ -590,12 +586,12 @@ private fun VideoPlayerContent(
                             valueRange = 0f..durationMs.coerceAtLeast(1L).toFloat(),
                             enabled = durationMs > 0L,
                             colors = SliderDefaults.colors(
-                                thumbColor = Color.White,
-                                activeTrackColor = Color.White,
-                                inactiveTrackColor = MediaViewerLayout.SliderInactiveTrackColor,
-                                disabledThumbColor = MediaViewerLayout.SliderDisabledThumbColor,
-                                disabledActiveTrackColor = MediaViewerLayout.SliderDisabledActiveTrackColor,
-                                disabledInactiveTrackColor = MediaViewerLayout.SliderDisabledInactiveTrackColor,
+                                thumbColor = scheme.primary,
+                                activeTrackColor = scheme.primary,
+                                inactiveTrackColor = scheme.surfaceContainerHighest,
+                                disabledThumbColor = scheme.onSurface.copy(alpha = 0.38f),
+                                disabledActiveTrackColor = scheme.primary.copy(alpha = 0.38f),
+                                disabledInactiveTrackColor = scheme.surfaceContainerHighest.copy(alpha = 0.6f),
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()

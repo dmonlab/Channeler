@@ -34,8 +34,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -63,8 +61,10 @@ import com.dmonlab.channeler.data.filter.FilterRule
 import com.dmonlab.channeler.data.filter.FilterRuleValidator
 import com.dmonlab.channeler.data.filter.FilterValidationError
 import com.dmonlab.channeler.ui.components.BadgeChip
+import com.dmonlab.channeler.ui.components.ChannelerTonalButton
 import com.dmonlab.channeler.ui.components.EmptyState
 import com.dmonlab.channeler.ui.components.SkeletonCard
+import com.dmonlab.channeler.ui.components.TonalTextField
 import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.ExpressiveSwitch
@@ -470,7 +470,7 @@ private fun FilterEditorDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedTextField(
+                TonalTextField(
                     value = editor.name,
                     onValueChange = onNameChange,
                     modifier = Modifier.fillMaxWidth(),
@@ -501,7 +501,7 @@ private fun FilterEditorDialog(
                     )
                 }
 
-                OutlinedTextField(
+                TonalTextField(
                     value = editor.pattern,
                     onValueChange = onPatternChange,
                     modifier = Modifier.fillMaxWidth(),
@@ -585,7 +585,7 @@ private fun FilterEditorDialog(
                 }
 
                 if (!editor.allBoards) {
-                    OutlinedTextField(
+                    TonalTextField(
                         value = editor.boardCodesInput,
                         onValueChange = onBoardCodesChange,
                         modifier = Modifier.fillMaxWidth(),
@@ -646,11 +646,9 @@ private fun FilterFieldDropdown(
         )
         Spacer(Modifier.height(4.dp))
         Box {
-            OutlinedButton(
+            ChannelerTonalButton(
                 onClick = { expanded = true },
                 modifier = Modifier.fillMaxWidth(),
-                shape = ExpressiveShapes.pill,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             ) {
                 Text(
                     text = selectedLabel,

@@ -52,6 +52,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -76,6 +78,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -1136,5 +1139,98 @@ fun ContentTileGrid(
                 }
             }
         }
+    }
+}
+
+
+/** Filled tonal text field: borderless container with the active theme roles. */
+@Composable
+fun TonalTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    label: @Composable (() -> Unit)? = null,
+    placeholder: @Composable (() -> Unit)? = null,
+    singleLine: Boolean = false,
+    minLines: Int = 1,
+    maxLines: Int = Int.MAX_VALUE,
+    isError: Boolean = false,
+    supportingText: @Composable (() -> Unit)? = null,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    shape: androidx.compose.ui.graphics.Shape = if (singleLine) {
+        ExpressiveShapes.pill
+    } else {
+        ExpressiveShapes.cardSmall
+    },
+) {
+    val scheme = MaterialTheme.colorScheme
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        enabled = enabled,
+        label = label,
+        placeholder = placeholder,
+        supportingText = supportingText,
+        isError = isError,
+        visualTransformation = visualTransformation,
+        keyboardOptions = keyboardOptions,
+        singleLine = singleLine,
+        minLines = minLines,
+        maxLines = if (singleLine) 1 else maxLines,
+        shape = shape,
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = scheme.surfaceContainerHigh,
+            unfocusedContainerColor = scheme.surfaceContainerHigh,
+            disabledContainerColor = scheme.surfaceContainer,
+            errorContainerColor = scheme.errorContainer,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            disabledIndicatorColor = Color.Transparent,
+            errorIndicatorColor = Color.Transparent,
+            cursorColor = scheme.primary,
+            focusedTextColor = scheme.onSurface,
+            unfocusedTextColor = scheme.onSurface,
+            disabledTextColor = scheme.onSurface.copy(alpha = 0.38f),
+            focusedLabelColor = scheme.onSurfaceVariant,
+            unfocusedLabelColor = scheme.onSurfaceVariant,
+            disabledLabelColor = scheme.onSurface.copy(alpha = 0.38f),
+            errorLabelColor = scheme.error,
+            focusedPlaceholderColor = scheme.onSurfaceVariant,
+            unfocusedPlaceholderColor = scheme.onSurfaceVariant,
+            errorPlaceholderColor = scheme.onSurfaceVariant,
+            focusedSupportingTextColor = scheme.onSurfaceVariant,
+            unfocusedSupportingTextColor = scheme.onSurfaceVariant,
+            errorSupportingTextColor = scheme.error,
+        ),
+    )
+}
+
+/** Borderless tonal pill button used for secondary sheet/dialog actions. */
+@Composable
+fun ChannelerTonalButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.heightIn(min = ChannelerSpacing.minTouchTarget),
+        shape = ExpressiveShapes.pill,
+        color = if (enabled) scheme.surfaceContainerHigh else scheme.surfaceVariant,
+        contentColor = if (enabled) scheme.onSurface else scheme.onSurface.copy(alpha = 0.38f),
+        tonalElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = ChannelerSpacing.md, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs),
+            content = content,
+        )
     }
 }

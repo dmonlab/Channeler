@@ -1,6 +1,5 @@
 package com.dmonlab.channeler.ui.media
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -67,11 +66,6 @@ fun ThreadMediaDownloadBar(
         hasFailures -> scheme.onErrorContainer
         else -> scheme.onSurface
     }
-    val borderColor = when {
-        isRunning -> scheme.secondary
-        hasFailures -> scheme.error
-        else -> scheme.outlineVariant
-    }
     val label = when {
         isRunning -> stringResource(
             R.string.thread_download_all_progress,
@@ -100,7 +94,7 @@ fun ThreadMediaDownloadBar(
         shape = ExpressiveShapes.pill,
         color = containerColor,
         contentColor = contentColor,
-        border = BorderStroke(1.dp, borderColor),
+        border = null,
         tonalElevation = 0.dp,
     ) {
         Row(

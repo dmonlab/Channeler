@@ -3,6 +3,8 @@ package com.dmonlab.channeler.ui.watch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,8 +19,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -26,8 +29,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
@@ -58,6 +59,10 @@ import com.dmonlab.channeler.data.watch.WatchStatus
 import com.dmonlab.channeler.data.watch.WatchedThread
 import com.dmonlab.channeler.ui.archives.ArchivesRoute
 import com.dmonlab.channeler.ui.components.ChannelerFilterChip
+import com.dmonlab.channeler.ui.components.EmptyState
+import com.dmonlab.channeler.ui.components.SignaturePill
+import com.dmonlab.channeler.ui.components.SignaturePillStyle
+import com.dmonlab.channeler.ui.components.TonalTextField
 import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
 import com.dmonlab.channeler.ui.components.ExpressiveFilterChip
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
@@ -168,6 +173,7 @@ fun ArchiveHubRoute(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WatcherTab(
     uiState: WatcherUiState,
@@ -189,47 +195,35 @@ private fun WatcherTab(
         return
     }
     Column(modifier = modifier.fillMaxSize()) {
-        Row(
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Button(onClick = onAdd) { Text(stringResource(R.string.watcher_add)) }
-            OutlinedButton(
+            SignaturePill(
+                text = stringResource(R.string.watcher_add),
+                onClick = onAdd,
+                style = SignaturePillStyle.SOLID,
+            )
+            SignaturePill(
+                text = if (uiState.isCheckingAll) {
+                    stringResource(R.string.watcher_syncing)
+                } else {
+                    stringResource(R.string.watcher_check_all)
+                },
                 onClick = onCheckAll,
                 enabled = !uiState.isCheckingAll && uiState.threads.any { !it.isEnded },
-            ) {
-                Text(
-                    if (uiState.isCheckingAll) {
-                        stringResource(R.string.watcher_syncing)
-                    } else {
-                        stringResource(R.string.watcher_check_all)
-                    },
-                )
-            }
+                style = SignaturePillStyle.TONAL,
+            )
         }
         if (uiState.threads.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.watcher_empty_title),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        stringResource(R.string.watcher_empty_message),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            }
+            EmptyState(
+                icon = Icons.Filled.Notifications,
+                title = stringResource(R.string.watcher_empty_title),
+                message = stringResource(R.string.watcher_empty_message),
+            )
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -511,22 +505,11 @@ private fun InboxTab(
             }
         }
         if (uiState.inbox.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.inbox_empty_title),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        stringResource(R.string.inbox_empty_message),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            }
+            EmptyState(
+                icon = Icons.Filled.Email,
+                title = stringResource(R.string.inbox_empty_title),
+                message = stringResource(R.string.inbox_empty_message),
+            )
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -617,7 +600,7 @@ private fun AddWatchDialog(
         title = { Text(stringResource(R.string.watcher_add_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
+                TonalTextField(
                     value = input,
                     onValueChange = { input = it },
                     modifier = Modifier.fillMaxWidth(),

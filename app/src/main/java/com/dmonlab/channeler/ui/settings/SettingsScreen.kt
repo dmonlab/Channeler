@@ -48,7 +48,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHost
@@ -94,6 +93,7 @@ import com.dmonlab.channeler.ui.components.ExpressiveSectionCard
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.ExpressiveSwitch
 import com.dmonlab.channeler.ui.components.PillSegmentedSelector
+import com.dmonlab.channeler.ui.components.TonalTextField
 import com.dmonlab.channeler.ui.components.formatDateTime
 import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
@@ -946,7 +946,7 @@ private fun PassAccountSection(
                 Text(stringResource(R.string.settings_pass_sign_out))
             }
         } else {
-            OutlinedTextField(
+            TonalTextField(
                 value = token,
                 onValueChange = { token = it },
                 modifier = Modifier.fillMaxWidth(),
@@ -954,7 +954,7 @@ private fun PassAccountSection(
                 singleLine = true,
                 label = { Text(stringResource(R.string.settings_pass_token_label)) },
             )
-            OutlinedTextField(
+            TonalTextField(
                 value = pin,
                 onValueChange = { pin = it },
                 modifier = Modifier.fillMaxWidth(),
@@ -1190,7 +1190,7 @@ private fun DownloadFolderSection(
             }
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        TonalTextField(
             value = settings.downloadSubfolder,
             onValueChange = onSubfolderChange,
             modifier = Modifier
@@ -1243,7 +1243,7 @@ private fun BoardCategoriesDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    OutlinedTextField(
+                    TonalTextField(
                         value = newCategoryName,
                         onValueChange = { value ->
                             newCategoryName = value.take(AppSettings.MAX_BOARD_CATEGORY_NAME_LENGTH)
