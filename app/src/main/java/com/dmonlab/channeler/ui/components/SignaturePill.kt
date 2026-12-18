@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -88,6 +89,11 @@ fun SignaturePill(
         label = "signaturePillPressScale",
     )
 
+    val forceFallbackRenderer = LocalForceFallbackRenderer.current
+    val shaderEligible = SignatureShimmerRendererPolicy.shouldUseShader(
+        sdkInt = Build.VERSION.SDK_INT,
+        forceFallback = forceFallbackRenderer,
+    )
     val shape = RoundedCornerShape(percent = 50)
     val isShimmerStyle = style != SignaturePillStyle.TONAL && enabled
     val animateShimmer = isShimmerStyle && !reducedMotion && motion.enabled
@@ -127,12 +133,16 @@ fun SignaturePill(
     }
     val badgeSize = if (compact) 24.dp else 32.dp
     val visualMinHeight = if (compact) 36.dp else 44.dp
-    val cellDp = if (compact) 6f else 7f
+    val cellDp = if (compact) {
+        SignatureShimmerSpec.CELL_DP_COMPACT
+    } else {
+        SignatureShimmerSpec.CELL_DP_DEFAULT
+    }
     val cellPx = with(density) { cellDp.dp.toPx() }
-    val edgeBandPx = cellPx
-    val featherPx = with(density) { 1.5.dp.toPx() }
-    val labelPadPx = with(density) { 4.dp.toPx() }
-    val labelFeatherPx = with(density) { 8.dp.toPx() }
+    val edgeBandPx = cellPx * SignatureShimmerSpec.EDGE_BAND_CELLS
+    val featherPx = with(density) { SignatureShimmerSpec.EDGE_FEATHER_DP.dp.toPx() }
+    val labelPadPx = with(density) { SignatureShimmerSpec.LABEL_PAD_DP.dp.toPx() }
+    val labelFeatherPx = with(density) { SignatureShimmerSpec.LABEL_FEATHER_DP.dp.toPx() }
 
     var pillBounds by remember { mutableStateOf<Rect?>(null) }
     var labelBounds by remember { mutableStateOf<Rect?>(null) }
@@ -187,18 +197,35 @@ fun SignaturePill(
                             )
                         }
                     }
-                    drawPillFillAndShimmer(
-                        stops = fillStops,
-                        phaseSeconds = phase.floatValue,
+                    val phaseSeconds = if (animateShimmer) phase.floatValue else 0f
+                    val shaderDrew = shaderEligible && drawWithAgslIfAvailable(
+                        canvas = drawContext.canvas.nativeCanvas,
+                        width = size.width,
+                        height = size.height,
                         cellPx = cellPx,
                         edgeBandPx = edgeBandPx,
                         featherPx = featherPx,
                         labelRect = labelRect,
                         labelPadPx = labelPadPx,
                         labelFeatherPx = labelFeatherPx,
-                        animated = animateShimmer,
-                        topGloss = palette.topGloss,
+                        phaseSeconds = phaseSeconds,
+                        stops = fillStops,
+                        topGlossAlpha = palette.topGloss?.alpha ?: 0f,
                     )
+                    if (!shaderDrew) {
+                        drawPillFillAndShimmer(
+                            stops = fillStops,
+                            phaseSeconds = phaseSeconds,
+                            cellPx = cellPx,
+                            edgeBandPx = edgeBandPx,
+                            featherPx = featherPx,
+                            labelRect = labelRect,
+                            labelPadPx = labelPadPx,
+                            labelFeatherPx = labelFeatherPx,
+                            animated = animateShimmer,
+                            topGloss = palette.topGloss,
+                        )
+                    }
                 }
             } else {
                 Box(
@@ -244,6 +271,38 @@ fun SignaturePill(
     }
 }
 
+@Suppress("NewApi")
+private fun drawWithAgslIfAvailable(
+    canvas: android.graphics.Canvas,
+    width: Float,
+    height: Float,
+    cellPx: Float,
+    edgeBandPx: Float,
+    featherPx: Float,
+    labelRect: Rect?,
+    labelPadPx: Float,
+    labelFeatherPx: Float,
+    phaseSeconds: Float,
+    stops: List<Color>,
+    topGlossAlpha: Float,
+): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+    return AgslShimmerRenderer.draw(
+        canvas = canvas,
+        width = width,
+        height = height,
+        cellPx = cellPx,
+        edgeBandPx = edgeBandPx,
+        featherPx = featherPx,
+        labelRect = labelRect,
+        labelPadPx = labelPadPx,
+        labelFeatherPx = labelFeatherPx,
+        phaseSeconds = phaseSeconds,
+        stops = stops,
+        topGlossAlpha = topGlossAlpha,
+    )
+}
+
 private fun android.view.View.performConfirmHaptic() {
     val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         HapticFeedbackConstants.CONFIRM
@@ -277,16 +336,36 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPillFillAndShim
         )
     }
     clipPath(rectPath) {
-        // Base fill gradient across the pill.
-        drawRect(
-            brush = Brush.horizontalGradient(
-                colors = stops,
-                startX = 0f,
-                endX = w,
-            ),
-            topLeft = Offset.Zero,
-            size = Size(w, h),
-        )
+        // Two-zone edge alpha fill: accumulate concentric rounded layers with the same
+        // opacity curve as the AGSL renderer (0 -> 0.55 over 1.5dp -> 1.0 by 7/6dp).
+        val fillLayers = 14
+        var cumulativeAlpha = 0f
+        for (layer in 0 until fillLayers) {
+            val inset = edgeBandPx * layer / (fillLayers - 1).toFloat()
+            val targetAlpha = shimmerEdgeAlpha(inset, featherPx, edgeBandPx)
+            if (cumulativeAlpha >= 0.9999f) break
+            val stepAlpha = ((targetAlpha - cumulativeAlpha) / (1f - cumulativeAlpha))
+                .coerceIn(0f, 1f)
+            if (stepAlpha <= 0.0001f) continue
+            val layerStops = stops.map { it.copy(alpha = it.alpha * stepAlpha) }
+            val layerWidth = (w - inset * 2f).coerceAtLeast(1f)
+            val layerHeight = (h - inset * 2f).coerceAtLeast(1f)
+            val layerRadius = (r - inset).coerceAtLeast(0f)
+            drawRoundRect(
+                brush = Brush.horizontalGradient(
+                    colors = layerStops,
+                    startX = 0f,
+                    endX = w.coerceAtLeast(1f),
+                ),
+                topLeft = Offset(inset, inset),
+                size = Size(layerWidth, layerHeight),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(
+                    layerRadius,
+                    layerRadius,
+                ),
+            )
+            cumulativeAlpha += stepAlpha * (1f - cumulativeAlpha)
+        }
 
         // 45-degree rotated lattice of upright concave four-point stars.
         val cell = cellPx.coerceAtLeast(1f)
@@ -296,9 +375,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPillFillAndShim
         val halfDiag = (w + h) / cell + 2f
         val range = (halfDiag / 2f).toInt().coerceAtMost(90)
         val displayPhase = if (animated) phaseSeconds else 0f
-        val flowPhase = displayPhase * 1.18f
-        val ambientSpeed = 0.75f
-        val warpAmount = 0.13f * cell
+        val flowPhase = displayPhase * SignatureShimmerSpec.WARP_PHASE_MULTIPLIER
+        val ambientSpeed = SignatureShimmerSpec.AMBIENT_SPEED
+        val warpAmount = SignatureShimmerSpec.WARP_CELLS * cell
 
         for (i in -range..range) {
             for (j in -range..range) {
@@ -324,22 +403,22 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPillFillAndShim
                 // Two-zone rounded-pill edge: 0 at boundary -> 0.55 across 1.5dp -> 1 by band.
                 val edgeDist = distanceInsidePill(x, y, w, h, r)
                 if (edgeDist <= 0f) continue
-                val edgeOpacity = when {
-                    edgeDist < featherPx -> 0.55f * (edgeDist / featherPx)
-                    edgeDist < edgeBandPx -> 0.55f + 0.45f * ((edgeDist - featherPx) / (edgeBandPx - featherPx).coerceAtLeast(0.01f))
-                    else -> 1f
-                }.coerceIn(0f, 1f)
+                val edgeOpacity = shimmerEdgeAlpha(edgeDist, featherPx, edgeBandPx)
 
                 // Whole-star label mask: energy -40%, max size -38% inside measured label rect.
                 val labelFactor = labelMaskFactor(x, y, labelRect, labelPadPx, labelFeatherPx)
-                val starEnergy = energy * (1f - 0.40f * labelFactor)
-                val maxSizeFactor = 1f - 0.38f * labelFactor
-                val tipRadius = (cell * (0.12f + 0.42f * starEnergy) * maxSizeFactor)
-                    .coerceAtMost(cell * 0.58f * maxSizeFactor)
+                val starEnergy = energy * (1f - SignatureShimmerSpec.LABEL_ENERGY_DROP * labelFactor)
+                val maxSizeFactor = 1f - SignatureShimmerSpec.LABEL_SIZE_DROP * labelFactor
+                val idleRange = SignatureShimmerSpec.STAR_IDLE_MAX - SignatureShimmerSpec.STAR_IDLE_MIN
+                val tipRadius = (
+                    cell * (SignatureShimmerSpec.STAR_IDLE_MIN + idleRange * starEnergy) * maxSizeFactor
+                    ).coerceAtMost(cell * SignatureShimmerSpec.STAR_CAP * maxSizeFactor)
                 val radiusFactor = (0.5f + 0.5f * edgeOpacity) * maxSizeFactor
                 val radius = (tipRadius * radiusFactor).coerceAtLeast(cell * 0.04f)
-                val alpha = (edgeOpacity * (0.28f + 0.62f * energy) * (1f - 0.25f * labelFactor))
-                    .coerceIn(0f, 1f)
+                val alpha = (
+                    edgeOpacity * (0.28f + 0.62f * energy) *
+                        (1f - SignatureShimmerSpec.LABEL_ALPHA_DROP * labelFactor)
+                    ).coerceIn(0f, 1f)
 
                 val starColor = pickStarColor(stops, x / w)
                 drawPath(
@@ -355,10 +434,10 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPillFillAndShim
                 brush = Brush.verticalGradient(
                     colors = listOf(topGloss, Color.Transparent),
                     startY = 0f,
-                    endY = h * 0.55f,
+                    endY = h * SignatureShimmerSpec.GLOSS_HEIGHT_FRACTION,
                 ),
                 topLeft = Offset.Zero,
-                size = Size(w, h * 0.55f),
+                size = Size(w, h * SignatureShimmerSpec.GLOSS_HEIGHT_FRACTION),
             )
         }
     }
@@ -410,14 +489,31 @@ private fun labelMaskFactor(
     return (1f - dist / featherPx).coerceIn(0f, 1f)
 }
 
-private fun fourPointStarPath(cx: Float, cy: Float, radius: Float): Path {
-    val waist = radius * 0.12f
-    return Path().apply {
+private fun shimmerEdgeAlpha(
+    edgeDist: Float,
+    featherPx: Float,
+    edgeBandPx: Float,
+): Float = when {
+    edgeDist <= 0f -> 0f
+    edgeDist < featherPx ->
+        SignatureShimmerSpec.EDGE_OUTER_ALPHA *
+            (edgeDist / featherPx.coerceAtLeast(0.001f))
+    edgeDist < edgeBandPx -> SignatureShimmerSpec.EDGE_OUTER_ALPHA +
+        (1f - SignatureShimmerSpec.EDGE_OUTER_ALPHA) *
+        ((edgeDist - featherPx) / (edgeBandPx - featherPx).coerceAtLeast(0.001f))
+    else -> 1f
+}.coerceIn(0f, 1f)
+
+/**
+ * Quadratic concave four-point star with control at the center; its diagonal waist lands
+ * at 0.25 radius, matching the AGSL astroid metric (sqrt(|x|/r) + sqrt(|y|/r) = 1).
+ */
+private fun fourPointStarPath(cx: Float, cy: Float, radius: Float): Path =
+    Path().apply {
         moveTo(cx, cy - radius)
-        quadraticBezierTo(cx + waist, cy - waist, cx + radius, cy)
-        quadraticBezierTo(cx + waist, cy + waist, cx, cy + radius)
-        quadraticBezierTo(cx - waist, cy + waist, cx - radius, cy)
-        quadraticBezierTo(cx - waist, cy - waist, cx, cy - radius)
+        quadraticBezierTo(cx, cy, cx + radius, cy)
+        quadraticBezierTo(cx, cy, cx, cy + radius)
+        quadraticBezierTo(cx, cy, cx - radius, cy)
+        quadraticBezierTo(cx, cy, cx, cy - radius)
         close()
     }
-}

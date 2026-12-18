@@ -372,6 +372,11 @@
     <string name="gallery_dynamic_on">Dynamic on</string>
     <string name="gallery_scale_normal">100% text</string>
     <string name="gallery_scale_200">200% text</string>
+    <string name="gallery_force_fallback">Force fallback</string>
+    <string name="gallery_renderer_shader">AGSL shader eligible (API 33+)</string>
+    <string name="gallery_renderer_fallback">Canvas fallback renderer</string>
+    <string name="gallery_stage_shader">AGSL RuntimeShader active · Canvas fallback available</string>
+    <string name="gallery_stage_fallback">Canvas fallback renderer active</string>
     <string name="gallery_section_sparkle">Sparkle badge &amp; glyph</string>
     <string name="gallery_section_pills">Signature pills</string>
     <string name="gallery_section_hero">Hero card</string>

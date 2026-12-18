@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
+import android.os.Build
 import androidx.compose.ui.unit.dp
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.settings.ThemeMode
@@ -62,6 +63,7 @@ fun ComponentGalleryScreen(
     var themeMode by remember { mutableStateOf(ThemeMode.SYSTEM) }
     var dynamic by remember { mutableStateOf(false) }
     var scale200 by remember { mutableStateOf(false) }
+    var forceFallback by remember { mutableStateOf(false) }
     val previewDensity = Density(
         density = baseDensity.density,
         fontScale = if (scale200) baseDensity.fontScale * 2f else baseDensity.fontScale,
@@ -122,6 +124,29 @@ fun ComponentGalleryScreen(
                         ),
                     )
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs)) {
+                    ChannelerFilterChip(
+                        selected = forceFallback,
+                        onClick = { forceFallback = !forceFallback },
+                        label = stringResource(R.string.gallery_force_fallback),
+                    )
+                    Text(
+                        text = stringResource(
+                            if (SignatureShimmerRendererPolicy.shouldUseShader(
+                                    Build.VERSION.SDK_INT,
+                                    forceFallback,
+                                )
+                            ) {
+                                R.string.gallery_renderer_shader
+                            } else {
+                                R.string.gallery_renderer_fallback
+                            },
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.CenterVertically),
+                    )
+                }
             }
         }
         item(key = "gallery_stage", contentType = "stage") {
@@ -131,7 +156,10 @@ fun ComponentGalleryScreen(
                 animationsEnabled = true,
                 animationSpeed = 1f,
             ) {
-                CompositionLocalProvider(LocalDensity provides previewDensity) {
+                CompositionLocalProvider(
+                    LocalForceFallbackRenderer provides forceFallback,
+                    LocalDensity provides previewDensity,
+                ) {
                     GalleryStage()
                 }
             }
@@ -269,13 +297,24 @@ private fun GalleryStage() {
                 onAction = {},
             )
         }
+        val forceFallback = LocalForceFallbackRenderer.current
+        val shaderActive = SignatureShimmerRendererPolicy.shouldUseShader(
+            Build.VERSION.SDK_INT,
+            forceFallback,
+        )
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs),
         ) {
             SparkleBadge(size = 24.dp)
             Text(
-                text = "Canvas fallback renderer active",
+                text = stringResource(
+                    if (shaderActive) {
+                        R.string.gallery_stage_shader
+                    } else {
+                        R.string.gallery_stage_fallback
+                    },
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
             )

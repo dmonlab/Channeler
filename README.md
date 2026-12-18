@@ -65,7 +65,7 @@ python3 scripts/check_fastlane_metadata.py
 
 ## Design system
 
-The UI follows the design specification in [`docs/design/`](docs/design/README.md): a calm surface canvas, a signature four-point sparkle motif and action pill, locked static Multicolor palette, explicit **Wallpaper colors** setting (off by default), adaptive category/content layouts, 48dp touch targets and 200% text reflow. Debug builds expose a **Component gallery** launcher under Settings → Developer for checking components at normal/200% text in light/dark and static/dynamic modes.
+The UI follows the design specification in [`docs/design/`](docs/design/README.md): a calm surface canvas, a signature four-point sparkle motif and action pill, locked static Multicolor palette, explicit **Wallpaper colors** setting (off by default), adaptive category/content layouts, 48dp touch targets and 200% text reflow. Enabled signature pills use an AGSL `RuntimeShader` renderer on Android 13+ with an animated Compose Canvas fallback on older APIs or shader failure. Debug builds expose a **Component gallery** launcher under Settings → Developer for checking components at normal/200% text in light/dark and static/dynamic modes, including a **Force fallback** renderer toggle.
 
 ## Project layout
 
