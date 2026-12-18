@@ -16,6 +16,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -38,15 +39,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -64,7 +69,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -87,16 +94,19 @@ import com.dmonlab.channeler.data.settings.StartupScreen
 import com.dmonlab.channeler.data.settings.ThemeMode
 import com.dmonlab.channeler.data.settings.ThemePalette
 import com.dmonlab.channeler.data.watch.WatchMode
+import com.dmonlab.channeler.ui.components.EmptyState
 import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
 import com.dmonlab.channeler.ui.components.ExpressiveFilterChip
 import com.dmonlab.channeler.ui.components.ExpressiveSectionCard
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.ExpressiveSwitch
 import com.dmonlab.channeler.ui.components.PillSegmentedSelector
+import com.dmonlab.channeler.ui.components.SearchPillBar
 import com.dmonlab.channeler.ui.components.TonalTextField
 import com.dmonlab.channeler.ui.components.formatDateTime
 import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
+import com.dmonlab.channeler.ui.theme.LocalSignaturePalette
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import com.dmonlab.channeler.ui.theme.staticColorSchemeFor
 import kotlin.math.roundToInt
@@ -108,6 +118,8 @@ private val MaxArchivedThreadOptions = listOf(25, 50, 100, 250, 0)
 fun SettingsRoute(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    section: SettingsSection? = null,
+    onOpenSection: (SettingsSection) -> Unit = {},
     onOpenFilters: () -> Unit = {},
     onOpenGallery: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory()),
@@ -117,6 +129,8 @@ fun SettingsRoute(
     BackHandler(onBack = onBack)
 
     SettingsScreen(
+        section = section,
+        onOpenSection = onOpenSection,
         uiState = uiState,
         onThemeModeChange = viewModel::setThemeMode,
         onThemePaletteChange = viewModel::setThemePalette,
@@ -166,6 +180,8 @@ fun SettingsRoute(
 
 @Composable
 fun SettingsScreen(
+    section: SettingsSection? = null,
+    onOpenSection: (SettingsSection) -> Unit = {},
     uiState: SettingsUiState,
     onThemeModeChange: (ThemeMode) -> Unit,
     onThemePaletteChange: (ThemePalette) -> Unit,
@@ -218,16 +234,7 @@ fun SettingsScreen(
     ) { }
     var showBoardsDialog by remember { mutableStateOf(false) }
     var showCategoriesDialog by remember { mutableStateOf(false) }
-    var appearanceExpanded by rememberSaveable { mutableStateOf(false) }
-    var typographyExpanded by rememberSaveable { mutableStateOf(false) }
-    var motionExpanded by rememberSaveable { mutableStateOf(false) }
-    var mediaExpanded by rememberSaveable { mutableStateOf(false) }
-    var passExpanded by rememberSaveable { mutableStateOf(false) }
-    var filtersExpanded by rememberSaveable { mutableStateOf(false) }
-    var boardsExpanded by rememberSaveable { mutableStateOf(false) }
-    var watcherExpanded by rememberSaveable { mutableStateOf(false) }
-    var downloadsExpanded by rememberSaveable { mutableStateOf(false) }
-    var developerExpanded by rememberSaveable { mutableStateOf(false) }
+    var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
 
     val treePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
@@ -256,529 +263,610 @@ fun SettingsScreen(
     }
 
     val chrome = LocalShellChromeInsets.current
+    val activeSection = section
     Box(modifier = modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                top = chrome.top + 8.dp,
-                bottom = chrome.scrollContentBottomPadding(40.dp),
-            ),
-        ) {
-            item(key = "section_appearance", contentType = "section_appearance") {
-                ExpressiveSectionCard(
-                    title = stringResource(R.string.settings_section_appearance_palette),
-                    icon = Icons.Filled.Star,
-                    expanded = appearanceExpanded,
-                    onExpandedChange = { appearanceExpanded = it },
-                ) {
-                    SegmentedField(
-                        label = stringResource(R.string.settings_theme_mode),
-                        options = ThemeMode.entries,
-                        selected = uiState.settings.themeMode,
-                        optionLabel = { mode -> stringResource(themeModeLabelRes(mode)) },
-                        onSelect = onThemeModeChange,
-                    )
-                    SettingsDivider()
-                    val dynamicSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_wallpaper_colors),
-                        subtitle = stringResource(
-                            if (dynamicSupported) {
-                                R.string.settings_wallpaper_colors_help
-                            } else {
-                                R.string.settings_wallpaper_colors_unsupported
-                            },
-                        ),
-                        checked = uiState.settings.themePalette == ThemePalette.DYNAMIC,
-                        enabled = dynamicSupported,
-                        onCheckedChange = { enabled ->
-                            onThemePaletteChange(
-                                if (enabled) ThemePalette.DYNAMIC else ThemePalette.MULTICOLOR,
-                            )
-                        },
-                    )
-                    SettingsDivider()
-                    SegmentedField(
-                        label = stringResource(R.string.settings_startup_screen),
-                        options = StartupScreen.entries,
-                        selected = uiState.settings.startupScreen,
-                        optionLabel = { screen ->
-                            stringResource(
-                                when (screen) {
-                                    StartupScreen.BOARDS -> R.string.settings_startup_boards
-                                    StartupScreen.PINNED -> R.string.settings_startup_pinned
-                                    StartupScreen.LAST_PAGE -> R.string.settings_startup_last_page
-                                },
-                            )
-                        },
-                        description = { screen ->
-                            stringResource(
-                                when (screen) {
-                                    StartupScreen.BOARDS ->
-                                        R.string.settings_startup_boards_help
-
-                                    StartupScreen.PINNED ->
-                                        R.string.settings_startup_pinned_help
-
-                                    StartupScreen.LAST_PAGE ->
-                                        R.string.settings_startup_last_page_help
-                                },
-                            )
-                        },
-                        onSelect = onStartupScreenChange,
-                    )
+        if (activeSection == null) {
+            val rootGroups = listOf(
+                listOf(
+                    SettingsSection.APPEARANCE,
+                    SettingsSection.DISPLAY_MOTION,
+                    SettingsSection.BOARDS_CONTENT,
+                    SettingsSection.MEDIA_POSTING,
+                ),
+                listOf(
+                    SettingsSection.DOWNLOADS_ARCHIVES,
+                    SettingsSection.THREAD_WATCHER,
+                    SettingsSection.DEVELOPER,
+                ),
+                listOf(SettingsSection.ABOUT),
+            )
+            val query = settingsSearchQuery.trim()
+            val filteredGroups = rootGroups
+                .map { group ->
+                    group.filter { entry ->
+                        query.isEmpty() ||
+                            context.getString(entry.titleRes).contains(query, ignoreCase = true) ||
+                            context.getString(entry.subtitleRes).contains(query, ignoreCase = true)
+                    }
                 }
-            }
+                .filter { it.isNotEmpty() }
 
-            item(key = "section_typography", contentType = "section_typography") {
-                ExpressiveSectionCard(
-                    title = stringResource(R.string.settings_section_typography_layout),
-                    icon = Icons.AutoMirrored.Filled.List,
-                    expanded = typographyExpanded,
-                    onExpandedChange = { typographyExpanded = it },
-                ) {
-                    SettingsSlider(
-                        title = stringResource(
-                            R.string.settings_font_size_value,
-                            (uiState.settings.fontSizeScale * 100).roundToInt(),
-                        ),
-                        value = uiState.settings.fontSizeScale,
-                        valueRange = AppSettings.MIN_FONT_SCALE..AppSettings.MAX_FONT_SCALE,
-                        steps = 12,
-                        onChange = { value ->
-                            onFontScaleChange((value * 20).roundToInt() / 20f)
-                        },
-                    )
-                    SettingsSlider(
-                        title = stringResource(
-                            R.string.settings_ui_scale_value,
-                            (uiState.settings.uiScale * 100).roundToInt(),
-                        ),
-                        value = uiState.settings.uiScale,
-                        valueRange = AppSettings.MIN_UI_SCALE..AppSettings.MAX_UI_SCALE,
-                        steps = 9,
-                        onChange = { value ->
-                            onUiScaleChange((value * 20).roundToInt() / 20f)
-                        },
-                    )
-                    SettingsDivider()
-                    SegmentedField(
-                        label = stringResource(R.string.settings_layout_type),
-                        options = LayoutType.entries,
-                        selected = uiState.settings.layoutType,
-                        optionLabel = { type ->
-                            stringResource(
-                                when (type) {
-                                    LayoutType.GRID -> R.string.settings_layout_grid
-                                    LayoutType.LIST -> R.string.settings_layout_list
-                                },
-                            )
-                        },
-                        onSelect = onLayoutTypeChange,
-                    )
-                }
-            }
-
-            item(key = "section_motion", contentType = "section_motion") {
-                ExpressiveSectionCard(
-                    title = stringResource(R.string.settings_section_motion_effects),
-                    icon = Icons.Filled.Refresh,
-                    expanded = motionExpanded,
-                    onExpandedChange = { motionExpanded = it },
-                ) {
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_animations_enable),
-                        subtitle = stringResource(R.string.settings_animations_help),
-                        checked = uiState.settings.animationsEnabled,
-                        onCheckedChange = onAnimationsEnabledChange,
-                    )
-                    SettingsDivider()
-                    SettingsSlider(
-                        title = stringResource(
-                            R.string.settings_animation_speed_value,
-                            uiState.settings.animationSpeed,
-                        ),
-                        value = uiState.settings.animationSpeed,
-                        valueRange = AppSettings.MIN_ANIMATION_SPEED..AppSettings.MAX_ANIMATION_SPEED,
-                        steps = 5,
-                        enabled = uiState.settings.animationsEnabled,
-                        onChange = { value ->
-                            onAnimationSpeedChange((value * 4).roundToInt() / 4f)
-                        },
-                    )
-                }
-            }
-
-            item(key = "section_media", contentType = "section_media") {
-                ExpressiveSectionCard(
-                    title = stringResource(R.string.settings_section_media_playback),
-                    icon = Icons.Filled.PlayArrow,
-                    expanded = mediaExpanded,
-                    onExpandedChange = { mediaExpanded = it },
-                ) {
-                    SegmentedField(
-                        label = stringResource(R.string.settings_video_audio),
-                        options = listOf(true, false),
-                        selected = uiState.settings.videoMutedByDefault,
-                        optionLabel = { muted ->
-                            stringResource(
-                                if (muted) {
-                                    R.string.settings_video_audio_muted
-                                } else {
-                                    R.string.settings_video_audio_unmuted
-                                },
-                            )
-                        },
-                        description = { muted ->
-                            if (muted) {
-                                stringResource(R.string.settings_video_audio_muted_help)
-                            } else {
-                                stringResource(R.string.settings_video_audio_unmuted_help)
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = chrome.top + 8.dp,
+                    bottom = chrome.scrollContentBottomPadding(32.dp),
+                ),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                item(key = "settings_search", contentType = "search") {
+                    SearchPillBar(
+                        value = settingsSearchQuery,
+                        onValueChange = { settingsSearchQuery = it },
+                        placeholder = stringResource(R.string.settings_search_placeholder),
+                        trailingIcon = {
+                            if (settingsSearchQuery.isNotEmpty()) {
+                                IconButton(onClick = { settingsSearchQuery = "" }) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Close,
+                                        contentDescription = stringResource(R.string.action_clear_search),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         },
-                        onSelect = onVideoMutedByDefaultChange,
                     )
                 }
-            }
-
-            item(key = "section_pass", contentType = "section_pass") {
-                ExpressiveSectionCard(
-                    title = stringResource(R.string.settings_section_pass),
-                    icon = Icons.Filled.Email,
-                    expanded = passExpanded,
-                    onExpandedChange = { passExpanded = it },
-                ) {
-                    PassAccountSection(
-                        authState = uiState.passAuthState,
-                        isBusy = uiState.isPassBusy,
-                        error = uiState.passError,
-                        onSignIn = onPassSignIn,
-                        onSignOut = onPassSignOut,
-                    )
-                }
-            }
-
-            item(key = "section_filters", contentType = "section_filters") {
-                ExpressiveSectionCard(
-                    title = stringResource(R.string.settings_section_filters),
-                    icon = Icons.AutoMirrored.Filled.List,
-                    expanded = filtersExpanded,
-                    onExpandedChange = { filtersExpanded = it },
-                ) {
-                    SettingsActionRow(
-                        title = stringResource(R.string.settings_filters_title),
-                        subtitle = stringResource(R.string.settings_filters_summary),
-                        actionLabel = stringResource(R.string.settings_filters_action),
-                        onAction = onOpenFilters,
-                    )
-                }
-            }
-
-            item(key = "section_boards", contentType = "section_boards") {
-                ExpressiveSectionCard(
-                    title = stringResource(R.string.settings_section_boards_nsfw),
-                    icon = Icons.Filled.Home,
-                    expanded = boardsExpanded,
-                    onExpandedChange = { boardsExpanded = it },
-                ) {
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_show_nsfw_toggle_on_home),
-                        subtitle = stringResource(R.string.settings_show_nsfw_toggle_on_home_help),
-                        checked = uiState.settings.showNsfwToggleOnHome,
-                        onCheckedChange = onShowNsfwToggleOnHomeChange,
-                    )
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_show_nsfw_boards),
-                        subtitle = stringResource(R.string.settings_show_nsfw_boards_help),
-                        checked = uiState.settings.showNsfwBoards,
-                        onCheckedChange = onShowNsfwBoardsChange,
-                    )
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_blur_nsfw_media_previews),
-                        subtitle = stringResource(R.string.settings_blur_nsfw_media_previews_help),
-                        checked = uiState.settings.blurNsfwMediaPreviews,
-                        onCheckedChange = onBlurNsfwMediaPreviewsChange,
-                    )
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_show_board_categories),
-                        subtitle = stringResource(R.string.settings_show_board_categories_help),
-                        checked = uiState.settings.boardCategoriesEnabled,
-                        onCheckedChange = onBoardCategoriesEnabledChange,
-                    )
-                    SettingsActionRow(
-                        title = stringResource(R.string.settings_board_categories),
-                        subtitle = stringResource(
-                            R.string.settings_board_categories_summary,
-                            uiState.effectiveBoardCategories.size,
-                            uiState.assignedBoardCategoryCount,
-                        ),
-                        actionLabel = stringResource(R.string.settings_board_categories_action),
-                        onAction = { showCategoriesDialog = true },
-                    )
-                    SettingsDivider()
-                    SettingsActionRow(
-                        title = stringResource(R.string.settings_manage_boards),
-                        subtitle = stringResource(
-                            R.string.settings_manage_boards_summary,
-                            uiState.visibleBoardCount,
-                            uiState.boards.size,
-                        ),
-                        actionLabel = stringResource(R.string.settings_manage_boards_action),
-                        onAction = { showBoardsDialog = true },
-                    )
-                }
-            }
-
-            item(key = "section_downloads_archive", contentType = "section_downloads_archive") {
-                ExpressiveSectionCard(
-                    title = stringResource(R.string.settings_section_downloads_archival),
-                    icon = Icons.Filled.DateRange,
-                    expanded = downloadsExpanded,
-                    onExpandedChange = { downloadsExpanded = it },
-                ) {
-                    DownloadFolderSection(
-                        settings = uiState.settings,
-                        onChooseFolder = { treePicker.launch(null) },
-                        onClearFolder = { onDownloadTreeUriChange(null) },
-                        onSubfolderChange = onDownloadSubfolderChange,
-                    )
-                    SettingsDivider()
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_archive_background_sync),
-                        subtitle = stringResource(R.string.settings_archive_background_sync_help),
-                        checked = uiState.backgroundSyncEnabled,
-                        onCheckedChange = onBackgroundSyncEnabledChange,
-                    )
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_archive_wifi_only),
-                        subtitle = stringResource(R.string.settings_archive_wifi_only_help),
-                        checked = uiState.wifiOnly,
-                        onCheckedChange = onWifiOnlyChange,
-                    )
-                    SettingsDivider()
-                    SettingsChipRow(
-                        title = stringResource(
-                            R.string.settings_archive_interval_value,
-                            uiState.syncIntervalMinutes,
-                        ),
-                        options = SyncIntervalOptions,
-                        selected = uiState.syncIntervalMinutes,
-                        label = { minutes ->
-                            stringResource(R.string.archives_sync_interval_option, minutes)
-                        },
-                        onSelect = onSyncIntervalChange,
-                    )
-                    SettingsChipRow(
-                        title = stringResource(
-                            if (uiState.maxArchivedThreads == 0) {
-                                R.string.settings_archive_max_threads_unlimited
-                            } else {
-                                R.string.settings_archive_max_threads_value
-                            },
-                            uiState.maxArchivedThreads,
-                        ),
-                        options = MaxArchivedThreadOptions,
-                        selected = uiState.maxArchivedThreads,
-                        label = { value ->
-                            if (value == 0) {
-                                stringResource(R.string.settings_archive_unlimited)
-                            } else {
-                                stringResource(R.string.settings_archive_thread_limit_option, value)
-                            }
-                        },
-                        onSelect = onMaxArchivedThreadsChange,
-                    )
-                    SettingsDivider()
-                    SegmentedField(
-                        label = stringResource(R.string.settings_archive_media_mode),
-                        options = listOf(true, false),
-                        selected = uiState.saveAttachmentMedia,
-                        optionLabel = { saveMedia ->
-                            stringResource(
-                                if (saveMedia) {
-                                    R.string.settings_archive_media_full
-                                } else {
-                                    R.string.settings_archive_media_text_only
-                                },
+                if (filteredGroups.isEmpty()) {
+                    item(key = "settings_search_empty", contentType = "empty") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(360.dp),
+                        ) {
+                            EmptyState(
+                                icon = Icons.Filled.Search,
+                                title = stringResource(R.string.settings_search_empty_title),
+                                message = stringResource(R.string.settings_search_empty_message),
+                                actionLabel = stringResource(R.string.action_clear_search),
+                                onAction = { settingsSearchQuery = "" },
                             )
-                        },
-                        description = { saveMedia ->
-                            if (saveMedia) {
-                                stringResource(R.string.settings_archive_media_full_help)
-                            } else {
-                                stringResource(R.string.settings_archive_media_text_only_help)
-                            }
-                        },
-                        onSelect = onSaveAttachmentMediaChange,
-                    )
-                    SettingsDivider()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_archive_prune_help),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        TextButton(onClick = onPruneArchivedThreads) {
-                            Text(stringResource(R.string.settings_archive_prune_now))
+                        }
+                    }
+                } else {
+                    filteredGroups.forEachIndexed { index, group ->
+                        item(key = "settings_group_$index", contentType = "group") {
+                            SettingsMenuGroup(
+                                sections = group,
+                                onSelect = onOpenSection,
+                            )
                         }
                     }
                 }
             }
-
-            item(key = "section_watcher", contentType = "section_watcher") {
-                ExpressiveSectionCard(
-                    title = stringResource(R.string.settings_watcher_section),
-                    icon = Icons.Filled.Email,
-                    expanded = watcherExpanded,
-                    onExpandedChange = { watcherExpanded = it },
-                ) {
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_watcher_background),
-                        subtitle = stringResource(R.string.settings_watcher_background_help),
-                        checked = uiState.watchBackgroundChecksEnabled,
-                        onCheckedChange = onWatchBackgroundChecksChange,
-                    )
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_watcher_notifications),
-                        subtitle = stringResource(R.string.settings_watcher_notifications_help),
-                        checked = uiState.watchNotificationsEnabled,
-                        onCheckedChange = { enabled ->
-                            onWatchNotificationsChange(enabled)
-                            if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = chrome.top + 8.dp,
+                    bottom = chrome.scrollContentBottomPadding(32.dp),
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                when (activeSection) {
+                    SettingsSection.APPEARANCE -> {
+                        item(key = "appearance_theme", contentType = "card") {
+                            SettingsCard {
+                                SegmentedField(
+                                    label = stringResource(R.string.settings_theme_mode),
+                                    options = ThemeMode.entries,
+                                    selected = uiState.settings.themeMode,
+                                    optionLabel = { mode -> stringResource(themeModeLabelRes(mode)) },
+                                    onSelect = onThemeModeChange,
+                                )
+                                SettingsDivider()
+                                val dynamicSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                                SettingsSwitchRow(
+                                    title = stringResource(R.string.settings_wallpaper_colors),
+                                    subtitle = stringResource(
+                                        if (dynamicSupported) {
+                                            R.string.settings_wallpaper_colors_help
+                                        } else {
+                                            R.string.settings_wallpaper_colors_unsupported
+                                        },
+                                    ),
+                                    checked = uiState.settings.themePalette == ThemePalette.DYNAMIC,
+                                    enabled = dynamicSupported,
+                                    onCheckedChange = { enabled ->
+                                        onThemePaletteChange(
+                                            if (enabled) ThemePalette.DYNAMIC else ThemePalette.MULTICOLOR,
+                                        )
+                                    },
+                                )
                             }
-                        },
-                    )
-                    SettingsDivider()
-                    SettingsChipRow(
-                        title = stringResource(
-                            R.string.settings_watcher_interval,
-                            uiState.watchIntervalMinutes,
-                        ),
-                        options = SyncIntervalOptions,
-                        selected = uiState.watchIntervalMinutes,
-                        label = { minutes ->
-                            stringResource(R.string.watcher_interval_value, minutes)
-                        },
-                        onSelect = onWatchIntervalChange,
-                    )
-                    SettingsDivider()
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_watcher_auto_created),
-                        subtitle = stringResource(R.string.watch_mode_all),
-                        checked = uiState.watchAutoCreated,
-                        onCheckedChange = onWatchAutoCreatedChange,
-                    )
-                    SettingsChipRow(
-                        title = stringResource(R.string.settings_watcher_created_mode),
-                        options = WatchMode.entries,
-                        selected = uiState.watchCreatedMode,
-                        label = { mode -> stringResource(watchModeLabelRes(mode)) },
-                        onSelect = onWatchCreatedModeChange,
-                    )
-                    SettingsDivider()
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_watcher_auto_replied),
-                        subtitle = stringResource(R.string.watch_mode_direct),
-                        checked = uiState.watchAutoReplied,
-                        onCheckedChange = onWatchAutoRepliedChange,
-                    )
-                    SettingsChipRow(
-                        title = stringResource(R.string.settings_watcher_replied_mode),
-                        options = WatchMode.entries,
-                        selected = uiState.watchRepliedMode,
-                        label = { mode -> stringResource(watchModeLabelRes(mode)) },
-                        onSelect = onWatchRepliedModeChange,
-                    )
-                    SettingsDivider()
-                    SettingsChipRow(
-                        title = stringResource(R.string.settings_watcher_manual_mode),
-                        options = WatchMode.entries,
-                        selected = uiState.watchManualMode,
-                        label = { mode -> stringResource(watchModeLabelRes(mode)) },
-                        onSelect = onWatchManualModeChange,
-                    )
-                    SettingsDivider()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_watcher_clear_help),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        TextButton(onClick = onClearWatchData) {
-                            Text(stringResource(R.string.settings_watcher_clear))
+                        }
+                        item(key = "appearance_startup", contentType = "card") {
+                            SettingsCard {
+                                SegmentedField(
+                                    label = stringResource(R.string.settings_startup_screen),
+                                    options = StartupScreen.entries,
+                                    selected = uiState.settings.startupScreen,
+                                    optionLabel = { screen ->
+                                        stringResource(
+                                            when (screen) {
+                                                StartupScreen.BOARDS -> R.string.settings_startup_boards
+                                                StartupScreen.PINNED -> R.string.settings_startup_pinned
+                                                StartupScreen.LAST_PAGE -> R.string.settings_startup_last_page
+                                            },
+                                        )
+                                    },
+                                    description = { screen ->
+                                        stringResource(
+                                            when (screen) {
+                                                StartupScreen.BOARDS ->
+                                                    R.string.settings_startup_boards_help
+
+                                                StartupScreen.PINNED ->
+                                                    R.string.settings_startup_pinned_help
+
+                                                StartupScreen.LAST_PAGE ->
+                                                    R.string.settings_startup_last_page_help
+                                            },
+                                        )
+                                    },
+                                    onSelect = onStartupScreenChange,
+                                )
+                            }
                         }
                     }
-                }
-            }
 
-            item(key = "section_developer", contentType = "section_developer") {
-                ExpressiveSectionCard(
-                    title = stringResource(R.string.settings_section_developer),
-                    icon = Icons.Filled.PlayArrow,
-                    expanded = developerExpanded,
-                    onExpandedChange = { developerExpanded = it },
-                ) {
-                    SettingsSwitchRow(
-                        title = stringResource(R.string.settings_debug_board),
-                        subtitle = stringResource(R.string.settings_debug_board_help),
-                        checked = uiState.settings.debugBoardEnabled,
-                        onCheckedChange = onDebugBoardEnabledChange,
-                    )
-                    val debuggable = (context.applicationInfo.flags and
-                        android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
-                    if (debuggable) {
-                        SettingsActionRow(
-                            title = stringResource(R.string.gallery_title),
-                            subtitle = stringResource(R.string.gallery_help),
-                            actionLabel = stringResource(R.string.gallery_open),
-                            onAction = onOpenGallery,
-                        )
+                    SettingsSection.DISPLAY_MOTION -> {
+                        item(key = "display_scale", contentType = "card") {
+                            SettingsCard {
+                                SettingsSlider(
+                                    title = stringResource(
+                                        R.string.settings_font_size_value,
+                                        (uiState.settings.fontSizeScale * 100).roundToInt(),
+                                    ),
+                                    value = uiState.settings.fontSizeScale,
+                                    valueRange = AppSettings.MIN_FONT_SCALE..AppSettings.MAX_FONT_SCALE,
+                                    steps = 12,
+                                    onChange = { value ->
+                                        onFontScaleChange((value * 20).roundToInt() / 20f)
+                                    },
+                                )
+                                SettingsSlider(
+                                    title = stringResource(
+                                        R.string.settings_ui_scale_value,
+                                        (uiState.settings.uiScale * 100).roundToInt(),
+                                    ),
+                                    value = uiState.settings.uiScale,
+                                    valueRange = AppSettings.MIN_UI_SCALE..AppSettings.MAX_UI_SCALE,
+                                    steps = 9,
+                                    onChange = { value ->
+                                        onUiScaleChange((value * 20).roundToInt() / 20f)
+                                    },
+                                )
+                                SettingsDivider()
+                                SegmentedField(
+                                    label = stringResource(R.string.settings_layout_type),
+                                    options = LayoutType.entries,
+                                    selected = uiState.settings.layoutType,
+                                    optionLabel = { type ->
+                                        stringResource(
+                                            when (type) {
+                                                LayoutType.GRID -> R.string.settings_layout_grid
+                                                LayoutType.LIST -> R.string.settings_layout_list
+                                            },
+                                        )
+                                    },
+                                    onSelect = onLayoutTypeChange,
+                                )
+                            }
+                        }
+                        item(key = "display_motion", contentType = "card") {
+                            SettingsCard {
+                                SettingsSwitchRow(
+                                    title = stringResource(R.string.settings_animations_enable),
+                                    subtitle = stringResource(R.string.settings_animations_help),
+                                    checked = uiState.settings.animationsEnabled,
+                                    onCheckedChange = onAnimationsEnabledChange,
+                                )
+                                SettingsDivider()
+                                SettingsSlider(
+                                    title = stringResource(
+                                        R.string.settings_animation_speed_value,
+                                        uiState.settings.animationSpeed,
+                                    ),
+                                    value = uiState.settings.animationSpeed,
+                                    valueRange = AppSettings.MIN_ANIMATION_SPEED..AppSettings.MAX_ANIMATION_SPEED,
+                                    steps = 5,
+                                    enabled = uiState.settings.animationsEnabled,
+                                    onChange = { value ->
+                                        onAnimationSpeedChange((value * 4).roundToInt() / 4f)
+                                    },
+                                )
+                            }
+                        }
                     }
-                }
-            }
 
-            item(key = "section_about", contentType = "section_about") {
-                ExpressiveSectionCard(
-                    title = stringResource(R.string.settings_section_about),
-                    icon = Icons.Filled.Home,
-                    expanded = true,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_about_version),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_about_offline),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_about_license),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    SettingsSection.BOARDS_CONTENT -> {
+                        item(key = "boards_links", contentType = "card") {
+                            SettingsCard {
+                                SettingsActionRow(
+                                    title = stringResource(R.string.settings_filters_title),
+                                    subtitle = stringResource(R.string.settings_filters_summary),
+                                    actionLabel = stringResource(R.string.settings_filters_action),
+                                    onAction = onOpenFilters,
+                                )
+                                SettingsDivider()
+                                SettingsActionRow(
+                                    title = stringResource(R.string.settings_board_categories),
+                                    subtitle = stringResource(
+                                        R.string.settings_board_categories_summary,
+                                        uiState.effectiveBoardCategories.size,
+                                        uiState.assignedBoardCategoryCount,
+                                    ),
+                                    actionLabel = stringResource(R.string.settings_board_categories_action),
+                                    onAction = { showCategoriesDialog = true },
+                                )
+                                SettingsDivider()
+                                SettingsActionRow(
+                                    title = stringResource(R.string.settings_manage_boards),
+                                    subtitle = stringResource(
+                                        R.string.settings_manage_boards_summary,
+                                        uiState.visibleBoardCount,
+                                        uiState.boards.size,
+                                    ),
+                                    actionLabel = stringResource(R.string.settings_manage_boards_action),
+                                    onAction = { showBoardsDialog = true },
+                                )
+                            }
+                        }
+                        item(key = "boards_visibility", contentType = "card") {
+                            SettingsCard {
+                                SettingsSwitchRow(
+                                    title = stringResource(R.string.settings_show_nsfw_toggle_on_home),
+                                    subtitle = stringResource(R.string.settings_show_nsfw_toggle_on_home_help),
+                                    checked = uiState.settings.showNsfwToggleOnHome,
+                                    onCheckedChange = onShowNsfwToggleOnHomeChange,
+                                )
+                                SettingsDivider()
+                                SettingsSwitchRow(
+                                    title = stringResource(R.string.settings_show_nsfw_boards),
+                                    subtitle = stringResource(R.string.settings_show_nsfw_boards_help),
+                                    checked = uiState.settings.showNsfwBoards,
+                                    onCheckedChange = onShowNsfwBoardsChange,
+                                )
+                                SettingsDivider()
+                                SettingsSwitchRow(
+                                    title = stringResource(R.string.settings_blur_nsfw_media_previews),
+                                    subtitle = stringResource(R.string.settings_blur_nsfw_media_previews_help),
+                                    checked = uiState.settings.blurNsfwMediaPreviews,
+                                    onCheckedChange = onBlurNsfwMediaPreviewsChange,
+                                )
+                                SettingsDivider()
+                                SettingsSwitchRow(
+                                    title = stringResource(R.string.settings_show_board_categories),
+                                    subtitle = stringResource(R.string.settings_show_board_categories_help),
+                                    checked = uiState.settings.boardCategoriesEnabled,
+                                    onCheckedChange = onBoardCategoriesEnabledChange,
+                                )
+                            }
+                        }
+                    }
+
+                    SettingsSection.MEDIA_POSTING -> {
+                        item(key = "media_audio", contentType = "card") {
+                            SettingsCard {
+                                SegmentedField(
+                                    label = stringResource(R.string.settings_video_audio),
+                                    options = listOf(true, false),
+                                    selected = uiState.settings.videoMutedByDefault,
+                                    optionLabel = { muted ->
+                                        stringResource(
+                                            if (muted) {
+                                                R.string.settings_video_audio_muted
+                                            } else {
+                                                R.string.settings_video_audio_unmuted
+                                            },
+                                        )
+                                    },
+                                    description = { muted ->
+                                        if (muted) {
+                                            stringResource(R.string.settings_video_audio_muted_help)
+                                        } else {
+                                            stringResource(R.string.settings_video_audio_unmuted_help)
+                                        }
+                                    },
+                                    onSelect = onVideoMutedByDefaultChange,
+                                )
+                            }
+                        }
+                        item(key = "media_pass", contentType = "card") {
+                            SettingsCard {
+                                Text(
+                                    text = stringResource(R.string.settings_section_pass),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(
+                                        start = 16.dp,
+                                        end = 16.dp,
+                                        top = 12.dp,
+                                    ),
+                                )
+                                PassAccountSection(
+                                    authState = uiState.passAuthState,
+                                    isBusy = uiState.isPassBusy,
+                                    error = uiState.passError,
+                                    onSignIn = onPassSignIn,
+                                    onSignOut = onPassSignOut,
+                                )
+                            }
+                        }
+                    }
+
+                    SettingsSection.DOWNLOADS_ARCHIVES -> {
+                        item(key = "downloads_folder", contentType = "card") {
+                            SettingsCard {
+                                DownloadFolderSection(
+                                    settings = uiState.settings,
+                                    onChooseFolder = { treePicker.launch(null) },
+                                    onClearFolder = { onDownloadTreeUriChange(null) },
+                                    onSubfolderChange = onDownloadSubfolderChange,
+                                )
+                            }
+                        }
+                        item(key = "downloads_sync", contentType = "card") {
+                            SettingsCard {
+                                SettingsSwitchRow(
+                                    title = stringResource(R.string.settings_archive_background_sync),
+                                    subtitle = stringResource(R.string.settings_archive_background_sync_help),
+                                    checked = uiState.backgroundSyncEnabled,
+                                    onCheckedChange = onBackgroundSyncEnabledChange,
+                                )
+                                SettingsDivider()
+                                SettingsSwitchRow(
+                                    title = stringResource(R.string.settings_archive_wifi_only),
+                                    subtitle = stringResource(R.string.settings_archive_wifi_only_help),
+                                    checked = uiState.wifiOnly,
+                                    onCheckedChange = onWifiOnlyChange,
+                                )
+                                SettingsDivider()
+                                SettingsChipRow(
+                                    title = stringResource(
+                                        R.string.settings_archive_interval_value,
+                                        uiState.syncIntervalMinutes,
+                                    ),
+                                    options = SyncIntervalOptions,
+                                    selected = uiState.syncIntervalMinutes,
+                                    label = { minutes ->
+                                        stringResource(R.string.archives_sync_interval_option, minutes)
+                                    },
+                                    onSelect = onSyncIntervalChange,
+                                )
+                                SettingsChipRow(
+                                    title = stringResource(
+                                        if (uiState.maxArchivedThreads == 0) {
+                                            R.string.settings_archive_max_threads_unlimited
+                                        } else {
+                                            R.string.settings_archive_max_threads_value
+                                        },
+                                        uiState.maxArchivedThreads,
+                                    ),
+                                    options = MaxArchivedThreadOptions,
+                                    selected = uiState.maxArchivedThreads,
+                                    label = { value ->
+                                        if (value == 0) {
+                                            stringResource(R.string.settings_archive_unlimited)
+                                        } else {
+                                            stringResource(R.string.settings_archive_thread_limit_option, value)
+                                        }
+                                    },
+                                    onSelect = onMaxArchivedThreadsChange,
+                                )
+                            }
+                        }
+                        item(key = "downloads_archive_media", contentType = "card") {
+                            SettingsCard {
+                                SegmentedField(
+                                    label = stringResource(R.string.settings_archive_media_mode),
+                                    options = listOf(true, false),
+                                    selected = uiState.saveAttachmentMedia,
+                                    optionLabel = { saveMedia ->
+                                        stringResource(
+                                            if (saveMedia) {
+                                                R.string.settings_archive_media_full
+                                            } else {
+                                                R.string.settings_archive_media_text_only
+                                            },
+                                        )
+                                    },
+                                    description = { saveMedia ->
+                                        if (saveMedia) {
+                                            stringResource(R.string.settings_archive_media_full_help)
+                                        } else {
+                                            stringResource(R.string.settings_archive_media_text_only_help)
+                                        }
+                                    },
+                                    onSelect = onSaveAttachmentMediaChange,
+                                )
+                                SettingsDivider()
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.settings_archive_prune_help),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    TextButton(onClick = onPruneArchivedThreads) {
+                                        Text(stringResource(R.string.settings_archive_prune_now))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    SettingsSection.THREAD_WATCHER -> {
+                        item(key = "watcher_background", contentType = "card") {
+                            SettingsCard {
+                                SettingsSwitchRow(
+                                    title = stringResource(R.string.settings_watcher_background),
+                                    subtitle = stringResource(R.string.settings_watcher_background_help),
+                                    checked = uiState.watchBackgroundChecksEnabled,
+                                    onCheckedChange = onWatchBackgroundChecksChange,
+                                )
+                                SettingsDivider()
+                                SettingsSwitchRow(
+                                    title = stringResource(R.string.settings_watcher_notifications),
+                                    subtitle = stringResource(R.string.settings_watcher_notifications_help),
+                                    checked = uiState.watchNotificationsEnabled,
+                                    onCheckedChange = { enabled ->
+                                        onWatchNotificationsChange(enabled)
+                                        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        }
+                                    },
+                                )
+                                SettingsDivider()
+                                SettingsChipRow(
+                                    title = stringResource(
+                                        R.string.settings_watcher_interval,
+                                        uiState.watchIntervalMinutes,
+                                    ),
+                                    options = SyncIntervalOptions,
+                                    selected = uiState.watchIntervalMinutes,
+                                    label = { minutes ->
+                                        stringResource(R.string.watcher_interval_value, minutes)
+                                    },
+                                    onSelect = onWatchIntervalChange,
+                                )
+                            }
+                        }
+                        item(key = "watcher_modes", contentType = "card") {
+                            SettingsCard {
+                                SettingsSwitchRow(
+                                    title = stringResource(R.string.settings_watcher_auto_created),
+                                    subtitle = stringResource(R.string.watch_mode_all),
+                                    checked = uiState.watchAutoCreated,
+                                    onCheckedChange = onWatchAutoCreatedChange,
+                                )
+                                SettingsChipRow(
+                                    title = stringResource(R.string.settings_watcher_created_mode),
+                                    options = WatchMode.entries,
+                                    selected = uiState.watchCreatedMode,
+                                    label = { mode -> stringResource(watchModeLabelRes(mode)) },
+                                    onSelect = onWatchCreatedModeChange,
+                                )
+                                SettingsDivider()
+                                SettingsSwitchRow(
+                                    title = stringResource(R.string.settings_watcher_auto_replied),
+                                    subtitle = stringResource(R.string.watch_mode_direct),
+                                    checked = uiState.watchAutoReplied,
+                                    onCheckedChange = onWatchAutoRepliedChange,
+                                )
+                                SettingsChipRow(
+                                    title = stringResource(R.string.settings_watcher_replied_mode),
+                                    options = WatchMode.entries,
+                                    selected = uiState.watchRepliedMode,
+                                    label = { mode -> stringResource(watchModeLabelRes(mode)) },
+                                    onSelect = onWatchRepliedModeChange,
+                                )
+                                SettingsDivider()
+                                SettingsChipRow(
+                                    title = stringResource(R.string.settings_watcher_manual_mode),
+                                    options = WatchMode.entries,
+                                    selected = uiState.watchManualMode,
+                                    label = { mode -> stringResource(watchModeLabelRes(mode)) },
+                                    onSelect = onWatchManualModeChange,
+                                )
+                            }
+                        }
+                        item(key = "watcher_clear", contentType = "card") {
+                            SettingsCard {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.settings_watcher_clear_help),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    TextButton(onClick = onClearWatchData) {
+                                        Text(stringResource(R.string.settings_watcher_clear))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    SettingsSection.DEVELOPER -> {
+                        item(key = "developer_tools", contentType = "card") {
+                            SettingsCard {
+                                SettingsSwitchRow(
+                                    title = stringResource(R.string.settings_debug_board),
+                                    subtitle = stringResource(R.string.settings_debug_board_help),
+                                    checked = uiState.settings.debugBoardEnabled,
+                                    onCheckedChange = onDebugBoardEnabledChange,
+                                )
+                                val debuggable = (context.applicationInfo.flags and
+                                    android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                                if (debuggable) {
+                                    SettingsDivider()
+                                    SettingsActionRow(
+                                        title = stringResource(R.string.gallery_title),
+                                        subtitle = stringResource(R.string.gallery_help),
+                                        actionLabel = stringResource(R.string.gallery_open),
+                                        onAction = onOpenGallery,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    SettingsSection.ABOUT -> {
+                        item(key = "about_info", contentType = "card") {
+                            SettingsCard {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.settings_about_version),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.settings_about_offline),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.settings_about_license),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -815,6 +903,106 @@ fun SettingsScreen(
             )
         }
     }
+}
+
+@Composable
+private fun SettingsMenuGroup(
+    sections: List<SettingsSection>,
+    onSelect: (SettingsSection) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(ExpressiveShapes.cardLarge)
+            .background(scheme.surfaceContainerLow),
+    ) {
+        sections.forEachIndexed { index, section ->
+            if (index > 0) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    color = scheme.outlineVariant.copy(alpha = 0.6f),
+                )
+            }
+            SettingsMenuRow(section = section, onClick = { onSelect(section) })
+        }
+    }
+}
+
+@Composable
+private fun SettingsMenuRow(
+    section: SettingsSection,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val palette = LocalSignaturePalette.current
+    val iconContainer: Color
+    val iconContent: Color
+    if (palette.dynamic) {
+        // Dynamic color mode: use Material scheme roles only, never fixed rainbow accents.
+        iconContainer = scheme.secondaryContainer
+        iconContent = scheme.onSecondaryContainer
+    } else {
+        val category = palette.category(section.slot)
+        iconContainer = category.container
+        iconContent = category.onContainer
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 80.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(iconContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = section.icon,
+                contentDescription = null,
+                tint = iconContent,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(section.titleRes),
+                style = MaterialTheme.typography.titleMedium,
+                color = scheme.onSurface,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = stringResource(section.subtitleRes),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(ExpressiveShapes.cardLarge)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .padding(vertical = 4.dp),
+        content = content,
+    )
 }
 
 private fun watchModeLabelRes(mode: WatchMode): Int = when (mode) {

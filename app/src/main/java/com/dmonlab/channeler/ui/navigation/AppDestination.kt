@@ -46,6 +46,11 @@ object AppRoutes {
     const val SETTINGS = "settings"
     const val GALLERY = "design_gallery"
 
+    const val SETTINGS_SECTION_ARG = "section"
+    const val SETTINGS_SECTION = "settings/{$SETTINGS_SECTION_ARG}"
+
+    fun settingsSection(sectionRoute: String): String = "settings/$sectionRoute"
+
     const val BOARD_CODE_ARG = "boardCode"
     const val THREAD_ID_ARG = "threadId"
     const val POST_ID_ARG = "postId"

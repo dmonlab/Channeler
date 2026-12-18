@@ -84,6 +84,7 @@ import com.dmonlab.channeler.ui.theme.LocalReadingHistory
 import com.dmonlab.channeler.ui.components.ChannelerBottomBar
 import com.dmonlab.channeler.ui.components.BottomBarDestination
 import com.dmonlab.channeler.ui.components.SparkleBadge
+import com.dmonlab.channeler.ui.settings.SettingsSection
 
 @Composable
 fun AppShell(
@@ -144,6 +145,7 @@ fun AppShell(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val boardCode = backStackEntry?.arguments?.getString(AppRoutes.BOARD_CODE_ARG)
+    val settingsSectionSlug = backStackEntry?.arguments?.getString(AppRoutes.SETTINGS_SECTION_ARG)
     val canNavigateBack = ShellTopBar.canNavigateBack(currentRoute)
 
     LaunchedEffect(container, navController) {
@@ -177,6 +179,10 @@ fun AppShell(
         currentRoute == AppRoutes.ARCHIVES -> stringResource(R.string.nav_archives)
         currentRoute == AppRoutes.FILTERS -> stringResource(R.string.nav_filters)
         currentRoute == AppRoutes.SETTINGS -> stringResource(R.string.settings_title)
+        currentRoute == AppRoutes.SETTINGS_SECTION -> {
+            val section = SettingsSection.fromRoute(settingsSectionSlug)
+            if (section != null) stringResource(section.titleRes) else stringResource(R.string.settings_title)
+        }
         currentRoute == AppRoutes.GALLERY -> stringResource(R.string.gallery_title)
         currentRoute == AppRoutes.THREAD_LIST ->
             stringResource(R.string.thread_list_title, boardCode.orEmpty())

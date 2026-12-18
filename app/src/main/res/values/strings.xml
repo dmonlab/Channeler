@@ -324,6 +324,25 @@
 
     <!-- Settings (v1) -->
     <string name="settings_title">Settings</string>
+    <string name="settings_search_placeholder">Search settings</string>
+    <string name="settings_search_empty_title">No matching settings</string>
+    <string name="settings_search_empty_message">Try a different search term.</string>
+    <string name="settings_page_appearance">Appearance</string>
+    <string name="settings_page_appearance_subtitle">Theme, wallpaper colors, startup</string>
+    <string name="settings_page_display">Display &amp; motion</string>
+    <string name="settings_page_display_subtitle">Font size, UI scale, layout, animation</string>
+    <string name="settings_page_boards">Boards &amp; content</string>
+    <string name="settings_page_boards_subtitle">Visibility, categories, NSFW, filters</string>
+    <string name="settings_page_media">Media &amp; posting</string>
+    <string name="settings_page_media_subtitle">Video audio, 4chan Pass</string>
+    <string name="settings_page_downloads">Downloads &amp; archives</string>
+    <string name="settings_page_downloads_subtitle">Folder, sync, archived media</string>
+    <string name="settings_page_watcher">Thread watcher</string>
+    <string name="settings_page_watcher_subtitle">Background checks, notifications</string>
+    <string name="settings_page_developer">Developer</string>
+    <string name="settings_page_developer_subtitle">Debug board, component gallery</string>
+    <string name="settings_page_about">About</string>
+    <string name="settings_page_about_subtitle">Version, offline info, license</string>
     <string name="settings_open">Open settings</string>
     <string name="settings_done">Done</string>
     <string name="settings_section_appearance">Appearance</string>

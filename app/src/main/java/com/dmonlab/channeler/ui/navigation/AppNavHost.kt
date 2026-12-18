@@ -18,6 +18,7 @@ import com.dmonlab.channeler.ui.filters.FiltersRoute
 import com.dmonlab.channeler.ui.media.MediaDownloadViewModel
 import com.dmonlab.channeler.ui.media.MediaViewerRequest
 import com.dmonlab.channeler.ui.settings.SettingsRoute
+import com.dmonlab.channeler.ui.settings.SettingsSection
 import com.dmonlab.channeler.ui.thread.ThreadDetailRoute
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 
@@ -108,6 +109,37 @@ fun AppNavHost(
             composable(AppRoutes.SETTINGS) {
                 RouteSurface {
                     SettingsRoute(
+                        onBack = { navController.popBackStack() },
+                        onOpenSection = { section ->
+                            navController.navigate(AppRoutes.settingsSection(section.route)) {
+                                launchSingleTop = true
+                            }
+                        },
+                        onOpenFilters = {
+                            navController.navigate(AppRoutes.FILTERS) {
+                                launchSingleTop = true
+                            }
+                        },
+                        onOpenGallery = {
+                            navController.navigate(AppRoutes.GALLERY) {
+                                launchSingleTop = true
+                            }
+                        },
+                    )
+                }
+            }
+            composable(
+                route = AppRoutes.SETTINGS_SECTION,
+                arguments = listOf(
+                    navArgument(AppRoutes.SETTINGS_SECTION_ARG) { type = NavType.StringType },
+                ),
+            ) { backStackEntry ->
+                RouteSurface {
+                    val section = SettingsSection.fromRoute(
+                        backStackEntry.arguments?.getString(AppRoutes.SETTINGS_SECTION_ARG),
+                    )
+                    SettingsRoute(
+                        section = section,
                         onBack = { navController.popBackStack() },
                         onOpenFilters = {
                             navController.navigate(AppRoutes.FILTERS) {
