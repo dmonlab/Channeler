@@ -277,7 +277,7 @@ private fun WatchedThreadCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    text = thread.title,
+                    text = watcherDisplayTitle(thread),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
@@ -649,6 +649,17 @@ private fun AddWatchDialog(
             }
         },
     )
+}
+
+@Composable
+private fun watcherDisplayTitle(thread: WatchedThread): String {
+    val subject = thread.subject?.trim()?.takeIf { text ->
+        text.any { ch -> ch.isLetterOrDigit() }
+    }
+    val excerpt = thread.excerpt.trim().takeIf { text ->
+        text.any { ch -> ch.isLetterOrDigit() }
+    }
+    return subject ?: excerpt ?: stringResource(R.string.watcher_untitled_thread)
 }
 
 private fun watchModeLabel(mode: WatchMode): Int = when (mode) {

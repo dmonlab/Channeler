@@ -45,8 +45,8 @@ import com.dmonlab.channeler.data.model.AttachmentMetadata
 import com.dmonlab.channeler.data.model.Post
 import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.CommentText
-import com.dmonlab.channeler.ui.components.ViewedIndicator
-import com.dmonlab.channeler.ui.components.formatTimestamp
+import com.dmonlab.channeler.ui.components.ReadPostIndicator
+import com.dmonlab.channeler.ui.components.formatDateTime
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
@@ -375,7 +375,7 @@ private fun PostHeader(
                 contentColor = scheme.onErrorContainer,
             )
         }
-        ViewedIndicator(
+        ReadPostIndicator(
             contentDescription = viewedDescription.takeIf { isViewed },
             modifier = Modifier.alpha(if (isViewed) 1f else 0f),
         )
@@ -411,7 +411,12 @@ private fun PostHeader(
     }
     Spacer(Modifier.height(5.dp))
     val postNumber = stringResource(R.string.thread_post_number, post.postId)
-    val dateText = post.dateText ?: formatTimestamp(post.timestampSeconds)
+    val formattedTime = if (post.timestampSeconds > 0L) {
+        formatDateTime(post.timestampSeconds * 1000L)
+    } else {
+        post.dateText.orEmpty()
+    }
+    val dateText = formattedTime.ifBlank { post.dateText.orEmpty() }
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,

@@ -625,8 +625,8 @@ private fun StatusBadge(status: ArchivedThreadStatus) {
 
         ArchivedThreadStatus.ARCHIVED_404 -> Triple(
             R.string.archives_status_archived_404,
-            scheme.errorContainer,
-            scheme.onErrorContainer,
+            scheme.tertiaryContainer,
+            scheme.onTertiaryContainer,
         )
 
         ArchivedThreadStatus.PAUSED -> Triple(

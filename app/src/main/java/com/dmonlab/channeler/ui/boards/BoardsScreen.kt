@@ -175,6 +175,7 @@ fun BoardsScreen(
             }
         }
 
+        if (!uiState.isPinnedEmpty) {
         item(key = "overview_hero", contentType = "hero") {
             val pinnedCount = uiState.boards.count { it.isPinned }
             val statusLine = when {
@@ -230,7 +231,9 @@ fun BoardsScreen(
                 },
             )
         }
+        }
 
+        if (!uiState.isPinnedEmpty) {
         item(key = "overview_summary", contentType = "summary") {
             SummaryCard(
                 title = stringResource(R.string.boards_summary_title),
@@ -245,6 +248,7 @@ fun BoardsScreen(
                     stringResource(R.string.boards_summary_visible)
                 },
             )
+        }
         }
 
         if (uiState.categoriesEnabled && gridItems.isNotEmpty() && uiState.homeTab == BoardHomeTab.BOARDS) {
@@ -459,21 +463,13 @@ private fun BoardRow(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val subtitle = buildString {
-        append("/${board.code}/")
-        if (board.category.isNotBlank()) {
-            append(" · ")
-            append(board.category)
-        }
-        if (board.isNsfw) {
-            append(" · ")
-            append(stringResource(R.string.label_nsfw))
-        }
-        if (board.description.isNotBlank()) {
-            append(" · ")
-            append(board.description)
-        }
-    }
+    val nsfwLabel = if (board.isNsfw) stringResource(R.string.label_nsfw) else null
+    val cleanedDescription = cleanBoardDescription(board.description, board.code, board.name)
+    val subtitle = listOfNotNull(
+        board.category.takeIf { it.isNotBlank() },
+        nsfwLabel,
+        cleanedDescription.takeIf { it.isNotBlank() },
+    ).joinToString(" · ")
     ChannelerListRow(
         title = board.name,
         subtitle = subtitle,
@@ -497,4 +493,15 @@ private fun BoardRow(
             }
         },
     )
+}
+
+
+/** Removes the repeated "/code/ - Name" quote prefix from 4chan board meta descriptions. */
+private fun cleanBoardDescription(description: String, code: String, name: String): String {
+    val trimmed = description.trim()
+    val prefix = "\"/$code/ - $name\""
+    if (!trimmed.startsWith(prefix)) return trimmed
+    val remainder = trimmed.removePrefix(prefix).trim().removePrefix("is").trim()
+    if (remainder.isEmpty()) return trimmed
+    return remainder.replaceFirstChar { ch -> ch.uppercaseChar() }
 }

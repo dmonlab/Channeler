@@ -406,7 +406,7 @@
     <string name="gallery_section_chips">Chips</string>
     <string name="gallery_section_rows">Rows &amp; panels</string>
     <string name="gallery_controls_note">Top-bar chips stay at normal scale. Dynamic color starts off until enabled. Large text applies 200% only to the component stage. Shimmer fallback forces the non-AGSL renderer.</string>
-    <string name="gallery_pills_help">Template-aligned bright tonal pill with a monochrome leading sparkle or magic pencil glyph, fine ambient halftone dots, and a clean label zone. Shimmer does not react to taps; buttons keep their 0.95 press squish and haptic. Tonal and disabled stay plain and static.</string>
+    <string name="gallery_pills_help">Signature shimmer pills carry a monochrome leading sparkle or magic-pencil glyph, fine ambient halftone dots, and a clean label zone. Tonal and disabled pills stay plain, static labels. Shimmer never reacts to taps; buttons keep their 0.95 press squish and haptic.</string>
     <string name="gallery_badges_help">Dynamic off: white disc + Coral, Gold, Mint and Iris multi-stop sparkle. Dynamic on: surfaceContainerLowest disc + primary, tertiary, secondary and onSurfaceVariant lobes. Samples at 24, 32 and 48dp.</string>
     <string name="gallery_hero_help">Dynamic off: plum/porcelain hero card with a bright periwinkle signature pill. Dynamic on: two-stop primaryContainer to secondaryContainer hero with a passing scheme on-role; pills use direct fixed scheme roles.</string>
     <string name="gallery_summary_help">Tonal card with an active-scheme progress bar; the mock data reads 128 GB (68% used) with 68% fill.</string>
@@ -548,6 +548,7 @@
     <string name="watch_status_ended">Thread ended</string>
     <string name="watcher_empty_title">No watched threads</string>
     <string name="watcher_empty_message">Watch threads you create, reply to, or add manually. Only lightweight reply info is checked.</string>
+    <string name="watcher_untitled_thread">Untitled thread</string>
     <string name="watcher_add">Add thread</string>
     <string name="watcher_add_title">Watch a thread</string>
     <string name="watcher_add_hint">Paste a thread URL or enter board/thread ID (for example g/123456)</string>

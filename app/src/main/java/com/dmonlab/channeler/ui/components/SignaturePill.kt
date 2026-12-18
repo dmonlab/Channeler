@@ -148,6 +148,7 @@ fun SignaturePill(
         MaterialTheme.typography.labelLarge
     }
     val glyphSize = if (compact) 16.dp else 18.dp
+    val showLeading = loading || icon != null || (style != SignaturePillStyle.TONAL && enabled)
     val visualMinHeight = visualHeight ?: if (compact) 36.dp else 44.dp
     val touchMinHeight = if (visualMinHeight > 48.dp) visualMinHeight else 48.dp
     val cellDp = if (compact) {
@@ -265,14 +266,23 @@ fun SignaturePill(
                 modifier = Modifier
                     .heightIn(min = visualMinHeight)
                     .padding(
-                        start = if (compact) 10.dp else 12.dp,
-                        end = if (compact) 14.dp else 16.dp,
+                        start = if (showLeading) {
+                            if (compact) 10.dp else 12.dp
+                        } else {
+                            if (compact) 14.dp else 18.dp
+                        },
+                        end = if (showLeading) {
+                            if (compact) 14.dp else 16.dp
+                        } else {
+                            if (compact) 14.dp else 18.dp
+                        },
                         top = 4.dp,
                         bottom = 4.dp,
                     ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
             ) {
+                if (showLeading) {
                 when {
                     loading -> {
                         if (loadingProgress != null) {
@@ -310,6 +320,7 @@ fun SignaturePill(
                             modifier = Modifier.size(glyphSize),
                         )
                     }
+                }
                 }
                 Text(
                     text = text,

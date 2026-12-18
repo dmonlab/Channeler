@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -53,7 +55,7 @@ object ReadIndicatorIcons {
     }
 }
 
-/** Small circular eye indicator shown on read posts and viewed media previews. */
+/** Small circular eye indicator shown on already-viewed media previews. */
 @Composable
 fun ViewedIndicator(
     contentDescription: String?,
@@ -71,6 +73,32 @@ fun ViewedIndicator(
     ) {
         Icon(
             imageVector = ReadIndicatorIcons.Eye,
+            contentDescription = contentDescription,
+            modifier = Modifier
+                .padding(4.dp)
+                .size(14.dp),
+        )
+    }
+}
+
+/** Small circular check indicator shown on already-read posts. */
+@Composable
+fun ReadPostIndicator(
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
+    Surface(
+        modifier = modifier.size(22.dp),
+        shape = CircleShape,
+        color = containerColor,
+        contentColor = contentColor,
+        border = null,
+        tonalElevation = 0.dp,
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Check,
             contentDescription = contentDescription,
             modifier = Modifier
                 .padding(4.dp)
