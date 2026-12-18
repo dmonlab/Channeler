@@ -41,7 +41,7 @@ class SignatureShimmerShaderTest {
         val requiredUniforms = listOf(
             "iResolution", "iTime", "iCellSize", "uWarpAmount", "uEdgeBand", "uFeather",
             "uLabelRect", "uLabelPad", "uLabelFeather", "uLabelEnabled",
-            "uBaseColor", "uHighlightColor", "uSparkleColor", "uGlossAlpha",
+            "uBaseColor", "uHighlightColor", "uSparkleColor", "uStarColor", "uGlossAlpha",
         )
         requiredUniforms.forEach { uniform ->
             assertTrue("missing uniform $uniform", source.contains("uniform") && source.contains(uniform))

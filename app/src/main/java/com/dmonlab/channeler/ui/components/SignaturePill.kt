@@ -14,8 +14,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,6 +64,9 @@ import kotlin.math.sin
 
 enum class SignaturePillStyle { HERO, SOLID, TONAL }
 
+/** Monochrome leading glyph shown inside an intelligence pill. */
+enum class SignaturePillGlyph { SPARKLE, MAGIC_PENCIL }
+
 /**
  * Signature action pill: circular four-lobe sparkle badge + medium-weight sentence-case
  * label. Solid/Hero styles carry the ambient upright-star lattice; Tonal and disabled stay
@@ -74,6 +81,7 @@ fun SignaturePill(
     compact: Boolean = false,
     style: SignaturePillStyle = SignaturePillStyle.SOLID,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    glyph: SignaturePillGlyph = SignaturePillGlyph.SPARKLE,
 ) {
     val scheme = MaterialTheme.colorScheme
     val palette = LocalSignaturePalette.current
@@ -131,7 +139,7 @@ fun SignaturePill(
     } else {
         MaterialTheme.typography.labelLarge
     }
-    val badgeSize = if (compact) 24.dp else 32.dp
+    val glyphSize = if (compact) 16.dp else 18.dp
     val visualMinHeight = if (compact) 36.dp else 44.dp
     val cellDp = if (compact) {
         SignatureShimmerSpec.CELL_DP_COMPACT
@@ -210,6 +218,7 @@ fun SignaturePill(
                         labelFeatherPx = labelFeatherPx,
                         phaseSeconds = phaseSeconds,
                         stops = fillStops,
+                        starColor = palette.pillStar,
                         topGlossAlpha = palette.topGloss?.alpha ?: 0f,
                     )
                     if (!shaderDrew) {
@@ -224,6 +233,7 @@ fun SignaturePill(
                             labelFeatherPx = labelFeatherPx,
                             animated = animateShimmer,
                             topGloss = palette.topGloss,
+                            starColor = palette.pillStar,
                         )
                     }
                 }
@@ -242,7 +252,7 @@ fun SignaturePill(
                 modifier = Modifier
                     .heightIn(min = visualMinHeight)
                     .padding(
-                        start = if (compact) 6.dp else 6.dp,
+                        start = if (compact) 10.dp else 12.dp,
                         end = if (compact) 14.dp else 16.dp,
                         top = 4.dp,
                         bottom = 4.dp,
@@ -250,10 +260,18 @@ fun SignaturePill(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
             ) {
-                SparkleBadge(
-                    size = badgeSize,
-                    modifier = Modifier.onGloballyPositioned { /* badge stays decorative */ },
-                )
+                when (glyph) {
+                    SignaturePillGlyph.SPARKLE -> MonochromeSparkleGlyph(
+                        tint = labelColor,
+                        size = glyphSize,
+                    )
+                    SignaturePillGlyph.MAGIC_PENCIL -> Icon(
+                        imageVector = Icons.Filled.Edit,
+                        contentDescription = null,
+                        tint = labelColor,
+                        modifier = Modifier.size(glyphSize),
+                    )
+                }
                 Text(
                     text = text,
                     style = labelStyle,
@@ -284,6 +302,7 @@ private fun drawWithAgslIfAvailable(
     labelFeatherPx: Float,
     phaseSeconds: Float,
     stops: List<Color>,
+    starColor: Color,
     topGlossAlpha: Float,
 ): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
@@ -299,6 +318,7 @@ private fun drawWithAgslIfAvailable(
         labelFeatherPx = labelFeatherPx,
         phaseSeconds = phaseSeconds,
         stops = stops,
+        starColor = starColor,
         topGlossAlpha = topGlossAlpha,
     )
 }
@@ -323,6 +343,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPillFillAndShim
     labelFeatherPx: Float,
     animated: Boolean,
     topGloss: Color?,
+    starColor: Color,
 ) {
     val w = size.width
     val h = size.height
@@ -420,7 +441,6 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPillFillAndShim
                         (1f - SignatureShimmerSpec.LABEL_ALPHA_DROP * labelFactor)
                     ).coerceIn(0f, 1f)
 
-                val starColor = pickStarColor(stops, x / w)
                 drawPath(
                     path = fourPointStarPath(x, y, radius),
                     color = starColor.copy(alpha = alpha),
@@ -441,22 +461,6 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPillFillAndShim
             )
         }
     }
-}
-
-private fun pickStarColor(stops: List<Color>, fraction: Float): Color {
-    if (stops.isEmpty()) return Color.Transparent
-    val pos = fraction.coerceIn(0f, 1f) * (stops.size - 1)
-    val low = pos.toInt().coerceIn(0, stops.lastIndex)
-    val high = (low + 1).coerceAtMost(stops.lastIndex)
-    val t = pos - low
-    val a = stops[low]
-    val b = stops[high]
-    return Color(
-        red = a.red + (b.red - a.red) * t,
-        green = a.green + (b.green - a.green) * t,
-        blue = a.blue + (b.blue - a.blue) * t,
-        alpha = 1f,
-    )
 }
 
 private fun distanceInsidePill(x: Float, y: Float, w: Float, h: Float, r: Float): Float {

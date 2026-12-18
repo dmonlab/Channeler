@@ -127,3 +127,23 @@ fun SparkleBadge(
         }
     }
 }
+
+/** Monochrome four-point sparkle used as a leading glyph inside intelligence pills. */
+@Composable
+fun MonochromeSparkleGlyph(
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 18.dp,
+) {
+    Canvas(
+        modifier = modifier
+            .size(size)
+            .clearAndSetSemantics {},
+    ) {
+        val rect = Rect(0f, 0f, this.size.width, this.size.height)
+        drawPath(
+            path = sparklePath(rect),
+            color = tint,
+        )
+    }
+}

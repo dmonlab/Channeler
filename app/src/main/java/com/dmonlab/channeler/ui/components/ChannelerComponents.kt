@@ -42,6 +42,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,6 +62,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -149,6 +152,7 @@ fun HeroCard(
     statusLine: String,
     modifier: Modifier = Modifier,
     supportingText: String? = null,
+    eyebrow: String? = null,
     actions: (@Composable () -> Unit)? = null,
 ) {
     val palette = LocalSignaturePalette.current
@@ -162,27 +166,30 @@ fun HeroCard(
             .padding(ChannelerSpacing.xl),
         verticalArrangement = Arrangement.spacedBy(ChannelerSpacing.sm),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.sm),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
+        if (!eyebrow.isNullOrBlank()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                SparkleGlyph(size = 16.dp)
                 Text(
-                    text = statusLine,
-                    style = MaterialTheme.typography.titleMedium,
+                    text = eyebrow,
+                    style = MaterialTheme.typography.labelMedium,
                     color = palette.heroContent,
                 )
-                if (!supportingText.isNullOrBlank()) {
-                    Spacer(Modifier.height(ChannelerSpacing.xxs))
-                    Text(
-                        text = supportingText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.heroContent.copy(alpha = 0.86f),
-                    )
-                }
             }
-            SparkleGlyph(size = 20.dp)
+        }
+        Text(
+            text = statusLine,
+            style = MaterialTheme.typography.titleLarge,
+            color = palette.heroContent,
+        )
+        if (!supportingText.isNullOrBlank()) {
+            Text(
+                text = supportingText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.heroContent.copy(alpha = 0.86f),
+            )
         }
         if (actions != null) {
             FlowRow(
@@ -303,6 +310,7 @@ fun CategoryCard(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     horizontal: Boolean = false,
+    enabled: Boolean = true,
 ) {
     val palette = LocalSignaturePalette.current
     val colors = palette.category(slot)
@@ -310,12 +318,13 @@ fun CategoryCard(
     val base = modifier
         .clip(shape)
         .background(colors.container)
+        .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
         .semantics {
             role = Role.Button
             contentDescription = label
             this.selected = selected
         }
-        .clickable(role = Role.Button, onClick = onClick)
+        .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
     if (horizontal) {
         Row(
             modifier = base
@@ -665,6 +674,7 @@ fun ChannelerBottomBar(
     activeRoute: String,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
+    applyNavigationInsets: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     val density = LocalDensity.current
@@ -681,8 +691,14 @@ fun ChannelerBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(
-                    WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
+                .then(
+                    if (applyNavigationInsets) {
+                        Modifier.windowInsetsPadding(
+                            WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
+                        )
+                    } else {
+                        Modifier
+                    },
                 )
                 .heightIn(min = ChannelerSpacing.bottomBarHeight)
                 .padding(horizontal = ChannelerSpacing.xs, vertical = 6.dp),
@@ -933,5 +949,182 @@ fun ReadOnlyChip(
             style = MaterialTheme.typography.labelMedium,
             color = scheme.onSurfaceVariant,
         )
+    }
+}
+
+
+/** Data for a folder/content tile in the adaptive content grid. */
+data class ContentTileItem(
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val slot: CategorySlot? = null,
+    val pinned: Boolean = false,
+    val tagged: Boolean = false,
+    val selected: Boolean = false,
+    val enabled: Boolean = true,
+)
+
+/** Content/folder tile card: 132dp minimum, 24dp radius, selectable state + check. */
+@Composable
+fun ContentTileCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    slot: CategorySlot? = null,
+    selected: Boolean = false,
+    pinned: Boolean = false,
+    tagged: Boolean = false,
+    enabled: Boolean = true,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = ExpressiveShapes.card
+    val container = if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh
+    val content = if (selected) scheme.onPrimaryContainer else scheme.onSurface
+    val secondary = if (selected) {
+        scheme.onPrimaryContainer.copy(alpha = 0.78f)
+    } else {
+        scheme.onSurfaceVariant
+    }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = ChannelerSpacing.tileMinHeight)
+            .clip(shape)
+            .background(container)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
+            .semantics {
+                role = Role.Button
+                this.selected = selected
+                contentDescription = title
+            }
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(ChannelerSpacing.sm),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            ChannelerIconTile(
+                slot = slot,
+                icon = icon,
+                selected = selected,
+                size = 40.dp,
+            )
+            Box(
+                modifier = Modifier.size(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                when {
+                    selected -> Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(ExpressiveShapes.badgeCircle)
+                            .background(scheme.primary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            tint = scheme.onPrimary,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                    pinned -> Icon(
+                        imageVector = Icons.Filled.Star,
+                        contentDescription = null,
+                        tint = scheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    else -> Icon(
+                        imageVector = Icons.Outlined.Star,
+                        contentDescription = null,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = ChannelerSpacing.xs),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = content,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle.isNotBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (tagged) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(ExpressiveShapes.badgeCircle)
+                                .background(scheme.tertiary),
+                        )
+                    }
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = secondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Adaptive content/folder tile grid: 2 normal columns -> 1 at high font scale. */
+@Composable
+fun ContentTileGrid(
+    items: List<ContentTileItem>,
+    onSelect: (ContentTileItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val columns = AdaptiveLayout.contentColumns(
+            fontScale = density.fontScale,
+            widthDp = maxWidth.value,
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(ChannelerSpacing.contentGap)) {
+            items.chunked(columns).forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.contentGap),
+                ) {
+                    rowItems.forEach { item ->
+                        ContentTileCard(
+                            title = item.title,
+                            subtitle = item.subtitle,
+                            icon = item.icon,
+                            slot = item.slot,
+                            selected = item.selected,
+                            pinned = item.pinned,
+                            tagged = item.tagged,
+                            enabled = item.enabled,
+                            onClick = { onSelect(item) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    repeat(columns - rowItems.size) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
     }
 }

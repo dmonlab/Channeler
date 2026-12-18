@@ -62,6 +62,7 @@ uniform float uLabelEnabled;
 uniform float3 uBaseColor;
 uniform float3 uHighlightColor;
 uniform float3 uSparkleColor;
+uniform float3 uStarColor;
 uniform float uGlossAlpha;
 
 float sdRoundRect(float2 p, float2 halfSize, float radius) {
@@ -161,7 +162,7 @@ half4 main(float2 p) {
     float aa = clamp(1.0 / max(starRadius, 1.0), 0.0, 0.5);
     float starMask = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, astroid);
     float starCoverage = starMask * starAlpha;
-    float3 starColor = pickColor(starCenter.x / max(w, 1.0));
+    float3 starColor = uStarColor;
 
     premul = starColor * starCoverage + premul * (1.0 - starCoverage);
     alpha = starCoverage + alpha * (1.0 - starCoverage);
@@ -213,6 +214,7 @@ object AgslShimmerRenderer {
         labelFeatherPx: Float,
         phaseSeconds: Float,
         stops: List<Color>,
+        starColor: Color,
         topGlossAlpha: Float,
     ): Boolean {
         val runtime = shader ?: return false
@@ -245,6 +247,7 @@ object AgslShimmerRenderer {
         runtime.setFloatUniform("uBaseColor", base.red, base.green, base.blue)
         runtime.setFloatUniform("uHighlightColor", highlight.red, highlight.green, highlight.blue)
         runtime.setFloatUniform("uSparkleColor", sparkle.red, sparkle.green, sparkle.blue)
+        runtime.setFloatUniform("uStarColor", starColor.red, starColor.green, starColor.blue)
         runtime.setFloatUniform("uGlossAlpha", topGlossAlpha)
 
         paint.shader = runtime

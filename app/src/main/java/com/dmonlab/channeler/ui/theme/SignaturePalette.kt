@@ -42,6 +42,7 @@ data class SignaturePalette(
     val solidPillStops: List<Color>,
     val heroPillStops: List<Color>,
     val pillLabel: Color,
+    val pillStar: Color,
     val heroStops: List<Color>,
     val heroContent: Color,
     val topGloss: Color?,
@@ -65,9 +66,10 @@ private object StaticFallbackTokens {
     val motifMint = Color(0xFF81C995)
     val motifIris = Color(0xFF8AB4F8)
 
-    val solidDark = listOf(Color(0xFF3F2A37), Color(0xFF533B49), Color(0xFF765267))
-    val heroPillDark = listOf(Color(0xFF533B49), Color(0xFF765267), Color(0xFF8A5C73))
-    val pillLight = listOf(Color(0xFFEAD9F8), Color(0xFFF3E8FD), Color(0xFFC58AF9))
+    // Bright periwinkle signature pill (static fallback) with a high-contrast ink label.
+    val periwinklePill = listOf(Color(0xFFCFDDFC), Color(0xFFE1EAFE), Color(0xFFB9CCFA))
+    val pillLabelNavy = Color(0xFF0E2447)
+    val periwinkleStar = Color(0xFF8FACEF)
     val heroCardDark = listOf(Color(0xFF6B4B5D), Color(0xFF533B49), Color(0xFF3F2A37))
     val heroCardLight = listOf(Color(0xFFF3E8FD), Color(0xFFEAD9F8), Color(0xFFDDC6F3))
 
@@ -158,9 +160,10 @@ fun resolveSignaturePalette(
             lobeTopRight = StaticFallbackTokens.motifGold,
             lobeBottomRight = StaticFallbackTokens.motifMint,
             lobeBottomLeft = StaticFallbackTokens.motifIris,
-            solidPillStops = if (isDark) StaticFallbackTokens.solidDark else StaticFallbackTokens.pillLight,
-            heroPillStops = if (isDark) StaticFallbackTokens.heroPillDark else StaticFallbackTokens.pillLight,
-            pillLabel = if (isDark) StaticFallbackTokens.onAccentDark else StaticFallbackTokens.onAccentLight,
+            solidPillStops = StaticFallbackTokens.periwinklePill,
+            heroPillStops = StaticFallbackTokens.periwinklePill,
+            pillLabel = StaticFallbackTokens.pillLabelNavy,
+            pillStar = StaticFallbackTokens.periwinkleStar,
             heroStops = if (isDark) StaticFallbackTokens.heroCardDark else StaticFallbackTokens.heroCardLight,
             heroContent = if (isDark) StaticFallbackTokens.onAccentDark else StaticFallbackTokens.onAccentLight,
             topGloss = StaticFallbackTokens.topGloss,
@@ -173,18 +176,11 @@ fun resolveSignaturePalette(
     }
 
     // Dynamic mode: only direct active-scheme roles, no literal colours or custom blends.
-    val pillStops = listOf(
-        scheme.surfaceContainerHighest,
-        scheme.primaryContainer,
-        scheme.tertiaryContainer,
-    )
+    // Solid/Hero pills use the bright primary role with its paired onPrimary label;
+    // Tonal stays on primaryContainer with onPrimaryContainer in the component.
+    val pillStops = listOf(scheme.primary, scheme.primary, scheme.primary)
     val pillLabel = selectOnRole(
-        candidates = listOf(
-            scheme.onPrimaryContainer,
-            scheme.onSurface,
-            scheme.onSecondaryContainer,
-            scheme.onTertiaryContainer,
-        ),
+        candidates = listOf(scheme.onPrimary, scheme.onSurface, scheme.onPrimaryContainer),
         stops = pillStops,
     )
     val heroStops = listOf(scheme.primaryContainer, scheme.secondaryContainer)
@@ -214,6 +210,7 @@ fun resolveSignaturePalette(
         solidPillStops = pillStops,
         heroPillStops = pillStops,
         pillLabel = pillLabel,
+        pillStar = scheme.tertiary,
         heroStops = heroStops,
         heroContent = heroContent,
         topGloss = null,

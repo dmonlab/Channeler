@@ -1,5 +1,6 @@
 package com.dmonlab.channeler.ui.components
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,14 +13,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -35,19 +36,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
-import android.os.Build
 import androidx.compose.ui.unit.dp
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.settings.ThemeMode
 import com.dmonlab.channeler.data.settings.ThemePalette
+import com.dmonlab.channeler.ui.navigation.AppRoutes
 import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
+import com.dmonlab.channeler.ui.navigation.TopLevelDestination
 import com.dmonlab.channeler.ui.theme.AppTheme
 import com.dmonlab.channeler.ui.theme.CategorySlot
 import com.dmonlab.channeler.ui.theme.ChannelerSpacing
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
+import com.dmonlab.channeler.ui.theme.LocalSignaturePalette
 
 /**
  * Debug-only component gallery. Chrome and controls stay at normal text scale while the
@@ -89,8 +93,8 @@ fun ComponentGalleryScreen(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = stringResource(R.string.gallery_help),
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = stringResource(R.string.gallery_controls_note),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 PillSegmentedSelector(
@@ -171,6 +175,8 @@ fun ComponentGalleryScreen(
 @Composable
 private fun GalleryStage() {
     val scheme = MaterialTheme.colorScheme
+    val palette = LocalSignaturePalette.current
+    var previewRoute by remember { mutableStateOf(AppRoutes.BOARDS) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -179,62 +185,258 @@ private fun GalleryStage() {
             .padding(ChannelerSpacing.sm),
         verticalArrangement = Arrangement.spacedBy(ChannelerSpacing.md),
     ) {
-        GallerySectionLabel(stringResource(R.string.gallery_section_sparkle))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.sm),
-        ) {
-            SparkleBadge(size = 32.dp)
-            SparkleBadge(size = 24.dp)
-            SparkleGlyph(size = 24.dp)
-        }
-
-        GallerySectionLabel(stringResource(R.string.gallery_section_pills))
+        GallerySection(
+            title = stringResource(R.string.gallery_section_pills),
+            description = stringResource(R.string.gallery_pills_help),
+        )
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs),
             verticalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs),
         ) {
-            SignaturePill(text = "Review changes", onClick = {}, style = SignaturePillStyle.HERO)
-            SignaturePill(text = "Apply changes", onClick = {}, style = SignaturePillStyle.SOLID)
-            SignaturePill(text = "Tonal action", onClick = {}, style = SignaturePillStyle.TONAL)
-            SignaturePill(text = "Compact", onClick = {}, compact = true)
-            SignaturePill(text = "Disabled", onClick = {}, enabled = false)
+            SignaturePill(
+                text = stringResource(R.string.gallery_pill_auto_organize),
+                onClick = {},
+                style = SignaturePillStyle.SOLID,
+            )
+            SignaturePill(
+                text = stringResource(R.string.gallery_pill_batch_sort),
+                onClick = {},
+                style = SignaturePillStyle.SOLID,
+                glyph = SignaturePillGlyph.MAGIC_PENCIL,
+            )
+            SignaturePill(
+                text = stringResource(R.string.gallery_pill_quick_tag),
+                onClick = {},
+                style = SignaturePillStyle.TONAL,
+            )
+            SignaturePill(
+                text = stringResource(R.string.gallery_pill_unavailable),
+                onClick = {},
+                enabled = false,
+            )
+            SignaturePill(
+                text = stringResource(R.string.gallery_pill_compact_solid),
+                onClick = {},
+                style = SignaturePillStyle.SOLID,
+                compact = true,
+            )
+            SignaturePill(
+                text = stringResource(R.string.gallery_pill_compact_tonal),
+                onClick = {},
+                style = SignaturePillStyle.TONAL,
+                compact = true,
+            )
+            SignaturePill(
+                text = stringResource(R.string.gallery_pill_read_only),
+                onClick = {},
+                enabled = false,
+                compact = true,
+            )
         }
 
-        GallerySectionLabel(stringResource(R.string.gallery_section_hero))
+        GallerySection(
+            title = stringResource(R.string.gallery_section_sparkle),
+            description = stringResource(R.string.gallery_badges_help),
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.sm),
+        ) {
+            listOf(24, 32, 48).forEach { size ->
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    SparkleBadge(size = size.dp)
+                    Text(
+                        text = "${size}dp",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs),
+        ) {
+            SparkleSurfaceSample(
+                label = stringResource(R.string.gallery_surface_category),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 64.dp)
+                    .clip(ExpressiveShapes.cardSmall)
+                    .background(scheme.surfaceContainerHigh)
+                    .padding(ChannelerSpacing.sm),
+                contentColor = scheme.onSurface,
+            )
+            SparkleSurfaceSample(
+                label = stringResource(R.string.gallery_surface_hero),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 64.dp)
+                    .clip(ExpressiveShapes.cardSmall)
+                    .background(Brush.linearGradient(colors = palette.heroStops))
+                    .padding(ChannelerSpacing.sm),
+                contentColor = palette.heroContent,
+            )
+        }
+
+        GallerySection(
+            title = stringResource(R.string.gallery_section_hero),
+            description = stringResource(R.string.gallery_hero_help),
+        )
         HeroCard(
-            statusLine = "18 boards · 3 pinned",
-            supportingText = "Browse boards or open your offline archives.",
+            eyebrow = stringResource(R.string.gallery_hero_eyebrow),
+            statusLine = stringResource(R.string.gallery_hero_status_enabled),
             actions = {
                 SignaturePill(
-                    text = "Browse boards",
+                    text = stringResource(R.string.gallery_pill_auto_organize),
                     onClick = {},
                     style = SignaturePillStyle.SOLID,
                     compact = true,
                 )
+                SignaturePill(
+                    text = stringResource(R.string.gallery_pill_batch_sort),
+                    onClick = {},
+                    style = SignaturePillStyle.SOLID,
+                    compact = true,
+                    glyph = SignaturePillGlyph.MAGIC_PENCIL,
+                )
+            },
+        )
+        HeroCard(
+            eyebrow = stringResource(R.string.gallery_hero_eyebrow_disabled),
+            statusLine = stringResource(R.string.gallery_hero_status_disabled),
+            actions = {
+                SignaturePill(
+                    text = stringResource(R.string.gallery_pill_auto_organize),
+                    onClick = {},
+                    enabled = false,
+                    compact = true,
+                )
+                SignaturePill(
+                    text = stringResource(R.string.gallery_pill_batch_sort),
+                    onClick = {},
+                    enabled = false,
+                    compact = true,
+                    glyph = SignaturePillGlyph.MAGIC_PENCIL,
+                )
             },
         )
 
-        GallerySectionLabel(stringResource(R.string.gallery_section_summary))
+        GallerySection(
+            title = stringResource(R.string.gallery_section_summary),
+            description = stringResource(R.string.gallery_summary_help),
+        )
         SummaryCard(
-            title = "Pinned boards",
-            value = "3 / 10",
-            supportingText = "30% of the default board set",
-            progress = AdaptiveLayout.progressFraction(3f, 10f),
+            title = stringResource(R.string.gallery_summary_title),
+            value = stringResource(R.string.gallery_summary_value),
+            progress = AdaptiveLayout.progressFraction(68f, 100f),
         )
 
-        GallerySectionLabel(stringResource(R.string.gallery_section_categories))
+        GallerySection(
+            title = stringResource(R.string.gallery_section_categories),
+            description = stringResource(R.string.gallery_categories_help),
+        )
         CategoryGrid(
             items = listOf(
-                CategoryGridItem(CategorySlot.MINT, "Pinned", Icons.Filled.Star),
-                CategoryGridItem(CategorySlot.CORAL, "Boards", Icons.Filled.Home),
-                CategoryGridItem(CategorySlot.IRIS, "Search", Icons.Filled.Search),
-                CategoryGridItem(CategorySlot.PLUM, "Archives", Icons.Filled.DateRange),
-                CategoryGridItem(CategorySlot.GOLD, "Media", Icons.Filled.PlayArrow),
-                CategoryGridItem(CategorySlot.MOONSTONE, "Settings", Icons.Filled.Settings),
+                CategoryGridItem(
+                    CategorySlot.MINT,
+                    stringResource(R.string.gallery_category_downloads),
+                    Icons.Filled.KeyboardArrowDown,
+                ),
+                CategoryGridItem(
+                    CategorySlot.CORAL,
+                    stringResource(R.string.gallery_category_images),
+                    Icons.Filled.Star,
+                ),
+                CategoryGridItem(
+                    CategorySlot.IRIS,
+                    stringResource(R.string.gallery_category_documents),
+                    Icons.Filled.Home,
+                ),
+                CategoryGridItem(
+                    CategorySlot.PLUM,
+                    stringResource(R.string.gallery_category_audio),
+                    Icons.Filled.PlayArrow,
+                ),
+                CategoryGridItem(
+                    CategorySlot.GOLD,
+                    stringResource(R.string.gallery_category_archives),
+                    Icons.Filled.DateRange,
+                ),
+                CategoryGridItem(
+                    CategorySlot.MOONSTONE,
+                    stringResource(R.string.gallery_category_trash),
+                    Icons.Filled.Delete,
+                ),
             ),
             onSelect = {},
-            selectedLabel = "Boards",
+        )
+        CategoryCard(
+            slot = CategorySlot.MOONSTONE,
+            label = stringResource(R.string.gallery_category_disabled),
+            icon = Icons.Filled.Delete,
+            onClick = {},
+            enabled = false,
+            horizontal = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        GallerySection(
+            title = stringResource(R.string.gallery_section_folders),
+            description = stringResource(R.string.gallery_folders_help),
+        )
+        ContentTileGrid(
+            items = listOf(
+                ContentTileItem(
+                    title = stringResource(R.string.gallery_folder_project_orion),
+                    subtitle = stringResource(R.string.gallery_folder_16_items),
+                    icon = Icons.Filled.Home,
+                    slot = CategorySlot.IRIS,
+                    pinned = true,
+                ),
+                ContentTileItem(
+                    title = stringResource(R.string.gallery_folder_tax_receipts),
+                    subtitle = stringResource(R.string.gallery_folder_26_items),
+                    icon = Icons.Filled.Home,
+                    slot = CategorySlot.IRIS,
+                    tagged = true,
+                ),
+                ContentTileItem(
+                    title = stringResource(R.string.gallery_folder_design_assets),
+                    subtitle = stringResource(R.string.gallery_folder_27_items),
+                    icon = Icons.Filled.Home,
+                    slot = CategorySlot.IRIS,
+                    selected = true,
+                ),
+                ContentTileItem(
+                    title = stringResource(R.string.gallery_folder_invoices),
+                    subtitle = stringResource(R.string.gallery_folder_27_items),
+                    icon = Icons.Filled.Home,
+                    slot = CategorySlot.IRIS,
+                    enabled = false,
+                ),
+            ),
+            onSelect = {},
+        )
+
+        GallerySection(
+            title = stringResource(R.string.gallery_section_bottom_nav),
+            description = stringResource(R.string.gallery_bottom_nav_help),
+        )
+        ChannelerBottomBar(
+            destinations = TopLevelDestination.entries.map { destination ->
+                BottomBarDestination(
+                    route = destination.route,
+                    label = stringResource(destination.labelRes),
+                    icon = destination.icon,
+                )
+            },
+            activeRoute = previewRoute,
+            onSelect = { previewRoute = it },
+            applyNavigationInsets = false,
         )
 
         GallerySectionLabel(stringResource(R.string.gallery_section_chips))
@@ -317,6 +519,47 @@ private fun GalleryStage() {
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SparkleSurfaceSample(
+    label: String,
+    modifier: Modifier,
+    contentColor: androidx.compose.ui.graphics.Color,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs),
+    ) {
+        SparkleGlyph(size = 20.dp)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = contentColor,
+        )
+    }
+}
+
+@Composable
+private fun GallerySection(
+    title: String,
+    description: String? = null,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        if (!description.isNullOrBlank()) {
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

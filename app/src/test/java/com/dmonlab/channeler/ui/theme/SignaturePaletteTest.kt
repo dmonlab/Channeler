@@ -61,21 +61,19 @@ class SignaturePaletteTest {
         assertEquals(Color(0xFF81C995), lightPalette.lobeBottomRight)
         assertEquals(Color(0xFF8AB4F8), lightPalette.lobeBottomLeft)
 
-        assertEquals(listOf(Color(0xFF3F2A37), Color(0xFF533B49), Color(0xFF765267)), darkPalette.solidPillStops)
-        assertEquals(
-            listOf(Color(0xFF533B49), Color(0xFF765267), Color(0xFF8A5C73)),
-            darkPalette.heroPillStops,
-        )
-        assertEquals(Color(0xFFF5EBF0), darkPalette.pillLabel)
+        val periwinkle = listOf(Color(0xFFCFDDFC), Color(0xFFE1EAFE), Color(0xFFB9CCFA))
+        assertEquals(periwinkle, darkPalette.solidPillStops)
+        assertEquals(periwinkle, darkPalette.heroPillStops)
+        assertEquals(periwinkle, lightPalette.solidPillStops)
+        assertEquals(periwinkle, lightPalette.heroPillStops)
+        assertEquals(Color(0xFF0E2447), darkPalette.pillLabel)
+        assertEquals(Color(0xFF0E2447), lightPalette.pillLabel)
+        assertEquals(Color(0xFF8FACEF), darkPalette.pillStar)
+        assertEquals(Color(0xFF8FACEF), lightPalette.pillStar)
         assertEquals(
             listOf(Color(0xFF6B4B5D), Color(0xFF533B49), Color(0xFF3F2A37)),
             darkPalette.heroStops,
         )
-        assertEquals(
-            listOf(Color(0xFFEAD9F8), Color(0xFFF3E8FD), Color(0xFFC58AF9)),
-            lightPalette.solidPillStops,
-        )
-        assertEquals(Color(0xFF3F2A37), lightPalette.pillLabel)
         assertEquals(
             listOf(Color(0xFFF3E8FD), Color(0xFFEAD9F8), Color(0xFFDDC6F3)),
             lightPalette.heroStops,
@@ -128,31 +126,14 @@ class SignaturePaletteTest {
             assertEquals(scheme.tertiary, palette.lobeTopRight)
             assertEquals(scheme.secondary, palette.lobeBottomRight)
             assertEquals(scheme.onSurfaceVariant, palette.lobeBottomLeft)
-            assertEquals(
-                listOf(scheme.surfaceContainerHighest, scheme.primaryContainer, scheme.tertiaryContainer),
-                palette.solidPillStops,
-            )
+            assertEquals(listOf(scheme.primary, scheme.primary, scheme.primary), palette.solidPillStops)
             assertEquals(palette.solidPillStops, palette.heroPillStops)
             assertEquals(listOf(scheme.primaryContainer, scheme.secondaryContainer), palette.heroStops)
-            assertEquals(
-                listOf(
-                    scheme.onPrimaryContainer,
-                    scheme.onSurface,
-                    scheme.onSecondaryContainer,
-                    scheme.onTertiaryContainer,
-                ),
-                listOf(
-                    scheme.onPrimaryContainer,
-                    scheme.onSurface,
-                    scheme.onSecondaryContainer,
-                    scheme.onTertiaryContainer,
-                ),
-            )
+            assertEquals(scheme.tertiary, palette.pillStar)
             assertTrue(palette.pillLabel in listOf(
-                scheme.onPrimaryContainer,
+                scheme.onPrimary,
                 scheme.onSurface,
-                scheme.onSecondaryContainer,
-                scheme.onTertiaryContainer,
+                scheme.onPrimaryContainer,
             ))
             assertTrue(palette.heroContent in listOf(
                 scheme.onPrimaryContainer,
