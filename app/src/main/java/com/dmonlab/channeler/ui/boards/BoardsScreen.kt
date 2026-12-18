@@ -1,13 +1,8 @@
 package com.dmonlab.channeler.ui.boards
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -45,8 +40,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,6 +53,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -74,6 +68,9 @@ import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun BoardsRoute(
@@ -371,6 +368,11 @@ private fun CategoryChips(
     }
 }
 
+private data class BoardsListDisplayState(
+    val boards: List<Board> = emptyList(),
+    val enteringCodes: Set<String> = emptySet(),
+)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BoardsList(
@@ -381,6 +383,7 @@ private fun BoardsList(
 ) {
     val chrome = LocalShellChromeInsets.current
     val motion = LocalMotionSpecs.current
+    val placementAnimationSpec = motion.snappy<IntOffset>()
     val headerTitle = uiState.selectedCategory ?: stringResource(
         if (uiState.homeTab == BoardHomeTab.PINNED) {
             R.string.boards_tab_pinned
@@ -388,43 +391,24 @@ private fun BoardsList(
             R.string.boards_tab_boards
         },
     )
-    val exitDirection = if (uiState.homeTab == BoardHomeTab.BOARDS) 1 else -1
-    val displayedBoards = remember { mutableStateListOf<Board>() }
-    val exitingCodes = remember { mutableStateMapOf<String, Boolean>() }
-    val contextKey = Triple(uiState.homeTab, uiState.query, uiState.selectedCategory)
-    var lastContextKey by remember { mutableStateOf(contextKey) }
+    var displayState by remember { mutableStateOf(BoardsListDisplayState()) }
 
-    LaunchedEffect(contextKey, uiState.boards) {
+    LaunchedEffect(uiState.boards) {
         val incoming = uiState.boards
-        if (contextKey != lastContextKey || displayedBoards.isEmpty()) {
-            lastContextKey = contextKey
-            exitingCodes.clear()
-            displayedBoards.clear()
-            displayedBoards.addAll(incoming)
-            return@LaunchedEffect
-        }
-        val incomingByCode = incoming.associateBy { it.code }
-        val incomingCodes = incomingByCode.keys
-        exitingCodes.keys
-            .filter { it in incomingCodes }
-            .forEach { exitingCodes.remove(it) }
-        displayedBoards
-            .filter { it.code !in incomingCodes }
-            .forEach { board ->
-                if (exitingCodes[board.code] != true) exitingCodes[board.code] = true
-            }
-        val oldOrder = displayedBoards.toList()
-        val oldCodes = oldOrder.mapTo(HashSet()) { it.code }
-        displayedBoards.clear()
-        oldOrder.forEach { old ->
-            val updated = incomingByCode[old.code]
-            when {
-                updated != null -> displayedBoards.add(updated)
-                exitingCodes[old.code] == true -> displayedBoards.add(old)
-            }
-        }
-        incoming.forEach { board ->
-            if (board.code !in oldCodes) displayedBoards.add(board)
+        val previousCodes = displayState.boards.mapTo(HashSet()) { it.code }
+        val enteringCodes = incoming
+            .asSequence()
+            .map { it.code }
+            .filterTo(HashSet()) { it !in previousCodes }
+        displayState = BoardsListDisplayState(
+            boards = incoming,
+            enteringCodes = enteringCodes,
+        )
+        // Only rows composed for this update fade in; rows that enter composition later
+        // while scrolling should already be fully visible.
+        if (enteringCodes.isNotEmpty()) {
+            delay(ENTER_ANIMATION_WINDOW_MILLIS)
+            displayState = displayState.copy(enteringCodes = emptySet())
         }
     }
 
@@ -434,76 +418,92 @@ private fun BoardsList(
             start = 16.dp,
             end = 16.dp,
             top = 4.dp,
-            bottom = chrome.scrollContentBottomPadding(24.dp),
+            bottom = chrome.scrollContentBottomPadding(14.dp),
         ),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(key = "boards_header", contentType = "header") {
-            SectionHeader(
-                title = headerTitle,
-                count = displayedBoards.size,
-                modifier = Modifier.animateItemPlacement(animationSpec = motion.emphasized()),
-            )
+            // Spacing lives inside each row so it moves with the row's placement animation
+            // and collapses cleanly when the row is removed.
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SectionHeader(
+                    title = headerTitle,
+                    count = uiState.boards.size,
+                    modifier = Modifier.animateItemPlacement(animationSpec = placementAnimationSpec),
+                )
+                Spacer(Modifier.height(10.dp))
+            }
         }
         items(
-            items = displayedBoards,
+            items = displayState.boards,
             key = { board -> board.code },
             contentType = { "board" },
         ) { board ->
             AnimatedBoardRow(
                 board = board,
-                exiting = exitingCodes[board.code] == true,
-                exitDirection = exitDirection,
+                animateEnter = board.code in displayState.enteringCodes,
                 showCategory = uiState.categoriesEnabled,
                 onTogglePin = { onTogglePin(board.code) },
                 onClick = { onBoardClick(board.code) },
-                onExitFinished = { code ->
-                    exitingCodes.remove(code)
-                    displayedBoards.removeAll { it.code == code }
-                },
-                modifier = Modifier.animateItemPlacement(animationSpec = motion.emphasized()),
+                modifier = Modifier.animateItemPlacement(animationSpec = placementAnimationSpec),
             )
         }
     }
 }
 
+private const val ENTER_ANIMATION_WINDOW_MILLIS = 150L
+
 @Composable
 private fun AnimatedBoardRow(
     board: Board,
-    exiting: Boolean,
-    exitDirection: Int,
+    animateEnter: Boolean,
     showCategory: Boolean,
     onTogglePin: () -> Unit,
     onClick: () -> Unit,
-    onExitFinished: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val motion = LocalMotionSpecs.current
-    val visibleState = remember(board.code) { MutableTransitionState(false) }
-    LaunchedEffect(exiting) {
-        visibleState.targetState = !exiting
+    val startsHidden = remember(board.code) { animateEnter }
+    val alphaFraction = remember(board.code) {
+        Animatable(if (startsHidden) 0f else 1f)
     }
-    LaunchedEffect(visibleState.isIdle, visibleState.currentState) {
-        if (visibleState.isIdle && !visibleState.currentState) {
-            onExitFinished(board.code)
+    val scaleFraction = remember(board.code) {
+        Animatable(if (startsHidden) 0.96f else 1f)
+    }
+
+    LaunchedEffect(board.code) {
+        if (startsHidden) {
+            coroutineScope {
+                launch {
+                    alphaFraction.animateTo(
+                        targetValue = 1f,
+                        animationSpec = motion.fade(),
+                    )
+                }
+                launch {
+                    scaleFraction.animateTo(
+                        targetValue = 1f,
+                        animationSpec = motion.emphasized(),
+                    )
+                }
+            }
         }
     }
-    AnimatedVisibility(
-        visibleState = visibleState,
-        enter = slideInHorizontally(animationSpec = motion.emphasized()) { width ->
-            -exitDirection * width
-        } + fadeIn(animationSpec = motion.fade()),
-        exit = slideOutHorizontally(animationSpec = motion.snappy()) { width ->
-            exitDirection * width
-        } + fadeOut(animationSpec = motion.fade()),
-        modifier = modifier,
-    ) {
+
+    Column(modifier = modifier.fillMaxWidth()) {
         BoardCard(
             board = board,
             showCategory = showCategory,
             onTogglePin = onTogglePin,
             onClick = onClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    alpha = alphaFraction.value
+                    scaleX = scaleFraction.value
+                    scaleY = scaleFraction.value
+                },
         )
+        Spacer(Modifier.height(10.dp))
     }
 }
 
