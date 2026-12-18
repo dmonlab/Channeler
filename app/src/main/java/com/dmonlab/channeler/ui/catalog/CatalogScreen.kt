@@ -557,7 +557,7 @@ private fun CatalogGrid(
     val layoutType = settings.layoutType
     val blurPreviews = settings.blurNsfwMediaPreviews && uiState.isNsfwBoard
     val density = LocalDensity.current
-    val bottomPadding = refreshContentBottomPadding(chrome.bottom)
+    val bottomPadding = refreshContentBottomPadding(chrome.bottom) + 16.dp
     val topPadding = chrome.top + 8.dp
     val contentPadding = PaddingValues(
         start = 16.dp,

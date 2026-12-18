@@ -234,9 +234,13 @@ fun BoardsScreen(
         item(key = "overview_summary", contentType = "summary") {
             SummaryCard(
                 title = stringResource(R.string.boards_summary_title),
-                value = stringResource(R.string.boards_summary_value, uiState.boards.size),
+                value = if (uiState.hiddenBoardCount > 0) {
+                    stringResource(R.string.boards_summary_hidden_value, uiState.hiddenBoardCount)
+                } else {
+                    stringResource(R.string.boards_summary_all_visible)
+                },
                 supportingText = if (uiState.hiddenBoardCount > 0) {
-                    stringResource(R.string.boards_summary_hidden, uiState.hiddenBoardCount)
+                    stringResource(R.string.boards_summary_hidden)
                 } else {
                     stringResource(R.string.boards_summary_visible)
                 },
@@ -474,6 +478,7 @@ private fun BoardRow(
         title = board.name,
         subtitle = subtitle,
         icon = Icons.Filled.Home,
+        monogram = "/${board.code}/",
         slot = slot,
         onClick = onClick,
         trailing = {

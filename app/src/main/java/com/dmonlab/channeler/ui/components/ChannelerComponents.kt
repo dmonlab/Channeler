@@ -506,6 +506,51 @@ fun ChannelerIconTile(
     }
 }
 
+/** Category-colored monogram tile for boards and compact text identifiers. */
+@Composable
+fun ChannelerMonogramTile(
+    monogram: String,
+    slot: CategorySlot?,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    size: Dp = 44.dp,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val palette = LocalSignaturePalette.current
+    val container = if (slot != null) {
+        palette.category(slot).container
+    } else if (selected) {
+        scheme.primaryContainer
+    } else {
+        scheme.surfaceContainerHigh
+    }
+    val content = if (slot != null) {
+        palette.category(slot).onContainer
+    } else if (selected) {
+        scheme.onPrimaryContainer
+    } else {
+        scheme.onSurfaceVariant
+    }
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(ExpressiveShapes.iconTile)
+            .background(container),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = monogram,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+            color = content,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 2.dp),
+        )
+    }
+}
+
 /** List row: 64dp minimum, icon tile, title/metadata, check for selected, trailing slot. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -518,6 +563,7 @@ fun ChannelerListRow(
     slot: CategorySlot? = null,
     selected: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    monogram: String? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -545,7 +591,15 @@ fun ChannelerListRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.sm),
     ) {
-        ChannelerIconTile(slot = slot, icon = icon, selected = selected)
+        if (monogram != null) {
+            ChannelerMonogramTile(
+                monogram = monogram,
+                slot = slot,
+                selected = selected,
+            )
+        } else {
+            ChannelerIconTile(slot = slot, icon = icon, selected = selected)
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,

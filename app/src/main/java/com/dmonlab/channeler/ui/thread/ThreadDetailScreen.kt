@@ -639,7 +639,7 @@ private fun ThreadContent(
     val collapsedCount = filteredPosts.count { it.isCollapsed }
     val chrome = LocalShellChromeInsets.current
 
-    val bottomPadding = refreshContentBottomPadding(chrome.bottom)
+    val bottomPadding = refreshContentBottomPadding(chrome.bottom) + 16.dp
     Box(
         modifier = Modifier
             .fillMaxSize()

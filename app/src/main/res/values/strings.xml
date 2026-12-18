@@ -20,10 +20,12 @@
     <string name="boards_hero_pinned">%1$d pinned boards</string>
     <string name="boards_hero_boards">%1$d boards ready to browse</string>
     <string name="boards_hero_supporting">Pick a board, or open your offline archives.</string>
-    <string name="boards_summary_title">Board library</string>
+    <string name="boards_summary_title">Board visibility</string>
     <string name="boards_summary_value">%1$d shown</string>
-    <string name="boards_summary_hidden">%1$d boards hidden by visibility settings</string>
-    <string name="boards_summary_visible">All visible boards are shown</string>
+    <string name="boards_summary_hidden_value">%1$d hidden</string>
+    <string name="boards_summary_all_visible">All visible</string>
+    <string name="boards_summary_hidden">Hidden boards stay out of search and pickers.</string>
+    <string name="boards_summary_visible">All boards are shown across search and pickers.</string>
     <string name="boards_categories_title">Categories</string>
     <string name="action_clear_search">Clear search</string>
     <string name="boards_filter_all">All</string>
@@ -330,7 +332,7 @@
     <string name="settings_section_downloads">Downloads</string>
     <string name="settings_section_archive">Archiving</string>
     <!-- Grouped Material 3 Expressive settings sections -->
-    <string name="settings_section_appearance_palette">Appearance &amp; palette</string>
+    <string name="settings_section_appearance_palette">Appearance</string>
     <string name="settings_section_typography_layout">Typography &amp; layout density</string>
     <string name="settings_section_motion_effects">Motion &amp; animation</string>
     <string name="settings_section_media_playback">Media &amp; playback</string>

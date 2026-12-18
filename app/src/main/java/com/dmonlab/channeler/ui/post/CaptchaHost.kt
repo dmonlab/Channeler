@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
@@ -403,12 +404,16 @@ private fun CaptchaSessionHost(
             ExpressiveCard(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(204.dp),
-                shape = ExpressiveShapes.container,
+                    .height(208.dp),
+                shape = ExpressiveShapes.cardSmall,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                 borderColor = null,
             ) {
-                Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(ExpressiveShapes.cardSmall),
+                ) {
                     AndroidView(
                         factory = { webView },
                         modifier = Modifier.fillMaxSize(),

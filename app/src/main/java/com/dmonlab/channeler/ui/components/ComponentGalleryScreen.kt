@@ -451,6 +451,7 @@ private fun GalleryStage() {
             title = "/g/ Technology",
             subtitle = "Pinned · 124 threads",
             icon = Icons.Filled.Home,
+            monogram = "/g/",
             slot = CategorySlot.MINT,
             onClick = {},
             trailing = {
