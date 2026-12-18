@@ -240,7 +240,6 @@ fun BoardsScreen(
                 } else {
                     stringResource(R.string.boards_summary_visible)
                 },
-                onClick = onOpenSettings,
             )
         }
 
