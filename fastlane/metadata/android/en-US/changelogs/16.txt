@@ -1,0 +1,5 @@
+Channeler 1.4.3 release.
+
+• Improved Boards and Pinned list animations when scrolling, pinning, unpinning and toggling NSFW boards.
+• Fixed NSFW boards being inserted at the bottom instead of staying alphabetically sorted.
+• Reduced animation stutter when filtering large board lists.
