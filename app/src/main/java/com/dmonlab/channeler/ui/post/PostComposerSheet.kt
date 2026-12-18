@@ -24,8 +24,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -57,6 +55,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.auth.PassAuthState
 import com.dmonlab.channeler.ui.components.ChannelerTonalButton
+import com.dmonlab.channeler.ui.components.SignaturePill
+import com.dmonlab.channeler.ui.components.SignaturePillGlyph
+import com.dmonlab.channeler.ui.components.SignaturePillStyle
 import com.dmonlab.channeler.ui.components.TonalTextField
 import com.dmonlab.channeler.ui.components.formatFileSize
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
@@ -201,7 +202,18 @@ fun PostComposerSheet(
                     Text(stringResource(R.string.composer_cancel))
                 }
                 Spacer(Modifier.weight(1f))
-                Button(
+                val submitLabel = when {
+                    state.isSubmitting -> stringResource(R.string.composer_submitting)
+                    state.cooldownSeconds > 0L -> stringResource(
+                        R.string.composer_retry_in,
+                        state.cooldownSeconds,
+                    )
+
+                    state.isNewThread -> stringResource(R.string.composer_submit_thread)
+                    else -> stringResource(R.string.composer_submit_reply)
+                }
+                SignaturePill(
+                    text = submitLabel,
                     onClick = {
                         focusManager.clearFocus()
                         keyboardController?.hide()
@@ -217,35 +229,14 @@ fun PostComposerSheet(
                         }
                     },
                     enabled = state.canSubmit,
-                    shape = ExpressiveShapes.pill,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                    ),
-                ) {
-                    if (state.isSubmitting) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                        )
-                        Spacer(Modifier.size(8.dp))
-                    }
-                    Text(
-                        text = when {
-                            state.isSubmitting -> stringResource(R.string.composer_submitting)
-                            state.cooldownSeconds > 0L -> stringResource(
-                                R.string.composer_retry_in,
-                                state.cooldownSeconds,
-                            )
-
-                            state.isNewThread -> stringResource(R.string.composer_submit_thread)
-                            else -> stringResource(R.string.composer_submit_reply)
-                        },
-                    )
-                }
+                    style = SignaturePillStyle.SOLID,
+                    glyph = if (state.isNewThread) {
+                        SignaturePillGlyph.MAGIC_PENCIL
+                    } else {
+                        SignaturePillGlyph.SPARKLE
+                    },
+                    loading = state.isSubmitting,
+                )
             }
         }
     }

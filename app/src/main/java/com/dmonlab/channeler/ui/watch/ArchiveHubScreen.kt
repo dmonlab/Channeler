@@ -205,7 +205,7 @@ private fun WatcherTab(
             SignaturePill(
                 text = stringResource(R.string.watcher_add),
                 onClick = onAdd,
-                style = SignaturePillStyle.SOLID,
+                style = SignaturePillStyle.TONAL,
             )
             SignaturePill(
                 text = if (uiState.isCheckingAll) {

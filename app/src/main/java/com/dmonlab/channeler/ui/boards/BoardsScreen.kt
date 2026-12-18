@@ -217,14 +217,14 @@ fun BoardsScreen(
                                     },
                                 )
                             },
-                            style = SignaturePillStyle.SOLID,
+                            style = SignaturePillStyle.TONAL,
                             compact = true,
                         )
                     }
                     SignaturePill(
                         text = stringResource(R.string.nav_archives),
                         onClick = onOpenArchives,
-                        style = SignaturePillStyle.SOLID,
+                        style = SignaturePillStyle.TONAL,
                         compact = true,
                     )
                 },
