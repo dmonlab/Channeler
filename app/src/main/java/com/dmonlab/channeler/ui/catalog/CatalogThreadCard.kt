@@ -97,6 +97,8 @@ fun CatalogThreadCard(
         animationSpec = motion.smooth(),
         label = "catalogCardContainer",
     )
+    val scheme = MaterialTheme.colorScheme
+    val hasActions = onToggleWatch != null || onToggleArchive != null
     ExpressiveCard(
         modifier = modifier
             .fillMaxWidth()
@@ -104,23 +106,18 @@ fun CatalogThreadCard(
             .clickable(onClick = onClick),
         shape = shape,
         containerColor = containerColor,
-        contentColor = if (isHighlighted) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        },
+        contentColor = if (isHighlighted) scheme.onPrimaryContainer else scheme.onSurface,
         borderColor = null,
         accentBorder = false,
         contentPadding = PaddingValues(0.dp),
     ) {
-        Box {
-            Column {
-                CatalogThumbnail(
-                    thread = thread,
-                    blurPreview = blurPreview,
-                    modifier = Modifier.padding(6.dp),
-                )
-                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+        Column {
+            CatalogThumbnail(
+                thread = thread,
+                blurPreview = blurPreview,
+                modifier = Modifier.padding(6.dp),
+            )
+            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                 val subject = thread.subject
                 val excerpt = thread.commentExcerpt
                 if (subject != null) {
@@ -137,7 +134,7 @@ fun CatalogThreadCard(
                     Text(
                         text = excerpt,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = scheme.onSurfaceVariant,
                         maxLines = if (subject != null) 3 else 4,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -149,92 +146,107 @@ fun CatalogThreadCard(
                             R.string.catalog_filter_highlighted,
                             filterRuleNames.joinToString(", "),
                         ),
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        containerColor = scheme.tertiaryContainer,
+                        contentColor = scheme.onTertiaryContainer,
                         maxLines = 2,
                     )
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = listOfNotNull(
-                        stringResource(R.string.catalog_replies_count, thread.replies),
-                        stringResource(R.string.catalog_images_count, thread.images),
-                        stringResource(R.string.thread_post_number, thread.threadId),
-                        stringResource(R.string.catalog_viewed).takeIf { isViewed },
-                    ).joinToString(" · "),
-                    style = LocalAppTextStyles.current.metadata,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                }
-            }
-            if (onToggleWatch != null || onToggleArchive != null) {
-                var menuExpanded by remember { mutableStateOf(false) }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(10.dp),
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    IconButton(
-                        onClick = { menuExpanded = true },
-                        modifier = Modifier
-                            .size(32.dp)
-                            .background(
-                                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
-                                CircleShape,
-                            ),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.MoreVert,
-                            contentDescription = stringResource(R.string.catalog_thread_menu),
-                            modifier = Modifier.size(18.dp),
+                    Text(
+                        text = listOfNotNull(
+                            stringResource(R.string.catalog_replies_count, thread.replies),
+                            stringResource(R.string.catalog_images_count, thread.images),
+                            stringResource(R.string.thread_post_number, thread.threadId),
+                            stringResource(R.string.catalog_viewed).takeIf { isViewed },
+                        ).joinToString(" · "),
+                        style = LocalAppTextStyles.current.metadata,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (hasActions) {
+                        CatalogThreadOverflowMenu(
+                            isWatched = isWatched,
+                            isArchived = isArchived,
+                            onToggleWatch = onToggleWatch,
+                            onToggleArchive = onToggleArchive,
                         )
                     }
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                    ) {
-                        if (onToggleWatch != null) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        stringResource(
-                                            if (isWatched) {
-                                                R.string.thread_action_unwatch
-                                            } else {
-                                                R.string.thread_action_watch
-                                            },
-                                        ),
-                                    )
-                                },
-                                onClick = {
-                                    menuExpanded = false
-                                    onToggleWatch()
-                                },
-                            )
-                        }
-                        if (onToggleArchive != null) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        stringResource(
-                                            if (isArchived) {
-                                                R.string.thread_action_unarchive
-                                            } else {
-                                                R.string.thread_action_archive
-                                            },
-                                        ),
-                                    )
-                                },
-                                onClick = {
-                                    menuExpanded = false
-                                    onToggleArchive()
-                                },
-                            )
-                        }
-                    }
                 }
+            }
+        }
+    }
+}
+
+/** Subtle overflow menu in the card footer; avoids covering the thread artwork. */
+@Composable
+private fun CatalogThreadOverflowMenu(
+    isWatched: Boolean,
+    isArchived: Boolean,
+    onToggleWatch: (() -> Unit)?,
+    onToggleArchive: (() -> Unit)?,
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    val scheme = MaterialTheme.colorScheme
+    Box {
+        IconButton(
+            onClick = { menuExpanded = true },
+            modifier = Modifier.size(40.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.catalog_thread_menu),
+                tint = scheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+        ) {
+            if (onToggleWatch != null) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(
+                                if (isWatched) {
+                                    R.string.thread_action_unwatch
+                                } else {
+                                    R.string.thread_action_watch
+                                },
+                            ),
+                        )
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        onToggleWatch()
+                    },
+                )
+            }
+            if (onToggleArchive != null) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(
+                                if (isArchived) {
+                                    R.string.thread_action_unarchive
+                                } else {
+                                    R.string.thread_action_archive
+                                },
+                            ),
+                        )
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        onToggleArchive()
+                    },
+                )
             }
         }
     }
