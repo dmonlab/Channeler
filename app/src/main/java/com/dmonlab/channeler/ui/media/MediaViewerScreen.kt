@@ -3,6 +3,7 @@ package com.dmonlab.channeler.ui.media
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -44,14 +45,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -78,7 +82,8 @@ import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
  * Full-screen, immersive image/WebM viewer.
  *
  * Hosted by the app shell above the navigation graph so it covers the whole window
- * (edge-to-edge), hides the system bars while open, and restores them on exit. Swiping
+ * (edge-to-edge). System bars stay visible in portrait and are hidden for immersive
+ * landscape viewing; they are restored on exit. Swiping
  * moves across every media attachment in the thread; the floating top bar shows post
  * number, filename, dimensions, file size, position and a Save pill, and tapping the
  * media toggles the overlays with expiring spring motion.
@@ -95,6 +100,8 @@ fun MediaViewerScreen(
     val context = LocalContext.current
     val view = LocalView.current
     val activity = remember(view) { view.context.findActivity() }
+    val configuration = LocalConfiguration.current
+    val hideSystemBars = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     val items = remember(request) { request.mediaItems }
     val initialPage = remember(request) { request.initialIndex }
@@ -108,22 +115,48 @@ fun MediaViewerScreen(
     // Session-scoped mute: persists across swipes within this viewer, and a fresh
     // session (viewer exited and reopened) starts from the Settings default.
     val muteSession = remember { MediaMuteSession(defaultMuted = settings.videoMutedByDefault) }
+    val videoControlsState = remember { MediaVideoControlsState() }
     var controlsVisible by remember { mutableStateOf(true) }
+    // The viewer's "current" page only advances once the pager settles. Reading
+    // PagerState.currentPage directly would switch the top bar, active player and
+    // controls at the swipe midpoint, making them jump/recompose mid-gesture. It also
+    // anchors preloading so crossing the midpoint cannot kick off new work while the
+    // user's finger is still moving.
+    var settledPage by remember(items) {
+        mutableIntStateOf(initialPage.coerceIn(0, (items.size - 1).coerceAtLeast(0)))
+    }
+    LaunchedEffect(pagerState, items) {
+        snapshotFlow { pagerState.isScrollInProgress to pagerState.currentPage }
+            .collect { (scrolling, page) ->
+                if (!scrolling && items.isNotEmpty()) {
+                    settledPage = page.coerceIn(0, items.lastIndex)
+                }
+            }
+    }
+    MediaViewerPreloadEffects(items = items, anchorPage = settledPage)
 
     val singleStates by downloadViewModel.singleStates.collectAsStateWithLifecycle()
     val singleEvent by downloadViewModel.singleEvent.collectAsStateWithLifecycle()
 
     BackHandler(onBack = onDismiss)
 
-    // Immersive mode: hide system bars while viewing, restore them on exit.
-    DisposableEffect(activity, view) {
+    // Portrait keeps status/navigation bars visible for context and easy system
+    // interaction; landscape hides them for an edge-to-edge, space-constrained viewing
+    // experience. System bar icon colors are handled by the system automatically.
+    DisposableEffect(activity, view, hideSystemBars) {
         val window = activity?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        controller?.systemBarsBehavior =
-            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller?.hide(WindowInsetsCompat.Type.systemBars())
         val previousKeepScreenOn = view.keepScreenOn
         view.keepScreenOn = true
+        if (controller != null) {
+            if (hideSystemBars) {
+                controller.systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(WindowInsetsCompat.Type.systemBars())
+            } else {
+                controller.show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
         onDispose {
             controller?.show(WindowInsetsCompat.Type.systemBars())
             view.keepScreenOn = previousKeepScreenOn
@@ -133,10 +166,10 @@ fun MediaViewerScreen(
     // Fade/scale entry from the tapped thumbnail toward the full-screen page.
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
-    LaunchedEffect(pagerState.currentPage) { controlsVisible = true }
+    LaunchedEffect(settledPage) { controlsVisible = true }
     // Mark each settled media page as viewed (persisted reading history).
-    LaunchedEffect(pagerState.currentPage) {
-        val item = items.getOrNull(pagerState.currentPage) ?: return@LaunchedEffect
+    LaunchedEffect(settledPage) {
+        val item = items.getOrNull(settledPage) ?: return@LaunchedEffect
         onMediaViewed(item)
     }
     val entryAlpha by animateFloatAsState(
@@ -192,7 +225,7 @@ fun MediaViewerScreen(
             .background(MediaViewerLayout.ViewerBackdropColor),
     ) {
         if (items.isNotEmpty()) {
-            val currentPage = pagerState.currentPage.coerceIn(0, items.lastIndex)
+            val currentPage = settledPage.coerceIn(0, items.lastIndex)
 
             HorizontalPager(
                 state = pagerState,
@@ -207,10 +240,15 @@ fun MediaViewerScreen(
                         item = item,
                         isActive = isActive,
                         isSettled = isSettled,
+                        shouldPreload = MediaPreloadPolicy.shouldPreloadVideo(
+                            page = page,
+                            itemCount = items.size,
+                            anchorPage = settledPage,
+                        ),
                         isMuted = muteSession.isMuted,
-                        onToggleMute = { muteSession.toggle() },
                         controlsVisible = controlsVisible,
                         onToggleControls = { controlsVisible = !controlsVisible },
+                        controlsState = videoControlsState,
                         modifier = Modifier.fillMaxSize(),
                     )
 
@@ -244,6 +282,28 @@ fun MediaViewerScreen(
                     singleState = singleState,
                     onClose = onDismiss,
                     onSave = { downloadViewModel.downloadSingle(currentItem.toDownloadRequest()) },
+                )
+            }
+
+            // Bottom video controls are viewport-anchored chrome too: only the media
+            // pages scroll under them, and their contents switch once the pager settles.
+            AnimatedVisibility(
+                visible = controlsVisible && currentItem.isVideo,
+                enter = fadeIn(motion.fade()) + slideInVertically(
+                    initialOffsetY = { it / 3 },
+                    animationSpec = motion.emphasized(),
+                ),
+                exit = fadeOut(motion.fade()) + slideOutVertically(
+                    targetOffsetY = { it / 3 },
+                    animationSpec = motion.emphasized(),
+                ),
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                MediaVideoControlsOverlay(
+                    state = videoControlsState,
+                    isMuted = muteSession.isMuted,
+                    onToggleMute = { muteSession.toggle() },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }

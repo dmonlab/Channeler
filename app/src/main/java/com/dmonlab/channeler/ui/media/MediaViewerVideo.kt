@@ -3,10 +3,7 @@ package com.dmonlab.channeler.ui.media
 import android.view.TextureView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,8 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -27,15 +22,12 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,7 +44,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -71,48 +62,51 @@ import coil.request.ImageRequest
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.media.ThreadMediaItem
 import com.dmonlab.channeler.ui.components.ChannelerTonalButton
-import com.dmonlab.channeler.ui.components.formatDuration
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.FrostedSurface
-import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import kotlinx.coroutines.delay
 
 /**
  * WebM/MP4 page.
  *
- * Only the settled, active page creates an [ExoPlayer]; swiping away or dismissing the
- * viewer leaves this composable and releases the player in `DisposableEffect`, while
- * `ON_STOP` pauses playback so backgrounding never keeps audio/video running.
+ * The active page and its immediate neighbors ([shouldPreload]) keep a prepared
+ * [ExoPlayer] alive, so swiping onto a video never creates a player, starts a network
+ * request or buffers mid-gesture. Only the active, settled page is allowed to play;
+ * preloaded neighbors stay paused. Pages outside the preload window show a lightweight
+ * thumbnail placeholder and release their player when they leave composition. `ON_STOP`
+ * pauses playback so backgrounding never keeps audio/video running.
  */
 @Composable
 fun MediaVideoPage(
     item: ThreadMediaItem,
     isActive: Boolean,
     isSettled: Boolean,
+    shouldPreload: Boolean = false,
     modifier: Modifier = Modifier,
     isMuted: Boolean = true,
-    onToggleMute: () -> Unit = {},
     controlsVisible: Boolean = true,
     onToggleControls: () -> Unit = {},
+    controlsState: MediaVideoControlsState? = null,
 ) {
     val zoomState = rememberMediaZoomState(item.playbackUrl)
     // Reset zoom/pan when leaving the active page or returning to it.
     LaunchedEffect(isActive) {
         zoomState.reset()
     }
-    if (!isActive) {
+    if (!isActive && !shouldPreload) {
         InactiveVideoPlaceholder(item = item, modifier = modifier)
         return
     }
     VideoPlayerContent(
         item = item,
+        isActive = isActive,
         isSettled = isSettled,
         isMuted = isMuted,
-        onToggleMute = onToggleMute,
         controlsVisible = controlsVisible,
         onToggleControls = onToggleControls,
+        controlsState = controlsState,
         zoomState = zoomState,
         modifier = modifier,
     )
@@ -198,11 +192,12 @@ private fun InactiveVideoPlaceholder(
 @Composable
 private fun VideoPlayerContent(
     item: ThreadMediaItem,
+    isActive: Boolean,
     isSettled: Boolean,
     isMuted: Boolean,
-    onToggleMute: () -> Unit,
     controlsVisible: Boolean,
     onToggleControls: () -> Unit,
+    controlsState: MediaVideoControlsState?,
     zoomState: MediaZoomState,
     modifier: Modifier = Modifier,
 ) {
@@ -211,10 +206,10 @@ private fun VideoPlayerContent(
     val source = item.playbackUrl
     val thumbnailSource = item.thumbnailUrl
     val motion = LocalMotionSpecs.current
-    val styles = LocalAppTextStyles.current
     val scheme = MaterialTheme.colorScheme
     val currentOnToggleControls by rememberUpdatedState(onToggleControls)
     val currentControlsVisible by rememberUpdatedState(controlsVisible)
+    val currentIsActive by rememberUpdatedState(isActive)
     val thumbnailRequest = remember(context, thumbnailSource) {
         ImageRequest.Builder(context)
             .data(thumbnailSource)
@@ -256,7 +251,8 @@ private fun VideoPlayerContent(
         mutableStateOf(mediaAspectRatio(item, fallback = 16f / 9f))
     }
 
-    // Release the player as soon as this page leaves composition (swipe, dismiss, exit).
+    // Release the player as soon as this page leaves composition (dismiss/exit or once
+    // it is no longer an active/preloaded neighbor of the settled page).
     DisposableEffect(exoPlayer) {
         onDispose { exoPlayer.release() }
     }
@@ -312,7 +308,12 @@ private fun VideoPlayerContent(
                 }
 
                 Lifecycle.Event.ON_START -> {
-                    if (wasPlayingBeforeStop && !userPaused && playerError == null) {
+                    if (
+                        wasPlayingBeforeStop &&
+                        currentIsActive &&
+                        !userPaused &&
+                        playerError == null
+                    ) {
                         exoPlayer.play()
                     }
                 }
@@ -324,9 +325,10 @@ private fun VideoPlayerContent(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Drive play/pause from page focus (settled in pager) and explicit user pause.
-    LaunchedEffect(exoPlayer, isSettled, userPaused, playerError) {
-        if (playerError == null && isSettled && !userPaused) {
+    // Drive play/pause from page focus (active + settled in pager) and explicit user
+    // pause. Preloaded neighbor players stay prepared but paused until swiped onto.
+    LaunchedEffect(exoPlayer, isActive, isSettled, userPaused, playerError) {
+        if (isActive && playerError == null && isSettled && !userPaused) {
             exoPlayer.play()
         } else {
             exoPlayer.pause()
@@ -338,7 +340,7 @@ private fun VideoPlayerContent(
     // state that would drive pointless recomposition.
     LaunchedEffect(exoPlayer) {
         while (true) {
-            if (currentControlsVisible && isPlaying && !isScrubbing) {
+            if (currentIsActive && currentControlsVisible && isPlaying && !isScrubbing) {
                 positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
                 val duration = exoPlayer.duration
                 if (duration != C.TIME_UNSET && duration > 0L) {
@@ -354,6 +356,60 @@ private fun VideoPlayerContent(
         userPaused = false
         exoPlayer.prepare()
         exoPlayer.play()
+    }
+
+    // Publish the active player's state to the viewport-anchored controls overlay.
+    // Neighbor pages are preloaded but stay silent so they never overwrite the active
+    // page's controls while the user is still swiping.
+    if (controlsState != null && isActive) {
+        val publishedIsPlaying = isPlaying
+        val publishedHasError = playerError != null
+        val publishedPositionMs = positionMs
+        val publishedDurationMs = durationMs
+        val publishedIsScrubbing = isScrubbing
+        val publishedScrubPositionMs = scrubPositionMs
+        SideEffect {
+            controlsState.publish(
+                source = source,
+                isPlaying = publishedIsPlaying,
+                hasError = publishedHasError,
+                positionMs = publishedPositionMs,
+                durationMs = publishedDurationMs,
+                isScrubbing = publishedIsScrubbing,
+                scrubPositionMs = publishedScrubPositionMs,
+                onTogglePlay = {
+                    if (playerError != null) {
+                        retryPlayback()
+                    } else if (isPlaying) {
+                        userPaused = true
+                        exoPlayer.pause()
+                    } else {
+                        userPaused = false
+                        if (playbackState == Player.STATE_IDLE ||
+                            playbackState == Player.STATE_ENDED
+                        ) {
+                            exoPlayer.prepare()
+                        }
+                        exoPlayer.play()
+                    }
+                },
+                onRetry = { retryPlayback() },
+                onScrubStart = { target ->
+                    isScrubbing = true
+                    scrubPositionMs = target
+                    positionMs = target
+                },
+                onScrubMove = { target ->
+                    scrubPositionMs = target
+                    positionMs = target
+                },
+                onScrubFinish = { target ->
+                    exoPlayer.seekTo(target)
+                    positionMs = target
+                    isScrubbing = false
+                },
+            )
+        }
     }
 
     Box(
@@ -434,7 +490,7 @@ private fun VideoPlayerContent(
         )
 
         val error = playerError
-        if (error != null) {
+        if (error != null && isActive) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -482,7 +538,10 @@ private fun VideoPlayerContent(
                     }
                 }
             }
-        } else if (playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE) {
+        } else if (
+            isActive &&
+            (playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE)
+        ) {
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -499,146 +558,6 @@ private fun VideoPlayerContent(
             }
         }
 
-        // Bottom control bar: play/pause, scrubber, mute toggle, floated over the video.
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .windowInsetsPadding(
-                    mediaViewerSafeInsets().only(
-                        WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
-                    ),
-                )
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-        ) {
-            AnimatedVisibility(
-                visible = controlsVisible,
-                enter = fadeIn(motion.fade()) + slideInVertically(
-                    initialOffsetY = { it / 3 },
-                    animationSpec = motion.emphasized(),
-                ),
-                exit = fadeOut(motion.fade()) + slideOutVertically(
-                    targetOffsetY = { it / 3 },
-                    animationSpec = motion.emphasized(),
-                ),
-            ) {
-                val barShape = ExpressiveShapes.cardLarge
-                FrostedSurface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = barShape,
-                    containerColor = scheme.surfaceContainerHigh,
-                    contentColor = scheme.onSurface,
-                    borderColor = null,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                    ) {
-                        val displayedPosition = if (isScrubbing) scrubPositionMs else positionMs
-                        // Two rows keep play/pause, time and mute readable and unclipped even
-                        // at the largest UI scale / font-size settings.
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    if (playerError != null) {
-                                        retryPlayback()
-                                    } else if (isPlaying) {
-                                        userPaused = true
-                                        exoPlayer.pause()
-                                    } else {
-                                        userPaused = false
-                                        if (playbackState == Player.STATE_IDLE ||
-                                            playbackState == Player.STATE_ENDED
-                                        ) {
-                                            exoPlayer.prepare()
-                                        }
-                                        exoPlayer.play()
-                                    }
-                                },
-                            ) {
-                                Icon(
-                                    imageVector = if (isPlaying) {
-                                        MediaIcons.Pause
-                                    } else {
-                                        Icons.Filled.PlayArrow
-                                    },
-                                    contentDescription = stringResource(
-                                        if (isPlaying) {
-                                            R.string.media_viewer_pause
-                                        } else {
-                                            R.string.media_viewer_play
-                                        },
-                                    ),
-                                    tint = scheme.onSurface,
-                                )
-                            }
-                            Text(
-                                text = "${formatDuration(displayedPosition)} / " +
-                                    formatDuration(durationMs),
-                                style = styles.metadata,
-                                color = scheme.onSurface,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            IconButton(onClick = onToggleMute) {
-                                Icon(
-                                    imageVector = if (isMuted) {
-                                        MediaIcons.VolumeOff
-                                    } else {
-                                        MediaIcons.VolumeUp
-                                    },
-                                    contentDescription = stringResource(
-                                        if (isMuted) {
-                                            R.string.media_viewer_unmute
-                                        } else {
-                                            R.string.media_viewer_mute
-                                        },
-                                    ),
-                                    tint = scheme.onSurface,
-                                )
-                            }
-                        }
-                        Slider(
-                            value = displayedPosition.coerceIn(
-                                0L,
-                                durationMs.coerceAtLeast(0L),
-                            ).toFloat(),
-                            onValueChange = { value ->
-                                isScrubbing = true
-                                val target = value.toLong()
-                                    .coerceIn(0L, durationMs.coerceAtLeast(0L))
-                                scrubPositionMs = target
-                                positionMs = target
-                            },
-                            onValueChangeFinished = {
-                                exoPlayer.seekTo(scrubPositionMs)
-                                positionMs = scrubPositionMs
-                                isScrubbing = false
-                            },
-                            valueRange = 0f..durationMs.coerceAtLeast(1L).toFloat(),
-                            enabled = durationMs > 0L,
-                            colors = SliderDefaults.colors(
-                                thumbColor = scheme.primary,
-                                activeTrackColor = scheme.primary,
-                                inactiveTrackColor = scheme.surfaceContainerHighest,
-                                disabledThumbColor = scheme.onSurface.copy(alpha = 0.38f),
-                                disabledActiveTrackColor = scheme.primary.copy(alpha = 0.38f),
-                                disabledInactiveTrackColor = scheme.surfaceContainerHighest.copy(alpha = 0.6f),
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp),
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
