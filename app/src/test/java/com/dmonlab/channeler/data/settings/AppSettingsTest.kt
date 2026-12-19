@@ -13,7 +13,7 @@ class AppSettingsTest {
         assertEquals(ThemeMode.SYSTEM, settings.themeMode)
         assertEquals(ThemePalette.MULTICOLOR, settings.themePalette)
         assertEquals(1f, settings.uiScale)
-        assertEquals(LayoutType.GRID, settings.layoutType)
+        assertEquals(CardLayout.CLASSIC, settings.cardLayout)
         assertEquals(1f, settings.fontSizeScale)
         assertTrue(settings.animationsEnabled)
         assertEquals(1f, settings.animationSpeed)

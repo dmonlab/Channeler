@@ -18,7 +18,7 @@ import com.dmonlab.channeler.data.settings.AppSettings
 import com.dmonlab.channeler.data.settings.AppSettingsRepository
 import com.dmonlab.channeler.data.settings.BoardCategory
 import com.dmonlab.channeler.data.settings.BoardVisibility
-import com.dmonlab.channeler.data.settings.LayoutType
+import com.dmonlab.channeler.data.settings.CardLayout
 import com.dmonlab.channeler.data.settings.StartupScreen
 import com.dmonlab.channeler.data.settings.ThemeMode
 import com.dmonlab.channeler.data.settings.ThemePalette
@@ -108,7 +108,7 @@ class SettingsViewModel(
 
     fun setUiScale(scale: Float) = settingsRepository.setUiScale(scale)
 
-    fun setLayoutType(layoutType: LayoutType) = settingsRepository.setLayoutType(layoutType)
+    fun setCardLayout(layout: CardLayout) = settingsRepository.setCardLayout(layout)
 
     fun setFontScale(scale: Float) = settingsRepository.setFontScale(scale)
 

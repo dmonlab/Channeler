@@ -57,7 +57,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.archive.ArchivedThread
 import com.dmonlab.channeler.data.archive.ArchivedThreadStatus
+import com.dmonlab.channeler.data.settings.CardLayout
 import com.dmonlab.channeler.ui.components.BadgeChip
+import com.dmonlab.channeler.ui.components.ChannelerMonogramTile
 import com.dmonlab.channeler.ui.components.EmptyState
 import com.dmonlab.channeler.ui.components.SkeletonCard
 import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
@@ -68,6 +70,7 @@ import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.FrostedSurface
+import com.dmonlab.channeler.ui.theme.LocalAppSettings
 import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 
@@ -437,7 +440,9 @@ private fun ArchivedThreadCard(
 ) {
     val motion = LocalMotionSpecs.current
     val scheme = MaterialTheme.colorScheme
-    val styles = LocalAppTextStyles.current
+    val cardLayout = LocalAppSettings.current.cardLayout
+    val compact = cardLayout == CardLayout.COMPACT
+    val list = cardLayout == CardLayout.LIST
     val shape = ExpressiveShapes.card
     val containerColor by animateColorAsState(
         targetValue = if (isSyncing) scheme.surfaceContainer else scheme.surfaceContainerLow,
@@ -453,162 +458,219 @@ private fun ArchivedThreadCard(
         shape = shape,
         containerColor = containerColor,
         accentBorder = false,
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = if (list) PaddingValues(0.dp) else PaddingValues(if (compact) 10.dp else 12.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+        ) {
+            if (list) {
+                ChannelerMonogramTile(
+                    monogram = "/${thread.boardCode}/",
+                    slot = null,
+                    size = 44.dp,
+                    modifier = Modifier.padding(start = 12.dp, top = 12.dp),
+                )
+            }
+            ArchivedThreadContent(
+                thread = thread,
+                isSyncing = isSyncing,
+                actionsEnabled = actionsEnabled,
+                compact = compact,
+                list = list,
+                menuExpanded = menuExpanded,
+                onMenuExpandedChange = { menuExpanded = it },
+                onSyncNow = onSyncNow,
+                onTogglePaused = onTogglePaused,
+                onDelete = onDelete,
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (list) {
+                            Modifier.padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
+                        } else {
+                            Modifier
+                        },
+                    ),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ArchivedThreadContent(
+    thread: ArchivedThread,
+    isSyncing: Boolean,
+    actionsEnabled: Boolean,
+    compact: Boolean,
+    list: Boolean,
+    menuExpanded: Boolean,
+    onMenuExpandedChange: (Boolean) -> Unit,
+    onSyncNow: () -> Unit,
+    onTogglePaused: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val styles = LocalAppTextStyles.current
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else if (list) 4.dp else 6.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            FlowRow(
+                modifier = Modifier.weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                FlowRow(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
+                if (!list) {
                     BadgeChip(
                         text = "/${thread.boardCode}/",
                         containerColor = scheme.primaryContainer,
                         contentColor = scheme.onPrimaryContainer,
                         textStyle = styles.metadataStrong,
                     )
-                    BadgeChip(
-                        text = stringResource(R.string.thread_post_number, thread.threadId),
-                        containerColor = scheme.surfaceContainerHigh,
-                        contentColor = scheme.onSurfaceVariant,
-                        textStyle = styles.postNumber,
-                    )
-                    StatusBadge(status = thread.status)
                 }
-                Box {
-                    IconButton(
-                        onClick = { menuExpanded = true },
-                        modifier = Modifier.size(32.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.MoreVert,
-                            contentDescription = stringResource(R.string.archives_card_menu),
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                    ) {
+                BadgeChip(
+                    text = stringResource(R.string.thread_post_number, thread.threadId),
+                    containerColor = scheme.surfaceContainerHigh,
+                    contentColor = scheme.onSurfaceVariant,
+                    textStyle = styles.postNumber,
+                )
+                StatusBadge(status = thread.status)
+            }
+            Box {
+                IconButton(
+                    onClick = { onMenuExpandedChange(true) },
+                    modifier = Modifier.size(32.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.MoreVert,
+                        contentDescription = stringResource(R.string.archives_card_menu),
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { onMenuExpandedChange(false) },
+                ) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(
+                                    if (isSyncing) R.string.archives_syncing
+                                    else R.string.archives_sync_now,
+                                ),
+                            )
+                        },
+                        enabled = actionsEnabled && !isSyncing,
+                        onClick = {
+                            onMenuExpandedChange(false)
+                            onSyncNow()
+                        },
+                    )
+                    if (thread.status != ArchivedThreadStatus.ARCHIVED_404) {
                         DropdownMenuItem(
                             text = {
                                 Text(
                                     stringResource(
-                                        if (isSyncing) R.string.archives_syncing
-                                        else R.string.archives_sync_now,
+                                        if (thread.status == ArchivedThreadStatus.PAUSED) {
+                                            R.string.archives_resume
+                                        } else {
+                                            R.string.archives_pause
+                                        },
                                     ),
                                 )
                             },
-                            enabled = actionsEnabled && !isSyncing,
+                            enabled = actionsEnabled,
                             onClick = {
-                                menuExpanded = false
-                                onSyncNow()
-                            },
-                        )
-                        if (thread.status != ArchivedThreadStatus.ARCHIVED_404) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        stringResource(
-                                            if (thread.status == ArchivedThreadStatus.PAUSED) {
-                                                R.string.archives_resume
-                                            } else {
-                                                R.string.archives_pause
-                                            },
-                                        ),
-                                    )
-                                },
-                                enabled = actionsEnabled,
-                                onClick = {
-                                    menuExpanded = false
-                                    onTogglePaused()
-                                },
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = stringResource(R.string.archives_delete),
-                                    color = scheme.error,
-                                )
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                onDelete()
+                                onMenuExpandedChange(false)
+                                onTogglePaused()
                             },
                         )
                     }
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = stringResource(R.string.archives_delete),
+                                color = scheme.error,
+                            )
+                        },
+                        onClick = {
+                            onMenuExpandedChange(false)
+                            onDelete()
+                        },
+                    )
                 }
             }
-            val subject = thread.subject ?: stringResource(R.string.archives_no_subject)
+        }
+        val subject = thread.subject ?: stringResource(R.string.archives_no_subject)
+        Text(
+            text = subject,
+            style = MaterialTheme.typography.titleSmall,
+            color = scheme.onSurface,
+            maxLines = if (compact) 1 else 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (thread.excerpt.isNotBlank()) {
             Text(
-                text = subject,
-                style = MaterialTheme.typography.titleSmall,
-                color = scheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (thread.excerpt.isNotBlank()) {
-                Text(
-                    text = thread.excerpt,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            if (thread.newPostCount > 0) {
-                BadgeChip(
-                    text = stringResource(R.string.archives_new_posts, thread.newPostCount),
-                    containerColor = scheme.tertiaryContainer,
-                    contentColor = scheme.onTertiaryContainer,
-                    textStyle = styles.numeric,
-                )
-            }
-
-            val lastSync = if (thread.lastActivityMillis > 0L) {
-                stringResource(
-                    R.string.archives_last_sync,
-                    com.dmonlab.channeler.ui.components.formatDateTime(thread.lastActivityMillis),
-                )
-            } else {
-                stringResource(R.string.archives_never_synced)
-            }
-            val counts = if (thread.savedMediaCount > 0) {
-                stringResource(
-                    R.string.archives_counts_saved,
-                    thread.postCount,
-                    thread.mediaCount,
-                    thread.savedMediaCount,
-                )
-            } else {
-                stringResource(
-                    R.string.archives_counts,
-                    thread.postCount,
-                    thread.mediaCount,
-                )
-            }
-            Text(
-                text = "$lastSync · $counts",
-                style = styles.metadata,
+                text = thread.excerpt,
+                style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
-                maxLines = 2,
+                maxLines = if (compact || list) 1 else 2,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
 
-            if (isSyncing) {
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp),
-                )
-            }
+        if (thread.newPostCount > 0) {
+            BadgeChip(
+                text = stringResource(R.string.archives_new_posts, thread.newPostCount),
+                containerColor = scheme.tertiaryContainer,
+                contentColor = scheme.onTertiaryContainer,
+                textStyle = styles.numeric,
+            )
+        }
 
+        val lastSync = if (thread.lastActivityMillis > 0L) {
+            stringResource(
+                R.string.archives_last_sync,
+                com.dmonlab.channeler.ui.components.formatDateTime(thread.lastActivityMillis),
+            )
+        } else {
+            stringResource(R.string.archives_never_synced)
+        }
+        val counts = if (thread.savedMediaCount > 0) {
+            stringResource(
+                R.string.archives_counts_saved,
+                thread.postCount,
+                thread.mediaCount,
+                thread.savedMediaCount,
+            )
+        } else {
+            stringResource(
+                R.string.archives_counts,
+                thread.postCount,
+                thread.mediaCount,
+            )
+        }
+        Text(
+            text = "$lastSync · $counts",
+            style = styles.metadata,
+            color = scheme.onSurfaceVariant,
+            maxLines = if (compact) 1 else 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        if (isSyncing) {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp),
+            )
         }
     }
 }

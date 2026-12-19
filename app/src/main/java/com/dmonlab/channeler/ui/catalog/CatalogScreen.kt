@@ -67,7 +67,7 @@ import com.dmonlab.channeler.data.post.ActivePosting
 import com.dmonlab.channeler.data.status.PendingStatusState
 import com.dmonlab.channeler.data.post.PostingPhase
 import com.dmonlab.channeler.data.reading.ReadingHistoryRepository
-import com.dmonlab.channeler.data.settings.LayoutType
+import com.dmonlab.channeler.data.settings.CardLayout
 import com.dmonlab.channeler.ui.components.AdaptiveLayout
 import com.dmonlab.channeler.ui.components.EmptyState
 import com.dmonlab.channeler.ui.components.SkeletonCard
@@ -554,7 +554,7 @@ private fun CatalogGrid(
     val pullState = rememberPullToRefreshState(enabled = pullEnabled)
     val loadCompletedState = rememberUpdatedState(uiState.loadCompletedVersion)
     val settings = LocalAppSettings.current
-    val layoutType = settings.layoutType
+    val cardLayout = settings.cardLayout
     val blurPreviews = settings.blurNsfwMediaPreviews && uiState.isNsfwBoard
     val density = LocalDensity.current
     val bottomPadding = refreshContentBottomPadding(chrome.bottom) + 16.dp
@@ -580,11 +580,11 @@ private fun CatalogGrid(
             .fillMaxSize()
             .nestedScroll(pullState.nestedScrollConnection),
     ) {
-        val gridColumns = if (layoutType == LayoutType.LIST) {
-            1
-        } else {
-            AdaptiveLayout.contentColumns(density.fontScale, maxWidth.value)
-        }
+        val gridColumns = AdaptiveLayout.cardColumns(
+            cardLayout,
+            density.fontScale,
+            maxWidth.value,
+        )
         LazyVerticalGrid(
             columns = GridCells.Fixed(gridColumns),
             modifier = Modifier.fillMaxSize(),
@@ -619,6 +619,7 @@ private fun CatalogGrid(
                 )
                 CatalogThreadCard(
                     thread = item.thread,
+                    layout = cardLayout,
                     isCollapsed = item.isCollapsed,
                     isHighlighted = item.isHighlighted,
                     filterRuleNames = item.matchedRuleNames,

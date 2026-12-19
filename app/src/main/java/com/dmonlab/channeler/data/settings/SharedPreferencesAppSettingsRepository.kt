@@ -26,7 +26,7 @@ class SharedPreferencesAppSettingsRepository(
             themeMode = enumOrDefault(store.getString(KEY_THEME_MODE), defaults.themeMode),
             themePalette = enumOrDefault(store.getString(KEY_THEME_PALETTE), defaults.themePalette),
             uiScale = store.getFloat(KEY_UI_SCALE, defaults.uiScale),
-            layoutType = enumOrDefault(store.getString(KEY_LAYOUT_TYPE), defaults.layoutType),
+            cardLayout = loadCardLayout(defaults.cardLayout),
             fontSizeScale = store.getFloat(KEY_FONT_SCALE, defaults.fontSizeScale),
             animationsEnabled = store.getBoolean(KEY_ANIMATIONS_ENABLED, defaults.animationsEnabled),
             animationSpeed = store.getFloat(KEY_ANIMATION_SPEED, defaults.animationSpeed),
@@ -97,10 +97,22 @@ class SharedPreferencesAppSettingsRepository(
         _settings.value = _settings.value.copy(uiScale = sanitized)
     }
 
-    override fun setLayoutType(layoutType: LayoutType) {
-        if (_settings.value.layoutType == layoutType) return
-        store.putString(KEY_LAYOUT_TYPE, layoutType.name)
-        _settings.value = _settings.value.copy(layoutType = layoutType)
+    override fun setCardLayout(layout: CardLayout) {
+        if (_settings.value.cardLayout == layout) return
+        store.putString(KEY_CARD_LAYOUT, layout.name)
+        _settings.value = _settings.value.copy(cardLayout = layout)
+    }
+
+    /** Reads the current card-layout key, migrating legacy Grid/List values once. */
+    private fun loadCardLayout(default: CardLayout): CardLayout {
+        store.getString(KEY_CARD_LAYOUT)?.let { stored ->
+            return enumOrDefault(stored, default)
+        }
+        return when (store.getString(KEY_LAYOUT_TYPE)?.uppercase(Locale.US)) {
+            "GRID" -> CardLayout.CLASSIC
+            "LIST" -> CardLayout.LIST
+            else -> default
+        }
     }
 
     override fun setFontScale(scale: Float) {
@@ -284,6 +296,9 @@ class SharedPreferencesAppSettingsRepository(
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_THEME_PALETTE = "theme_palette"
         private const val KEY_UI_SCALE = "ui_scale"
+        private const val KEY_CARD_LAYOUT = "card_layout"
+
+        /** Legacy key retained so existing Grid/List preferences migrate to CardLayout. */
         private const val KEY_LAYOUT_TYPE = "layout_type"
         private const val KEY_FONT_SCALE = "font_scale"
         private const val KEY_ANIMATIONS_ENABLED = "animations_enabled"

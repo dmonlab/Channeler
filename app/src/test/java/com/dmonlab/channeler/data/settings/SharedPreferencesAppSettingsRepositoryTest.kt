@@ -23,7 +23,7 @@ class SharedPreferencesAppSettingsRepositoryTest {
         repository.setThemeMode(ThemeMode.DARK)
         repository.setThemePalette(ThemePalette.DYNAMIC)
         repository.setUiScale(1.15f)
-        repository.setLayoutType(LayoutType.LIST)
+        repository.setCardLayout(CardLayout.LIST)
         repository.setFontScale(1.2f)
         repository.setAnimationsEnabled(false)
         repository.setAnimationSpeed(2f)
@@ -45,7 +45,7 @@ class SharedPreferencesAppSettingsRepositoryTest {
         assertEquals(ThemeMode.DARK, live.themeMode)
         assertEquals(ThemePalette.DYNAMIC, live.themePalette)
         assertEquals(1.15f, live.uiScale, 0.0001f)
-        assertEquals(LayoutType.LIST, live.layoutType)
+        assertEquals(CardLayout.LIST, live.cardLayout)
         assertEquals(1.2f, live.fontSizeScale, 0.0001f)
         assertFalse(live.animationsEnabled)
         assertEquals(2f, live.animationSpeed, 0.0001f)
@@ -92,6 +92,7 @@ class SharedPreferencesAppSettingsRepositoryTest {
         store.putString("theme_mode", "NOT_A_MODE")
         store.putString("theme_palette", "NOT_A_PALETTE")
         store.putString("layout_type", "BOGUS")
+        store.putString("card_layout", "BOGUS")
         store.putFloat("ui_scale", 0f)
         store.putFloat("font_scale", 99f)
         store.putFloat("animation_speed", -5f)
@@ -104,7 +105,7 @@ class SharedPreferencesAppSettingsRepositoryTest {
 
         assertEquals(ThemeMode.SYSTEM, settings.themeMode)
         assertEquals(ThemePalette.MULTICOLOR, settings.themePalette)
-        assertEquals(LayoutType.GRID, settings.layoutType)
+        assertEquals(CardLayout.CLASSIC, settings.cardLayout)
         assertEquals(AppSettings.MIN_UI_SCALE, settings.uiScale, 0.0001f)
         assertEquals(AppSettings.MAX_FONT_SCALE, settings.fontSizeScale, 0.0001f)
         assertEquals(AppSettings.MIN_ANIMATION_SPEED, settings.animationSpeed, 0.0001f)
@@ -217,12 +218,40 @@ class SharedPreferencesAppSettingsRepositoryTest {
     }
 
     @Test
+    fun legacyLayoutTypeMigratesToCardLayout() {
+        val legacyList = InMemorySettingsKeyValueStore().apply {
+            putString("layout_type", "LIST")
+        }
+        assertEquals(
+            CardLayout.LIST,
+            SharedPreferencesAppSettingsRepository(legacyList).settings.value.cardLayout,
+        )
+
+        val legacyGrid = InMemorySettingsKeyValueStore().apply {
+            putString("layout_type", "GRID")
+        }
+        assertEquals(
+            CardLayout.CLASSIC,
+            SharedPreferencesAppSettingsRepository(legacyGrid).settings.value.cardLayout,
+        )
+
+        val explicit = InMemorySettingsKeyValueStore().apply {
+            putString("layout_type", "LIST")
+            putString("card_layout", "GALLERY")
+        }
+        assertEquals(
+            CardLayout.GALLERY,
+            SharedPreferencesAppSettingsRepository(explicit).settings.value.cardLayout,
+        )
+    }
+
+    @Test
     fun resetAppearanceRestoresAppearanceDefaultsOnly() {
         val repository = SharedPreferencesAppSettingsRepository(InMemorySettingsKeyValueStore())
         repository.setThemeMode(ThemeMode.DARK)
         repository.setThemePalette(ThemePalette.DYNAMIC)
         repository.setUiScale(1.25f)
-        repository.setLayoutType(LayoutType.LIST)
+        repository.setCardLayout(CardLayout.LIST)
         repository.setFontScale(1.4f)
         repository.setAnimationsEnabled(false)
         repository.setAnimationSpeed(0.5f)
@@ -235,7 +264,7 @@ class SharedPreferencesAppSettingsRepositoryTest {
         assertEquals(ThemeMode.SYSTEM, settings.themeMode)
         assertEquals(ThemePalette.MULTICOLOR, settings.themePalette)
         assertEquals(AppSettings.DEFAULT_UI_SCALE, settings.uiScale, 0.0001f)
-        assertEquals(LayoutType.GRID, settings.layoutType)
+        assertEquals(CardLayout.CLASSIC, settings.cardLayout)
         assertEquals(AppSettings.DEFAULT_FONT_SCALE, settings.fontSizeScale, 0.0001f)
         assertTrue(settings.animationsEnabled)
         assertEquals(AppSettings.DEFAULT_ANIMATION_SPEED, settings.animationSpeed, 0.0001f)

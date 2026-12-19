@@ -6,7 +6,7 @@ import com.dmonlab.channeler.data.auth.PassLoginResult
 import com.dmonlab.channeler.data.fake.FakeBoardRepository
 import com.dmonlab.channeler.data.settings.AppSettings
 import com.dmonlab.channeler.data.settings.InMemorySettingsKeyValueStore
-import com.dmonlab.channeler.data.settings.LayoutType
+import com.dmonlab.channeler.data.settings.CardLayout
 import com.dmonlab.channeler.data.settings.SharedPreferencesAppSettingsRepository
 import com.dmonlab.channeler.data.settings.StartupScreen
 import com.dmonlab.channeler.data.settings.ThemeMode
@@ -116,7 +116,7 @@ class SettingsViewModelTest {
         harness.viewModel.setThemeMode(ThemeMode.DARK)
         harness.viewModel.setThemePalette(ThemePalette.DYNAMIC)
         harness.viewModel.setUiScale(1.1f)
-        harness.viewModel.setLayoutType(LayoutType.LIST)
+        harness.viewModel.setCardLayout(CardLayout.LIST)
         harness.viewModel.setFontScale(1.2f)
         harness.viewModel.setAnimationsEnabled(false)
         harness.viewModel.setAnimationSpeed(1.5f)
@@ -126,7 +126,7 @@ class SettingsViewModelTest {
         assertEquals(ThemeMode.DARK, settings.themeMode)
         assertEquals(ThemePalette.DYNAMIC, settings.themePalette)
         assertEquals(1.1f, settings.uiScale, 0.0001f)
-        assertEquals(LayoutType.LIST, settings.layoutType)
+        assertEquals(CardLayout.LIST, settings.cardLayout)
         assertEquals(1.2f, settings.fontSizeScale, 0.0001f)
         assertFalse(settings.animationsEnabled)
         assertEquals(1.5f, settings.animationSpeed, 0.0001f)

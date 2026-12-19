@@ -89,7 +89,7 @@ import com.dmonlab.channeler.data.model.Board
 import com.dmonlab.channeler.data.settings.AppSettings
 import com.dmonlab.channeler.data.settings.BoardCategory
 import com.dmonlab.channeler.data.settings.BoardVisibility
-import com.dmonlab.channeler.data.settings.LayoutType
+import com.dmonlab.channeler.data.settings.CardLayout
 import com.dmonlab.channeler.data.settings.StartupScreen
 import com.dmonlab.channeler.data.settings.ThemeMode
 import com.dmonlab.channeler.data.settings.ThemePalette
@@ -135,7 +135,7 @@ fun SettingsRoute(
         onThemeModeChange = viewModel::setThemeMode,
         onThemePaletteChange = viewModel::setThemePalette,
         onUiScaleChange = viewModel::setUiScale,
-        onLayoutTypeChange = viewModel::setLayoutType,
+        onCardLayoutChange = viewModel::setCardLayout,
         onFontScaleChange = viewModel::setFontScale,
         onAnimationsEnabledChange = viewModel::setAnimationsEnabled,
         onAnimationSpeedChange = viewModel::setAnimationSpeed,
@@ -186,7 +186,7 @@ fun SettingsScreen(
     onThemeModeChange: (ThemeMode) -> Unit,
     onThemePaletteChange: (ThemePalette) -> Unit,
     onUiScaleChange: (Float) -> Unit,
-    onLayoutTypeChange: (LayoutType) -> Unit,
+    onCardLayoutChange: (CardLayout) -> Unit,
     onFontScaleChange: (Float) -> Unit,
     onAnimationsEnabledChange: (Boolean) -> Unit,
     onAnimationSpeedChange: (Float) -> Unit,
@@ -452,19 +452,10 @@ fun SettingsScreen(
                                     },
                                 )
                                 SettingsDivider()
-                                SegmentedField(
-                                    label = stringResource(R.string.settings_layout_type),
-                                    options = LayoutType.entries,
-                                    selected = uiState.settings.layoutType,
-                                    optionLabel = { type ->
-                                        stringResource(
-                                            when (type) {
-                                                LayoutType.GRID -> R.string.settings_layout_grid
-                                                LayoutType.LIST -> R.string.settings_layout_list
-                                            },
-                                        )
-                                    },
-                                    onSelect = onLayoutTypeChange,
+                                CardLayoutPicker(
+                                    selected = uiState.settings.cardLayout,
+                                    onSelect = onCardLayoutChange,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                 )
                             }
                         }

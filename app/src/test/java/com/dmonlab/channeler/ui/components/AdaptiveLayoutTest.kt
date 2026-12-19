@@ -1,5 +1,6 @@
 package com.dmonlab.channeler.ui.components
 
+import com.dmonlab.channeler.data.settings.CardLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -48,6 +49,30 @@ class AdaptiveLayoutTest {
         assertEquals(CategoryGridLayout(columns = 1, horizontalTiles = true), high)
         val tablet = categoryGridLayout(2.0f, 600f)
         assertEquals(CategoryGridLayout(columns = 2, horizontalTiles = true), tablet)
+    }
+
+    @Test
+    fun cardLayoutsChooseAdaptiveColumnsAndPickerReflowsAtLargeText() {
+        // List is always one column, even on wide windows.
+        assertEquals(1, AdaptiveLayout.cardColumns(CardLayout.LIST, 1.0f, 360f))
+        assertEquals(1, AdaptiveLayout.cardColumns(CardLayout.LIST, 1.0f, 840f))
+
+        // Classic and Compact follow the adaptive content grid.
+        assertEquals(2, AdaptiveLayout.cardColumns(CardLayout.CLASSIC, 1.0f, 360f))
+        assertEquals(2, AdaptiveLayout.cardColumns(CardLayout.COMPACT, 1.0f, 360f))
+        assertEquals(3, AdaptiveLayout.cardColumns(CardLayout.CLASSIC, 1.0f, 600f))
+        assertEquals(1, AdaptiveLayout.cardColumns(CardLayout.CLASSIC, 1.6f, 600f))
+
+        // Gallery is one artwork column on phones and two on wide windows.
+        assertEquals(1, AdaptiveLayout.cardColumns(CardLayout.GALLERY, 1.0f, 360f))
+        assertEquals(1, AdaptiveLayout.cardColumns(CardLayout.GALLERY, 1.0f, 599f))
+        assertEquals(2, AdaptiveLayout.cardColumns(CardLayout.GALLERY, 1.0f, 600f))
+        assertEquals(1, AdaptiveLayout.cardColumns(CardLayout.GALLERY, 1.6f, 720f))
+
+        // Option previews sit 2-up normally and collapse to 1 column at large text.
+        assertEquals(2, AdaptiveLayout.cardLayoutPickerColumns(1.0f))
+        assertEquals(2, AdaptiveLayout.cardLayoutPickerColumns(1.59f))
+        assertEquals(1, AdaptiveLayout.cardLayoutPickerColumns(1.6f))
     }
 
     @Test

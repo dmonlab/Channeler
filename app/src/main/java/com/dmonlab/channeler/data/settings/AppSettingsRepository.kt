@@ -16,7 +16,7 @@ interface AppSettingsRepository {
 
     fun setUiScale(scale: Float)
 
-    fun setLayoutType(layoutType: LayoutType)
+    fun setCardLayout(layout: CardLayout)
 
     fun setFontScale(scale: Float)
 
@@ -76,7 +76,7 @@ interface AppSettingsRepository {
         setThemeMode(ThemeMode.SYSTEM)
         setThemePalette(ThemePalette.MULTICOLOR)
         setUiScale(AppSettings.DEFAULT_UI_SCALE)
-        setLayoutType(LayoutType.GRID)
+        setCardLayout(CardLayout.CLASSIC)
         setFontScale(AppSettings.DEFAULT_FONT_SCALE)
         setAnimationsEnabled(true)
         setAnimationSpeed(AppSettings.DEFAULT_ANIMATION_SPEED)

@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.watch.InboxItem
+import com.dmonlab.channeler.data.settings.CardLayout
 import com.dmonlab.channeler.data.watch.InboxItemKind
 import com.dmonlab.channeler.data.watch.WatchMode
 import com.dmonlab.channeler.data.watch.WatchSource
@@ -59,6 +60,7 @@ import com.dmonlab.channeler.data.watch.WatchStatus
 import com.dmonlab.channeler.data.watch.WatchedThread
 import com.dmonlab.channeler.ui.archives.ArchivesRoute
 import com.dmonlab.channeler.ui.components.ChannelerFilterChip
+import com.dmonlab.channeler.ui.components.ChannelerMonogramTile
 import com.dmonlab.channeler.ui.components.EmptyState
 import com.dmonlab.channeler.ui.components.SignaturePill
 import com.dmonlab.channeler.ui.components.SignaturePillStyle
@@ -70,6 +72,7 @@ import com.dmonlab.channeler.ui.components.ExpressiveSwitch
 import com.dmonlab.channeler.ui.components.formatDateTime
 import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
+import com.dmonlab.channeler.ui.theme.LocalAppSettings
 
 private val WatchIntervalOptions = listOf(15, 30, 60, 120, 240)
 
@@ -262,131 +265,170 @@ private fun WatchedThreadCard(
 ) {
     var optionsMenu by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
+    val cardLayout = LocalAppSettings.current.cardLayout
+    val compact = cardLayout == CardLayout.COMPACT
+    val list = cardLayout == CardLayout.LIST
     ExpressiveCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onOpen),
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = watcherDisplayTitle(thread),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+            if (list) {
+                ChannelerMonogramTile(
+                    monogram = "/${thread.boardCode}/",
+                    slot = null,
+                    size = 44.dp,
+                    modifier = Modifier.padding(start = 12.dp, top = 12.dp),
                 )
-                Box {
-                    IconButton(
-                        onClick = { optionsMenu = true },
-                        modifier = Modifier.size(32.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.MoreVert,
-                            contentDescription = stringResource(R.string.watcher_options),
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = optionsMenu,
-                        onDismissRequest = { optionsMenu = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    stringResource(
-                                        if (isChecking) R.string.watcher_syncing
-                                        else R.string.watcher_check_now,
-                                    ),
-                                )
-                            },
-                            enabled = !isChecking && !thread.isEnded,
-                            onClick = {
-                                optionsMenu = false
-                                onCheckNow()
-                            },
-                        )
-                        if (!thread.isEnded) {
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(
+                        if (list) {
+                            PaddingValues(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
+                        } else {
+                            PaddingValues(if (compact) 10.dp else 14.dp)
+                        },
+                    ),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = watcherDisplayTitle(thread),
+                        style = if (compact) {
+                            MaterialTheme.typography.titleSmall
+                        } else {
+                            MaterialTheme.typography.titleMedium
+                        },
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = if (compact) 1 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Box {
+                        IconButton(
+                            onClick = { optionsMenu = true },
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.MoreVert,
+                                contentDescription = stringResource(R.string.watcher_options),
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = optionsMenu,
+                            onDismissRequest = { optionsMenu = false },
+                        ) {
                             DropdownMenuItem(
                                 text = {
                                     Text(
                                         stringResource(
-                                            if (thread.isPaused) R.string.watcher_resume
-                                            else R.string.watcher_pause,
+                                            if (isChecking) R.string.watcher_syncing
+                                            else R.string.watcher_check_now,
                                         ),
                                     )
                                 },
+                                enabled = !isChecking && !thread.isEnded,
                                 onClick = {
                                     optionsMenu = false
-                                    onTogglePaused()
+                                    onCheckNow()
+                                },
+                            )
+                            if (!thread.isEnded) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(
+                                                if (thread.isPaused) R.string.watcher_resume
+                                                else R.string.watcher_pause,
+                                            ),
+                                        )
+                                    },
+                                    onClick = {
+                                        optionsMenu = false
+                                        onTogglePaused()
+                                    },
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.watcher_settings_title)) },
+                                onClick = {
+                                    optionsMenu = false
+                                    settingsOpen = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.watcher_remove)) },
+                                onClick = {
+                                    optionsMenu = false
+                                    onRemove()
                                 },
                             )
                         }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.watcher_settings_title)) },
-                            onClick = {
-                                optionsMenu = false
-                                settingsOpen = true
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.watcher_remove)) },
-                            onClick = {
-                                optionsMenu = false
-                                onRemove()
-                            },
-                        )
                     }
                 }
-            }
-            Text(
-                text = "/${thread.boardCode}/ · #${thread.threadId} · " +
-                    "${stringResource(watchSourceLabel(thread.source))} · " +
-                    stringResource(watchStatusLabel(thread.status)),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = listOf(
-                    stringResource(watchModeLabel(thread.mode)),
-                    stringResource(R.string.watcher_interval_value, thread.intervalMinutes),
-                    stringResource(
-                        if (thread.notificationsEnabled) {
-                            R.string.watcher_notifications_on
-                        } else {
-                            R.string.watcher_notifications_off
-                        },
-                    ),
-                ).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (thread.lastError != null) {
+                val boardPrefix = if (list) "" else "/${thread.boardCode}/ · "
                 Text(
-                    thread.lastError,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
+                    text = boardPrefix + "#${thread.threadId} · " +
+                        "${stringResource(watchSourceLabel(thread.source))} · " +
+                        stringResource(watchStatusLabel(thread.status)),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = if (compact) 1 else 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
-            } else if (thread.baselinePending) {
                 Text(
-                    stringResource(R.string.watcher_baseline_pending),
+                    text = listOf(
+                        stringResource(watchModeLabel(thread.mode)),
+                        stringResource(R.string.watcher_interval_value, thread.intervalMinutes),
+                        stringResource(
+                            if (thread.notificationsEnabled) {
+                                R.string.watcher_notifications_on
+                            } else {
+                                R.string.watcher_notifications_off
+                            },
+                        ),
+                    ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = if (compact) 1 else 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
-            } else if (thread.lastCheckedAtMillis > 0L) {
-                Text(
-                    stringResource(
-                        R.string.watcher_last_checked,
-                        formatDateTime(thread.lastCheckedAtMillis),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                if (thread.lastError != null) {
+                    Text(
+                        thread.lastError,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = if (compact) 1 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else if (thread.baselinePending) {
+                    Text(
+                        stringResource(R.string.watcher_baseline_pending),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = if (compact) 1 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else if (thread.lastCheckedAtMillis > 0L) {
+                    Text(
+                        stringResource(
+                            R.string.watcher_last_checked,
+                            formatDateTime(thread.lastCheckedAtMillis),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = if (compact) 1 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
@@ -50,6 +52,7 @@ import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.model.CatalogThread
+import com.dmonlab.channeler.data.settings.CardLayout
 import com.dmonlab.channeler.data.remote.FourChanUrls
 import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.ThreadBadgeRow
@@ -59,12 +62,13 @@ import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import java.util.Locale
 
-/** Grid card for one catalog thread: thumbnail, excerpt, stats and status badges. */
+/** Browse card for one catalog thread; structure adapts to the selected [CardLayout]. */
 @Composable
 fun CatalogThreadCard(
     thread: CatalogThread,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    layout: CardLayout = CardLayout.CLASSIC,
     isCollapsed: Boolean = false,
     isHighlighted: Boolean = false,
     filterRuleNames: List<String> = emptyList(),
@@ -111,74 +115,160 @@ fun CatalogThreadCard(
         accentBorder = false,
         contentPadding = PaddingValues(0.dp),
     ) {
-        Column {
-            CatalogThumbnail(
-                thread = thread,
-                blurPreview = blurPreview,
-                modifier = Modifier.padding(6.dp),
+        if (layout == CardLayout.LIST) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+            ) {
+                CatalogThumbnail(
+                    thread = thread,
+                    blurPreview = blurPreview,
+                    modifier = Modifier
+                        .padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
+                        .width(96.dp)
+                        .height(96.dp),
+                )
+                CatalogCardText(
+                    thread = thread,
+                    layout = layout,
+                    isHighlighted = isHighlighted,
+                    filterRuleNames = filterRuleNames,
+                    isViewed = isViewed,
+                    hasActions = hasActions,
+                    isWatched = isWatched,
+                    isArchived = isArchived,
+                    onToggleWatch = onToggleWatch,
+                    onToggleArchive = onToggleArchive,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        } else {
+            Column {
+                val thumbnailModifier = when (layout) {
+                    CardLayout.COMPACT -> Modifier
+                        .padding(4.dp)
+                        .fillMaxWidth()
+                        .height(104.dp)
+
+                    CardLayout.GALLERY -> Modifier
+                        .padding(6.dp)
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f)
+
+                    else -> Modifier
+                        .padding(6.dp)
+                        .fillMaxWidth()
+                        .height(140.dp)
+                }
+                CatalogThumbnail(
+                    thread = thread,
+                    blurPreview = blurPreview,
+                    modifier = thumbnailModifier,
+                )
+                CatalogCardText(
+                    thread = thread,
+                    layout = layout,
+                    isHighlighted = isHighlighted,
+                    filterRuleNames = filterRuleNames,
+                    isViewed = isViewed,
+                    hasActions = hasActions,
+                    isWatched = isWatched,
+                    isArchived = isArchived,
+                    onToggleWatch = onToggleWatch,
+                    onToggleArchive = onToggleArchive,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CatalogCardText(
+    thread: CatalogThread,
+    layout: CardLayout,
+    isHighlighted: Boolean,
+    filterRuleNames: List<String>,
+    isViewed: Boolean,
+    hasActions: Boolean,
+    isWatched: Boolean,
+    isArchived: Boolean,
+    onToggleWatch: (() -> Unit)?,
+    onToggleArchive: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val subject = thread.subject
+    val excerpt = thread.commentExcerpt
+    val compact = layout == CardLayout.COMPACT
+    val contentPadding = when (layout) {
+        CardLayout.CLASSIC -> PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+        CardLayout.COMPACT -> PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+        CardLayout.GALLERY -> PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+        CardLayout.LIST -> PaddingValues(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp)
+    }
+    Column(modifier = modifier.padding(contentPadding)) {
+        if (subject != null) {
+            Text(
+                text = subject,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = if (compact) 1 else 2,
+                overflow = TextOverflow.Ellipsis,
             )
-            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                val subject = thread.subject
-                val excerpt = thread.commentExcerpt
-                if (subject != null) {
-                    Text(
-                        text = subject,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (excerpt.isNotBlank()) {
-                    if (subject != null) Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = excerpt,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = if (subject != null) 3 else 4,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (isHighlighted && filterRuleNames.isNotEmpty()) {
-                    Spacer(Modifier.height(6.dp))
-                    BadgeChip(
-                        text = stringResource(
-                            R.string.catalog_filter_highlighted,
-                            filterRuleNames.joinToString(", "),
-                        ),
-                        containerColor = scheme.tertiaryContainer,
-                        contentColor = scheme.onTertiaryContainer,
-                        maxLines = 2,
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = listOfNotNull(
-                            stringResource(R.string.catalog_replies_count, thread.replies),
-                            stringResource(R.string.catalog_images_count, thread.images),
-                            stringResource(R.string.thread_post_number, thread.threadId),
-                            stringResource(R.string.catalog_viewed).takeIf { isViewed },
-                        ).joinToString(" · "),
-                        style = LocalAppTextStyles.current.metadata,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (hasActions) {
-                        CatalogThreadOverflowMenu(
-                            isWatched = isWatched,
-                            isArchived = isArchived,
-                            onToggleWatch = onToggleWatch,
-                            onToggleArchive = onToggleArchive,
-                        )
-                    }
-                }
+        }
+        if (excerpt.isNotBlank()) {
+            if (subject != null) Spacer(Modifier.height(if (compact) 2.dp else 4.dp))
+            Text(
+                text = excerpt,
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                maxLines = when (layout) {
+                    CardLayout.COMPACT -> 2
+                    CardLayout.GALLERY -> 1
+                    CardLayout.LIST -> 2
+                    CardLayout.CLASSIC -> if (subject != null) 3 else 4
+                },
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (isHighlighted && filterRuleNames.isNotEmpty()) {
+            Spacer(Modifier.height(if (compact) 4.dp else 6.dp))
+            BadgeChip(
+                text = stringResource(
+                    R.string.catalog_filter_highlighted,
+                    filterRuleNames.joinToString(", "),
+                ),
+                containerColor = scheme.tertiaryContainer,
+                contentColor = scheme.onTertiaryContainer,
+                maxLines = 2,
+            )
+        }
+        Spacer(Modifier.height(if (compact) 2.dp else 4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = listOfNotNull(
+                    stringResource(R.string.catalog_replies_count, thread.replies),
+                    stringResource(R.string.catalog_images_count, thread.images),
+                    stringResource(R.string.thread_post_number, thread.threadId),
+                    stringResource(R.string.catalog_viewed).takeIf { isViewed },
+                ).joinToString(" · "),
+                style = LocalAppTextStyles.current.metadata,
+                color = scheme.onSurfaceVariant,
+                maxLines = if (compact) 1 else 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (hasActions) {
+                CatalogThreadOverflowMenu(
+                    isWatched = isWatched,
+                    isArchived = isArchived,
+                    onToggleWatch = onToggleWatch,
+                    onToggleArchive = onToggleArchive,
+                )
             }
         }
     }
@@ -344,8 +434,6 @@ private fun CatalogThumbnail(
     val shape = ExpressiveShapes.mediaThumb
     Box(
         modifier = modifier
-            .fillMaxWidth()
-            .height(140.dp)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {

@@ -40,12 +40,18 @@ enum class StartupScreen {
     LAST_PAGE,
 }
 
-/** Catalog presentation style. */
-enum class LayoutType {
-    /** Multi-column adaptive grid. */
-    GRID,
+/** Card presentation style for browse surfaces (catalog, archives, watcher). */
+enum class CardLayout {
+    /** Balanced multi-column cards with artwork, subject and excerpt. */
+    CLASSIC,
 
-    /** Single-column list-style grid for larger thumbnails and text. */
+    /** Denser multi-column cards with smaller thumbnails and fewer text lines. */
+    COMPACT,
+
+    /** Artwork-forward single-column cards (two columns on wide windows). */
+    GALLERY,
+
+    /** Single-column horizontal rows with thumbnail or board monogram beside text. */
     LIST,
 }
 
@@ -60,7 +66,7 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val themePalette: ThemePalette = ThemePalette.MULTICOLOR,
     val uiScale: Float = DEFAULT_UI_SCALE,
-    val layoutType: LayoutType = LayoutType.GRID,
+    val cardLayout: CardLayout = CardLayout.CLASSIC,
     val fontSizeScale: Float = DEFAULT_FONT_SCALE,
     val animationsEnabled: Boolean = true,
     val animationSpeed: Float = DEFAULT_ANIMATION_SPEED,
