@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
@@ -42,6 +43,13 @@ enum class SettingsSection(
         subtitleRes = R.string.settings_page_boards_subtitle,
         icon = Icons.Filled.Home,
         slot = CategorySlot.MINT,
+    ),
+    BOARD_TAGS(
+        route = "board_tags",
+        titleRes = R.string.settings_page_tags,
+        subtitleRes = R.string.settings_page_tags_subtitle,
+        icon = Icons.Filled.Edit,
+        slot = CategorySlot.GOLD,
     ),
     MEDIA_POSTING(
         route = "media_posting",

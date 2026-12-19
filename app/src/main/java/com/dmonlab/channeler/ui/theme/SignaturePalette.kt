@@ -192,14 +192,11 @@ fun resolveSignaturePalette(
         ),
         stops = heroStops,
     )
-    val categories = listOf(
-        CategoryColors(CategorySlot.MINT, scheme.primaryContainer, scheme.onPrimaryContainer),
-        CategoryColors(CategorySlot.CORAL, scheme.tertiaryContainer, scheme.onTertiaryContainer),
-        CategoryColors(CategorySlot.IRIS, scheme.secondaryContainer, scheme.onSecondaryContainer),
-        CategoryColors(CategorySlot.PLUM, scheme.surfaceContainerHigh, scheme.onSurface),
-        CategoryColors(CategorySlot.GOLD, scheme.surfaceContainerHighest, scheme.onSurface),
-        CategoryColors(CategorySlot.MOONSTONE, scheme.surfaceVariant, scheme.onSurfaceVariant),
-    )
+    // Dynamic tags stay uniform across categories; only the static Multicolor palette
+    // uses the six distinct category colours. Selection uses primaryContainer in chips.
+    val categories = CategorySlot.entries.map { slot ->
+        CategoryColors(slot, scheme.surfaceContainerHigh, scheme.onSurfaceVariant)
+    }
     return SignaturePalette(
         dynamic = true,
         badgeDisc = scheme.surfaceContainerLowest,

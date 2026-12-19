@@ -7,7 +7,6 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,11 +22,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Icon
@@ -40,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -52,17 +47,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.model.Board
-import com.dmonlab.channeler.ui.components.CategoryGrid
-import com.dmonlab.channeler.ui.components.CategoryGridItem
+import com.dmonlab.channeler.ui.components.CategoryTagChip
 import com.dmonlab.channeler.ui.components.ChannelerFilterChip
 import com.dmonlab.channeler.ui.components.ChannelerListRow
 import com.dmonlab.channeler.ui.components.EmptyState
-import com.dmonlab.channeler.ui.components.HeroCard
 import com.dmonlab.channeler.ui.components.SearchPillBar
-import com.dmonlab.channeler.ui.components.SignaturePill
-import com.dmonlab.channeler.ui.components.SignaturePillStyle
 import com.dmonlab.channeler.ui.components.SkeletonCard
-import com.dmonlab.channeler.ui.components.SummaryCard
 import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.theme.CategorySlot
 import com.dmonlab.channeler.ui.theme.ChannelerSpacing
@@ -71,8 +61,6 @@ import com.dmonlab.channeler.ui.theme.ChannelerSpacing
 fun BoardsRoute(
     onBoardClick: (boardCode: String) -> Unit,
     modifier: Modifier = Modifier,
-    onOpenArchives: () -> Unit = {},
-    onOpenSettings: () -> Unit = {},
     viewModel: BoardsViewModel = viewModel(factory = BoardsViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -86,8 +74,6 @@ fun BoardsRoute(
         onBoardClick = onBoardClick,
         onClearFilters = viewModel::clearFilters,
         onShowNsfwBoardsChange = viewModel::setShowNsfwBoards,
-        onOpenArchives = onOpenArchives,
-        onOpenSettings = onOpenSettings,
         modifier = modifier,
     )
 }
@@ -103,31 +89,11 @@ fun BoardsScreen(
     onClearFilters: () -> Unit,
     modifier: Modifier = Modifier,
     onShowNsfwBoardsChange: (Boolean) -> Unit = {},
-    onOpenArchives: () -> Unit = {},
-    onOpenSettings: () -> Unit = {},
 ) {
     val chrome = LocalShellChromeInsets.current
-    val categorySlotByLabel = uiState.categories.mapIndexed { index, category ->
+    val categorySlotByLabel = uiState.allCategories.mapIndexed { index, category ->
         category to categorySlots[index % categorySlots.size]
     }.toMap()
-    val categoryItems = uiState.categories.mapIndexed { index, category ->
-        CategoryGridItem(
-            slot = categorySlots[index % categorySlots.size],
-            label = category,
-            icon = categoryIcons[index % categoryIcons.size],
-        )
-    }
-    val gridItems = if (categoryItems.size <= 5) {
-        listOf(
-            CategoryGridItem(
-                slot = CategorySlot.MINT,
-                label = stringResource(R.string.boards_filter_all),
-                icon = Icons.Filled.Home,
-            ),
-        ) + categoryItems
-    } else {
-        categoryItems.take(6)
-    }
     val scrollContentPadding = PaddingValues(
         start = ChannelerSpacing.screenPadding,
         end = ChannelerSpacing.screenPadding,
@@ -175,108 +141,6 @@ fun BoardsScreen(
             }
         }
 
-        if (!uiState.isPinnedEmpty) {
-        item(key = "overview_hero", contentType = "hero") {
-            val pinnedCount = uiState.boards.count { it.isPinned }
-            val statusLine = when {
-                uiState.query.isNotBlank() -> stringResource(
-                    R.string.boards_hero_search,
-                    uiState.boards.size,
-                    uiState.query.trim(),
-                )
-
-                uiState.selectedCategory != null -> stringResource(
-                    R.string.boards_hero_category,
-                    uiState.boards.size,
-                    uiState.selectedCategory,
-                )
-
-                uiState.homeTab == BoardHomeTab.PINNED ->
-                    stringResource(R.string.boards_hero_pinned, uiState.boards.size)
-
-                else -> stringResource(R.string.boards_hero_boards, uiState.boards.size)
-            }
-            HeroCard(
-                statusLine = statusLine,
-                supportingText = stringResource(R.string.boards_hero_supporting),
-                actions = {
-                    if (uiState.pinnedAvailable) {
-                        SignaturePill(
-                            text = stringResource(
-                                if (uiState.homeTab == BoardHomeTab.PINNED) {
-                                    R.string.boards_tab_boards
-                                } else {
-                                    R.string.boards_tab_pinned
-                                },
-                            ),
-                            onClick = {
-                                onHomeTabSelected(
-                                    if (uiState.homeTab == BoardHomeTab.PINNED) {
-                                        BoardHomeTab.BOARDS
-                                    } else {
-                                        BoardHomeTab.PINNED
-                                    },
-                                )
-                            },
-                            style = SignaturePillStyle.TONAL,
-                            compact = true,
-                        )
-                    }
-                    SignaturePill(
-                        text = stringResource(R.string.nav_archives),
-                        onClick = onOpenArchives,
-                        style = SignaturePillStyle.TONAL,
-                        compact = true,
-                    )
-                },
-            )
-        }
-        }
-
-        if (!uiState.isPinnedEmpty) {
-        item(key = "overview_summary", contentType = "summary") {
-            SummaryCard(
-                title = stringResource(R.string.boards_summary_title),
-                value = if (uiState.hiddenBoardCount > 0) {
-                    stringResource(R.string.boards_summary_hidden_value, uiState.hiddenBoardCount)
-                } else {
-                    stringResource(R.string.boards_summary_all_visible)
-                },
-                supportingText = if (uiState.hiddenBoardCount > 0) {
-                    stringResource(R.string.boards_summary_hidden)
-                } else {
-                    stringResource(R.string.boards_summary_visible)
-                },
-            )
-        }
-        }
-
-        if (uiState.categoriesEnabled && gridItems.isNotEmpty() && uiState.homeTab == BoardHomeTab.BOARDS) {
-            item(key = "overview_categories", contentType = "categories") {
-                Column(verticalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs)) {
-                    Text(
-                        text = stringResource(R.string.boards_categories_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    val allLabel = stringResource(R.string.boards_filter_all)
-                    CategoryGrid(
-                        items = gridItems,
-                        selectedLabel = uiState.selectedCategory ?: allLabel,
-                        onSelect = { item ->
-                            if (item.label == allLabel) {
-                                onCategorySelected(null)
-                            } else {
-                                onCategorySelected(
-                                    item.label.takeIf { it != uiState.selectedCategory },
-                                )
-                            }
-                        },
-                    )
-                }
-            }
-        }
-
         item(key = "overview_tabs", contentType = "chips") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -301,6 +165,38 @@ fun BoardsScreen(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+
+        if (uiState.categoriesEnabled && uiState.categories.isNotEmpty()) {
+            item(key = "category_chips", contentType = "chips") {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs),
+                ) {
+                    item(key = "category_all") {
+                        ChannelerFilterChip(
+                            selected = uiState.selectedCategory == null,
+                            onClick = { onCategorySelected(null) },
+                            label = stringResource(R.string.boards_filter_all),
+                        )
+                    }
+                    items(
+                        items = uiState.categories,
+                        key = { category -> category },
+                    ) { category ->
+                        CategoryTagChip(
+                            selected = uiState.selectedCategory == category,
+                            onClick = {
+                                onCategorySelected(
+                                    if (uiState.selectedCategory == category) null else category,
+                                )
+                            },
+                            label = category,
+                            slot = categorySlotByLabel[category] ?: CategorySlot.MOONSTONE,
+                        )
+                    }
+                }
             }
         }
 
@@ -352,29 +248,6 @@ fun BoardsScreen(
             }
 
             else -> {
-                if (uiState.categoriesEnabled && uiState.categories.isNotEmpty()) {
-                    item(key = "category_chips", contentType = "chips") {
-                        LazyRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs),
-                        ) {
-                            item(key = "category_all") {
-                                ChannelerFilterChip(
-                                    selected = uiState.selectedCategory == null,
-                                    onClick = { onCategorySelected(null) },
-                                    label = stringResource(R.string.boards_filter_all),
-                                )
-                            }
-                            items(uiState.categories, key = { it }) { category ->
-                                ChannelerFilterChip(
-                                    selected = uiState.selectedCategory == category,
-                                    onClick = { onCategorySelected(category) },
-                                    label = category,
-                                )
-                            }
-                        }
-                    }
-                }
                 items(
                     items = uiState.boards,
                     key = { board -> board.code },
@@ -382,7 +255,11 @@ fun BoardsScreen(
                 ) { board ->
                     BoardRow(
                         board = board,
-                        slot = categorySlotByLabel[board.category] ?: CategorySlot.MOONSTONE,
+                        slot = if (uiState.categoriesEnabled) {
+                            categorySlotByLabel[board.category] ?: CategorySlot.MOONSTONE
+                        } else {
+                            null
+                        },
                         onTogglePin = { onTogglePin(board.code) },
                         onClick = { onBoardClick(board.code) },
                     )
@@ -401,14 +278,6 @@ private val categorySlots = listOf(
     CategorySlot.MOONSTONE,
 )
 
-private val categoryIcons: List<ImageVector> = listOf(
-    Icons.Filled.Home,
-    Icons.Filled.Search,
-    Icons.Filled.DateRange,
-    Icons.Filled.PlayArrow,
-    Icons.Filled.Star,
-    Icons.Filled.Settings,
-)
 
 @Composable
 private fun NsfwToggleButton(
@@ -458,7 +327,7 @@ private fun NsfwToggleButton(
 @Composable
 private fun BoardRow(
     board: Board,
-    slot: CategorySlot,
+    slot: CategorySlot?,
     onTogglePin: () -> Unit,
     onClick: () -> Unit,
 ) {
@@ -466,7 +335,6 @@ private fun BoardRow(
     val nsfwLabel = if (board.isNsfw) stringResource(R.string.label_nsfw) else null
     val cleanedDescription = cleanBoardDescription(board.description, board.code, board.name)
     val subtitle = listOfNotNull(
-        board.category.takeIf { it.isNotBlank() },
         nsfwLabel,
         cleanedDescription.takeIf { it.isNotBlank() },
     ).joinToString(" · ")

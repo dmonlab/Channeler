@@ -16,7 +16,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -34,7 +32,6 @@ import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.settings.CardLayout
 import com.dmonlab.channeler.ui.components.AdaptiveLayout
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
-import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 
 /**
  * Visual picker for the browse card layout. Options render miniature theme-aware card
@@ -59,17 +56,7 @@ internal fun CardLayoutPicker(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
         )
-        Text(
-            text = stringResource(R.string.settings_card_layout_preview_label),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-        )
-        CardLayoutSpecimen(
-            layout = selected,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(4.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CardLayout.entries.chunked(columns).forEach { rowItems ->
                 Row(
@@ -153,121 +140,6 @@ private fun CardLayoutOption(
             style = MaterialTheme.typography.bodySmall,
             color = secondary,
         )
-    }
-}
-
-@Composable
-private fun CardLayoutSpecimen(
-    layout: CardLayout,
-    modifier: Modifier = Modifier,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val compact = layout == CardLayout.COMPACT
-    val list = layout == CardLayout.LIST
-    Column(
-        modifier = modifier
-            .clip(ExpressiveShapes.cardSmall)
-            .background(scheme.surfaceContainerLow)
-            .padding(if (compact) 8.dp else 10.dp),
-        verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp),
-    ) {
-        if (list) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                SpecimenArtwork(
-                    modifier = Modifier.size(56.dp),
-                )
-                SpecimenText(
-                    layout = layout,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        } else {
-            SpecimenArtwork(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(
-                        when (layout) {
-                            CardLayout.COMPACT -> 56.dp
-                            CardLayout.GALLERY -> 96.dp
-                            else -> 72.dp
-                        },
-                    ),
-            )
-            SpecimenText(layout = layout)
-        }
-    }
-}
-
-@Composable
-private fun SpecimenArtwork(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .clip(ExpressiveShapes.iconTile)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = "/g/",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-    }
-}
-
-@Composable
-private fun SpecimenText(
-    layout: CardLayout,
-    modifier: Modifier = Modifier,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val compact = layout == CardLayout.COMPACT
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.settings_card_layout_preview_subject),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = scheme.onSurface,
-            maxLines = if (compact) 1 else 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = stringResource(R.string.settings_card_layout_preview_excerpt),
-            style = MaterialTheme.typography.bodySmall,
-            color = scheme.onSurfaceVariant,
-            maxLines = when (layout) {
-                CardLayout.COMPACT, CardLayout.GALLERY -> 1
-                CardLayout.CLASSIC, CardLayout.LIST -> 2
-            },
-            overflow = TextOverflow.Ellipsis,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.settings_card_layout_preview_meta),
-                style = LocalAppTextStyles.current.metadata,
-                color = scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Icon(
-                imageVector = Icons.Filled.MoreVert,
-                contentDescription = null,
-                tint = scheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
-        }
     }
 }
 

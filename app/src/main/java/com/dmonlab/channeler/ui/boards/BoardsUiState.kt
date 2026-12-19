@@ -14,12 +14,13 @@ data class BoardsUiState(
     val homeTab: BoardHomeTab = BoardHomeTab.BOARDS,
     val selectedCategory: String? = null,
     val categories: List<String> = emptyList(),
+    /** Stable category order across both tabs so tag colors never shift on tab switch. */
+    val allCategories: List<String> = emptyList(),
     val boards: List<Board> = emptyList(),
     val isLoading: Boolean = false,
     val showNsfwBoards: Boolean = true,
     val showNsfwToggleOnHome: Boolean = true,
     val categoriesEnabled: Boolean = true,
-    val hiddenBoardCount: Int = 0,
     val pinnedAvailable: Boolean = false,
 ) {
     val pinnedBoards: List<Board> get() = boards.filter { it.isPinned }

@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -156,6 +157,7 @@ class BoardsViewModelTest {
         val hiddenCategories = harness.viewModel.uiState.value
         assertFalse(hiddenCategories.categoriesEnabled)
         assertTrue(hiddenCategories.categories.isEmpty())
+        assertTrue(hiddenCategories.allCategories.isNotEmpty())
         assertTrue(hiddenCategories.boards.any { it.category == "Creative" })
 
         harness.settingsRepository.setBoardCategoriesEnabled(true)
@@ -169,7 +171,12 @@ class BoardsViewModelTest {
         harness.viewModel.onCategorySelected("Favorites")
         assertEquals(setOf("lit"), harness.viewModel.uiState.value.boards.map { it.code }.toSet())
         harness.viewModel.onHomeTabSelected(BoardHomeTab.PINNED)
-        assertEquals(setOf("g"), harness.viewModel.uiState.value.boards.map { it.code }.toSet())
+        val pinned = harness.viewModel.uiState.value
+        assertNull(pinned.selectedCategory)
+        assertTrue(pinned.boards.isNotEmpty())
+        assertTrue(pinned.boards.all { it.isPinned })
+        assertTrue(pinned.boards.any { it.code == "g" })
+        assertEquals("Favorites", pinned.categories.single())
 
         harness.settingsRepository.resetBoardCategories()
         harness.viewModel.onHomeTabSelected(BoardHomeTab.BOARDS)

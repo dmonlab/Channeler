@@ -56,6 +56,10 @@ class BoardsViewModel(
         } else {
             categorizedBoards.filterNot { it.isPinned }
         }
+        val allCategories = categorizedBoards
+            .map { it.category }
+            .filter { it.isNotBlank() }
+            .distinct()
         val categories = if (settings.boardCategoriesEnabled) {
             tabBoards
                 .map { it.category }
@@ -85,12 +89,12 @@ class BoardsViewModel(
             homeTab = activeTab,
             selectedCategory = activeCategory,
             categories = categories,
+            allCategories = allCategories,
             boards = filteredBoards,
             isLoading = false,
             showNsfwBoards = settings.showNsfwBoards,
             showNsfwToggleOnHome = settings.showNsfwToggleOnHome,
             categoriesEnabled = settings.boardCategoriesEnabled,
-            hiddenBoardCount = boards.size - visibleBoards.size,
             pinnedAvailable = hasPinned,
         )
     }.stateIn(
@@ -109,6 +113,7 @@ class BoardsViewModel(
 
     fun onHomeTabSelected(tab: BoardHomeTab) {
         selectedHomeTab.value = tab
+        selectedCategory.value = null
     }
 
     fun onTogglePin(boardCode: String) {

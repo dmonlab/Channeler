@@ -71,16 +71,6 @@ fun AppNavHost(
                         onBoardClick = { boardCode ->
                             navController.navigate(AppRoutes.threadList(boardCode))
                         },
-                        onOpenArchives = {
-                            navController.navigate(AppRoutes.ARCHIVES) {
-                                launchSingleTop = true
-                            }
-                        },
-                        onOpenSettings = {
-                            navController.navigate(AppRoutes.SETTINGS) {
-                                launchSingleTop = true
-                            }
-                        },
                     )
                 }
             }

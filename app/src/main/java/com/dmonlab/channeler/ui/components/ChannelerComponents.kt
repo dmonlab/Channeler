@@ -687,6 +687,73 @@ fun ChannelerFilterChip(
     }
 }
 
+/**
+ * Category tag chip: six colored pastel slots in static Multicolor mode, one uniform
+ * neutral style in dynamic mode with the selected filter using primaryContainer + check.
+ */
+@Composable
+fun CategoryTagChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: String,
+    slot: CategorySlot,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val palette = LocalSignaturePalette.current
+    val category = palette.category(slot)
+    val dynamicSelected = palette.dynamic && selected
+    val container = if (dynamicSelected) scheme.primaryContainer else category.container
+    val content = if (dynamicSelected) scheme.onPrimaryContainer else category.onContainer
+    val interactionSource = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .heightIn(min = ChannelerSpacing.minTouchTarget)
+            .semantics {
+                role = Role.Checkbox
+                this.selected = selected
+                contentDescription = label
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Checkbox,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = ChannelerSpacing.chipVisualHeight)
+                .clip(ExpressiveShapes.pill)
+                .background(if (enabled) container else scheme.surfaceVariant)
+                .indication(interactionSource, LocalIndication.current)
+                .padding(horizontal = ChannelerSpacing.sm, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = if (enabled) content else scheme.onSurface.copy(alpha = 0.38f),
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.SemiBold else null,
+                color = if (enabled) content else scheme.onSurface.copy(alpha = 0.38f),
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    }
+}
+
 /** Collection/shortcut pill chip with 48dp touch height. */
 @Composable
 fun CollectionChip(

@@ -109,9 +109,15 @@ class SignaturePaletteTest {
         assertEquals(Color(0xFFF1F3F4), lightPalette.category(CategorySlot.MOONSTONE).container)
         assertEquals(Color(0xFF1D2F25), darkPalette.category(CategorySlot.MINT).container)
         assertEquals(Color(0xFFCEEAD6), darkPalette.category(CategorySlot.MINT).onContainer)
-        // No slot keeps its static colors in dynamic mode.
+        // No slot keeps its static colors in dynamic mode; all slots are uniform.
         val dynamicPalette = resolveSignaturePalette(light, darkTheme = false, dynamic = true)
-        assertEquals(Color(0xFFD2E3FC), dynamicPalette.category(CategorySlot.MINT).container)
+        val expectedUniform = dynamicPalette.category(CategorySlot.MINT)
+        assertEquals(Color(0xFFEFEFF4), expectedUniform.container)
+        assertEquals(Color(0xFF686873), expectedUniform.onContainer)
+        dynamicPalette.categories.forEach { category ->
+            assertEquals(expectedUniform.container, category.container)
+            assertEquals(expectedUniform.onContainer, category.onContainer)
+        }
     }
 
     @Test
@@ -143,17 +149,10 @@ class SignaturePaletteTest {
             assertWorstContrast(palette.pillLabel, palette.solidPillStops)
             assertWorstContrast(palette.heroContent, palette.heroStops)
 
-            val expectedPairs = listOf(
-                scheme.primaryContainer to scheme.onPrimaryContainer,
-                scheme.tertiaryContainer to scheme.onTertiaryContainer,
-                scheme.secondaryContainer to scheme.onSecondaryContainer,
-                scheme.surfaceContainerHigh to scheme.onSurface,
-                scheme.surfaceContainerHighest to scheme.onSurface,
-                scheme.surfaceVariant to scheme.onSurfaceVariant,
-            )
             palette.categories.forEachIndexed { index, category ->
-                assertEquals(expectedPairs[index].first, category.container)
-                assertEquals(expectedPairs[index].second, category.onContainer)
+                assertEquals(CategorySlot.entries[index], category.slot)
+                assertEquals(scheme.surfaceContainerHigh, category.container)
+                assertEquals(scheme.onSurfaceVariant, category.onContainer)
             }
         }
     }

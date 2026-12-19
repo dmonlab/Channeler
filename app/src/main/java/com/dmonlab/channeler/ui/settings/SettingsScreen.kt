@@ -233,7 +233,6 @@ fun SettingsScreen(
         ActivityResultContracts.RequestPermission(),
     ) { }
     var showBoardsDialog by remember { mutableStateOf(false) }
-    var showCategoriesDialog by remember { mutableStateOf(false) }
     var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
 
     val treePicker = rememberLauncherForActivityResult(
@@ -271,6 +270,7 @@ fun SettingsScreen(
                     SettingsSection.APPEARANCE,
                     SettingsSection.DISPLAY_MOTION,
                     SettingsSection.BOARDS_CONTENT,
+                    SettingsSection.BOARD_TAGS,
                     SettingsSection.MEDIA_POSTING,
                 ),
                 listOf(
@@ -496,17 +496,6 @@ fun SettingsScreen(
                                 )
                                 SettingsDivider()
                                 SettingsActionRow(
-                                    title = stringResource(R.string.settings_board_categories),
-                                    subtitle = stringResource(
-                                        R.string.settings_board_categories_summary,
-                                        uiState.effectiveBoardCategories.size,
-                                        uiState.assignedBoardCategoryCount,
-                                    ),
-                                    actionLabel = stringResource(R.string.settings_board_categories_action),
-                                    onAction = { showCategoriesDialog = true },
-                                )
-                                SettingsDivider()
-                                SettingsActionRow(
                                     title = stringResource(R.string.settings_manage_boards),
                                     subtitle = stringResource(
                                         R.string.settings_manage_boards_summary,
@@ -540,14 +529,23 @@ fun SettingsScreen(
                                     checked = uiState.settings.blurNsfwMediaPreviews,
                                     onCheckedChange = onBlurNsfwMediaPreviewsChange,
                                 )
-                                SettingsDivider()
-                                SettingsSwitchRow(
-                                    title = stringResource(R.string.settings_show_board_categories),
-                                    subtitle = stringResource(R.string.settings_show_board_categories_help),
-                                    checked = uiState.settings.boardCategoriesEnabled,
-                                    onCheckedChange = onBoardCategoriesEnabledChange,
-                                )
                             }
+                        }
+                    }
+
+                    SettingsSection.BOARD_TAGS -> {
+                        item(key = "board_tags_page", contentType = "card") {
+                            BoardTagsSettingsPage(
+                                boards = uiState.boards,
+                                categories = uiState.effectiveBoardCategories,
+                                categoriesEnabled = uiState.settings.boardCategoriesEnabled,
+                                assignedBoardCount = uiState.assignedBoardCategoryCount,
+                                onCategoriesEnabledChange = onBoardCategoriesEnabledChange,
+                                onAddCategory = onAddBoardCategory,
+                                onRemoveCategory = onRemoveBoardCategory,
+                                onToggleBoardInCategory = onToggleBoardInCategory,
+                                onResetCategories = onResetBoardCategories,
+                            )
                         }
                     }
 
@@ -882,17 +880,6 @@ fun SettingsScreen(
             )
         }
 
-        if (showCategoriesDialog) {
-            BoardCategoriesDialog(
-                boards = uiState.boards,
-                categories = uiState.effectiveBoardCategories,
-                onAddCategory = onAddBoardCategory,
-                onRemoveCategory = onRemoveBoardCategory,
-                onToggleBoardInCategory = onToggleBoardInCategory,
-                onResetCategories = onResetBoardCategories,
-                onDismiss = { showCategoriesDialog = false },
-            )
-        }
     }
 }
 
@@ -1384,198 +1371,6 @@ private fun DownloadFolderSection(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         )
     }
-}
-
-@Composable
-private fun BoardCategoriesDialog(
-    boards: List<Board>,
-    categories: List<BoardCategory>,
-    onAddCategory: (String) -> Unit,
-    onRemoveCategory: (String) -> Unit,
-    onToggleBoardInCategory: (String, String) -> Unit,
-    onResetCategories: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var newCategoryName by rememberSaveable { mutableStateOf("") }
-    var selectedCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
-    val selectedCategory = categories.firstOrNull { it.name == selectedCategoryName }
-        ?: categories.firstOrNull()
-
-    ExpressiveAlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = stringResource(R.string.settings_board_categories_dialog_title),
-                style = MaterialTheme.typography.headlineSmall,
-            )
-        },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = stringResource(R.string.settings_board_categories_dialog_help),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    TonalTextField(
-                        value = newCategoryName,
-                        onValueChange = { value ->
-                            newCategoryName = value.take(AppSettings.MAX_BOARD_CATEGORY_NAME_LENGTH)
-                        },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        label = {
-                            Text(stringResource(R.string.settings_board_categories_add_label))
-                        },
-                    )
-                    FilledTonalButton(
-                        onClick = {
-                            val name = newCategoryName.trim()
-                            if (name.isNotEmpty()) {
-                                onAddCategory(name)
-                                selectedCategoryName = name
-                                newCategoryName = ""
-                            }
-                        },
-                        enabled = newCategoryName.isNotBlank(),
-                    ) {
-                        Text(stringResource(R.string.settings_board_categories_add_action))
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = onResetCategories) {
-                        Text(stringResource(R.string.settings_board_categories_reset))
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        text = stringResource(
-                            R.string.settings_board_categories_count,
-                            categories.size,
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (categories.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.settings_board_categories_empty),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 8.dp),
-                    )
-                } else {
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        contentPadding = PaddingValues(vertical = 4.dp),
-                    ) {
-                        items(categories, key = { category -> category.name }) { category ->
-                            ExpressiveFilterChip(
-                                selected = category.name == selectedCategory?.name,
-                                onClick = { selectedCategoryName = category.name },
-                                label = {
-                                    Text("${category.name} (${category.boardCodes.size})")
-                                },
-                            )
-                        }
-                    }
-                    if (selectedCategory != null) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = selectedCategory.name,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f),
-                            )
-                            TextButton(
-                                onClick = {
-                                    onRemoveCategory(selectedCategory.name)
-                                    selectedCategoryName = null
-                                },
-                            ) {
-                                Text(stringResource(R.string.settings_board_categories_remove))
-                            }
-                        }
-                        Text(
-                            text = stringResource(R.string.settings_board_categories_boards_help),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        LazyColumn(modifier = Modifier.heightIn(max = 240.dp)) {
-                            items(boards, key = { board -> board.code }) { board ->
-                                val code = BoardVisibility.normalizeCode(board.code)
-                                val inCategory = code in selectedCategory.boardCodes
-                                val currentCategory = categories.firstOrNull {
-                                    code in it.boardCodes
-                                }?.name
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            onToggleBoardInCategory(
-                                                selectedCategory.name,
-                                                board.code,
-                                            )
-                                        }
-                                        .padding(vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "/${board.code}/ ${board.name}",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                        if (currentCategory != null &&
-                                            currentCategory != selectedCategory.name
-                                        ) {
-                                            Text(
-                                                text = stringResource(
-                                                    R.string.settings_board_categories_current,
-                                                    currentCategory,
-                                                ),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                    }
-                                    ExpressiveSwitch(
-                                        checked = inCategory,
-                                        onCheckedChange = {
-                                            onToggleBoardInCategory(
-                                                selectedCategory.name,
-                                                board.code,
-                                            )
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.settings_done))
-            }
-        },
-    )
 }
 
 @Composable
