@@ -1,0 +1,5 @@
+Channeler 1.5.0 release.
+
+• Redesigned the app with the Multicolor design system, themed app icon, dynamic wallpaper colors, card-shape controls and smoother loading placeholders.
+• Added Classic, Compact, Gallery and List card layouts, plus dedicated Board tags settings with a simplified tag filter row on Home.
+• Added GIF playback and refined the composer, captcha, media viewer, archives, watcher and settings screens.
