@@ -1,16 +1,11 @@
 # Channeler
 
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/featureGraphic.png" alt="Channeler feature graphic" width="720">
+  <img src="fastlane/metadata/android/en-US/images/icon.png" alt="Channeler logo" width="112" height="112">
 </p>
 
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="Boards" width="140">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="Pinned boards" width="140">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" alt="Thread view" width="140">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" alt="Archives" width="140">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" alt="Watcher" width="140">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" alt="Settings" width="140">
+  <img src="fastlane/metadata/android/en-US/images/featureGraphic.png" alt="Channeler banner" width="720">
 </p>
 
 Channeler is an open-source Android 4chan client built with Kotlin, Jetpack Compose and Material 3.

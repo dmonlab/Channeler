@@ -125,9 +125,9 @@ def main() -> int:
         else []
     )
     if len(screenshots) < 4:
-        graphics_errors.append(
-            f"{screenshots_dir.relative_to(ROOT)} needs at least 4 screenshots "
-            f"(found {len(screenshots)})"
+        warnings.append(
+            f"{screenshots_dir.relative_to(ROOT)} has {len(screenshots)} screenshots; "
+            "listing screenshots are currently optional"
         )
 
     if args.allow_missing_graphics:
