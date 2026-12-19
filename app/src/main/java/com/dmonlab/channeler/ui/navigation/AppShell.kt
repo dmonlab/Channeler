@@ -83,7 +83,7 @@ import com.dmonlab.channeler.ui.theme.FrostedSurface
 import com.dmonlab.channeler.ui.theme.LocalReadingHistory
 import com.dmonlab.channeler.ui.components.ChannelerBottomBar
 import com.dmonlab.channeler.ui.components.BottomBarDestination
-import com.dmonlab.channeler.ui.components.SparkleBadge
+import com.dmonlab.channeler.ui.components.BrandMark
 import com.dmonlab.channeler.ui.settings.SettingsSection
 
 @Composable
@@ -425,7 +425,7 @@ private fun AppTopBar(
             }
             if (showBrand) {
                 Spacer(Modifier.width(ChannelerSpacing.sm))
-                SparkleBadge(size = 32.dp)
+                BrandMark(size = 32.dp)
                 Spacer(Modifier.width(ChannelerSpacing.xs))
             }
             Text(
