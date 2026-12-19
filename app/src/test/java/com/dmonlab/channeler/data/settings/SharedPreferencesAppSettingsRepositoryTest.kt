@@ -70,6 +70,59 @@ class SharedPreferencesAppSettingsRepositoryTest {
     }
 
     @Test
+    fun nsfwStartupModeControlsToggleStateOnLaunch() {
+        val rememberStore = InMemorySettingsKeyValueStore()
+        val rememberRepo = SharedPreferencesAppSettingsRepository(rememberStore)
+        assertEquals(NsfwStartupMode.REMEMBER, rememberRepo.settings.value.nsfwStartupMode)
+
+        rememberRepo.setShowNsfwBoards(false)
+        assertFalse(SharedPreferencesAppSettingsRepository(rememberStore).settings.value.showNsfwBoards)
+        rememberStore.putBoolean("show_nsfw_boards", true)
+        assertTrue(SharedPreferencesAppSettingsRepository(rememberStore).settings.value.showNsfwBoards)
+
+        // On always launches on, even when the last remembered state was off.
+        val onRepo = SharedPreferencesAppSettingsRepository(rememberStore)
+        onRepo.setNsfwStartupMode(NsfwStartupMode.ON)
+        rememberStore.putBoolean("show_nsfw_boards", false)
+        val restartedOn = SharedPreferencesAppSettingsRepository(rememberStore)
+        assertEquals(NsfwStartupMode.ON, restartedOn.settings.value.nsfwStartupMode)
+        assertTrue(restartedOn.settings.value.showNsfwBoards)
+
+        // Off always launches off, even when the last remembered state was on.
+        val offRepo = SharedPreferencesAppSettingsRepository(rememberStore)
+        offRepo.setNsfwStartupMode(NsfwStartupMode.OFF)
+        rememberStore.putBoolean("show_nsfw_boards", true)
+        val restartedOff = SharedPreferencesAppSettingsRepository(rememberStore)
+        assertEquals(NsfwStartupMode.OFF, restartedOff.settings.value.nsfwStartupMode)
+        assertFalse(restartedOff.settings.value.showNsfwBoards)
+
+        // Remember restores the last persisted toggle state.
+        val rememberAgain = SharedPreferencesAppSettingsRepository(rememberStore)
+        rememberAgain.setNsfwStartupMode(NsfwStartupMode.REMEMBER)
+        val restartedRemember = SharedPreferencesAppSettingsRepository(rememberStore)
+        assertEquals(NsfwStartupMode.REMEMBER, restartedRemember.settings.value.nsfwStartupMode)
+        assertTrue(restartedRemember.settings.value.showNsfwBoards)
+    }
+
+    @Test
+    fun nsfwToggleChangesAreRememberedWhileForcedStartupModeIsActive() {
+        val store = InMemorySettingsKeyValueStore()
+        val repository = SharedPreferencesAppSettingsRepository(store)
+        repository.setNsfwStartupMode(NsfwStartupMode.ON)
+
+        // Toggling during the session still records the last state for Remember mode.
+        repository.setShowNsfwBoards(false)
+
+        val restartedOn = SharedPreferencesAppSettingsRepository(store)
+        assertTrue(restartedOn.settings.value.showNsfwBoards)
+
+        restartedOn.setNsfwStartupMode(NsfwStartupMode.REMEMBER)
+        assertFalse(
+            SharedPreferencesAppSettingsRepository(store).settings.value.showNsfwBoards,
+        )
+    }
+
+    @Test
     fun customBoardCategoriesCanBeResetToDefaults() {
         val store = InMemorySettingsKeyValueStore()
         val repository = SharedPreferencesAppSettingsRepository(store)

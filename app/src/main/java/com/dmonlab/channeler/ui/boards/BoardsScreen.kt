@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.model.Board
+import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.CategoryTagChip
 import com.dmonlab.channeler.ui.components.ChannelerFilterChip
 import com.dmonlab.channeler.ui.components.ChannelerListRow
@@ -332,12 +333,7 @@ private fun BoardRow(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val nsfwLabel = if (board.isNsfw) stringResource(R.string.label_nsfw) else null
-    val cleanedDescription = cleanBoardDescription(board.description, board.code, board.name)
-    val subtitle = listOfNotNull(
-        nsfwLabel,
-        cleanedDescription.takeIf { it.isNotBlank() },
-    ).joinToString(" · ")
+    val subtitle = cleanBoardDescription(board.description, board.code, board.name)
     ChannelerListRow(
         title = board.name,
         subtitle = subtitle,
@@ -345,6 +341,20 @@ private fun BoardRow(
         monogram = "/${board.code}/",
         slot = slot,
         onClick = onClick,
+        titleBadge = if (board.isNsfw) {
+            {
+                BadgeChip(
+                    text = stringResource(R.string.label_nsfw),
+                    containerColor = scheme.error,
+                    contentColor = scheme.onError,
+                    textStyle = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                    ),
+                )
+            }
+        } else {
+            null
+        },
         trailing = {
             IconButton(
                 onClick = onTogglePin,

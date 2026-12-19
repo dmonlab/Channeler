@@ -564,6 +564,7 @@ fun ChannelerListRow(
     selected: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     monogram: String? = null,
+    titleBadge: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -601,13 +602,21 @@ fun ChannelerListRow(
             ChannelerIconTile(slot = slot, icon = icon, selected = selected)
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = content,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = content,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                titleBadge?.invoke()
+            }
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,

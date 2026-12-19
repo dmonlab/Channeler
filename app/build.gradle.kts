@@ -15,8 +15,8 @@ android {
         applicationId = "com.dmonlab.channeler"
         minSdk = 28
         targetSdk = 36
-        versionCode = 17
-        versionName = "1.5.0"
+        versionCode = 18
+        versionName = "1.5.1"
     }
 
     // Optional release signing: `keystore.properties` is kept outside the repo at

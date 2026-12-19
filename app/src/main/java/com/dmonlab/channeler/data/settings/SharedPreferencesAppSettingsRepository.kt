@@ -22,6 +22,19 @@ class SharedPreferencesAppSettingsRepository(
 
     private fun load(): AppSettings {
         val defaults = AppSettings()
+        val nsfwStartupMode = enumOrDefault(
+            store.getString(KEY_NSFW_STARTUP_MODE),
+            defaults.nsfwStartupMode,
+        )
+        val rememberedShowNsfwBoards = store.getBoolean(
+            KEY_SHOW_NSFW_BOARDS,
+            defaults.showNsfwBoards,
+        )
+        val showNsfwBoards = when (nsfwStartupMode) {
+            NsfwStartupMode.ON -> true
+            NsfwStartupMode.OFF -> false
+            NsfwStartupMode.REMEMBER -> rememberedShowNsfwBoards
+        }
         return AppSettings(
             themeMode = enumOrDefault(store.getString(KEY_THEME_MODE), defaults.themeMode),
             themePalette = enumOrDefault(store.getString(KEY_THEME_PALETTE), defaults.themePalette),
@@ -32,7 +45,8 @@ class SharedPreferencesAppSettingsRepository(
             animationSpeed = store.getFloat(KEY_ANIMATION_SPEED, defaults.animationSpeed),
             videoMutedByDefault = store.getBoolean(KEY_VIDEO_MUTED, defaults.videoMutedByDefault),
             showNsfwToggleOnHome = store.getBoolean(KEY_SHOW_NSFW_TOGGLE, defaults.showNsfwToggleOnHome),
-            showNsfwBoards = store.getBoolean(KEY_SHOW_NSFW_BOARDS, defaults.showNsfwBoards),
+            showNsfwBoards = showNsfwBoards,
+            nsfwStartupMode = nsfwStartupMode,
             blurNsfwMediaPreviews = store.getBoolean(
                 KEY_BLUR_NSFW_MEDIA_PREVIEWS,
                 defaults.blurNsfwMediaPreviews,
@@ -158,9 +172,17 @@ class SharedPreferencesAppSettingsRepository(
     }
 
     override fun setShowNsfwBoards(show: Boolean) {
-        if (_settings.value.showNsfwBoards == show) return
+        // Always persist the latest toggle state so Remember state restores it on launch,
+        // even while an On/Off startup policy is active for this session.
         store.putBoolean(KEY_SHOW_NSFW_BOARDS, show)
+        if (_settings.value.showNsfwBoards == show) return
         _settings.value = _settings.value.copy(showNsfwBoards = show)
+    }
+
+    override fun setNsfwStartupMode(mode: NsfwStartupMode) {
+        if (_settings.value.nsfwStartupMode == mode) return
+        store.putString(KEY_NSFW_STARTUP_MODE, mode.name)
+        _settings.value = _settings.value.copy(nsfwStartupMode = mode)
     }
 
     override fun setBlurNsfwMediaPreviews(blur: Boolean) {
@@ -306,6 +328,7 @@ class SharedPreferencesAppSettingsRepository(
         private const val KEY_VIDEO_MUTED = "video_muted_by_default"
         private const val KEY_SHOW_NSFW_TOGGLE = "show_nsfw_toggle_on_home"
         private const val KEY_SHOW_NSFW_BOARDS = "show_nsfw_boards"
+        private const val KEY_NSFW_STARTUP_MODE = "nsfw_startup_mode"
         private const val KEY_BLUR_NSFW_MEDIA_PREVIEWS = "blur_nsfw_media_previews"
         private const val KEY_BOARD_CATEGORIES_ENABLED = "board_categories_enabled"
         private const val KEY_CUSTOM_BOARD_CATEGORIES = "custom_board_categories"

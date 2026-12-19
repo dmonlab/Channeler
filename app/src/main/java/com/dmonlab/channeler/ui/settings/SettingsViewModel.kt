@@ -19,6 +19,7 @@ import com.dmonlab.channeler.data.settings.AppSettingsRepository
 import com.dmonlab.channeler.data.settings.BoardCategory
 import com.dmonlab.channeler.data.settings.BoardVisibility
 import com.dmonlab.channeler.data.settings.CardLayout
+import com.dmonlab.channeler.data.settings.NsfwStartupMode
 import com.dmonlab.channeler.data.settings.StartupScreen
 import com.dmonlab.channeler.data.settings.ThemeMode
 import com.dmonlab.channeler.data.settings.ThemePalette
@@ -205,6 +206,9 @@ class SettingsViewModel(
     fun setShowNsfwToggleOnHome(show: Boolean) = settingsRepository.setShowNsfwToggleOnHome(show)
 
     fun setShowNsfwBoards(show: Boolean) = settingsRepository.setShowNsfwBoards(show)
+
+    fun setNsfwStartupMode(mode: NsfwStartupMode) =
+        settingsRepository.setNsfwStartupMode(mode)
 
     fun setBlurNsfwMediaPreviews(blur: Boolean) =
         settingsRepository.setBlurNsfwMediaPreviews(blur)

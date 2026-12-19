@@ -1,0 +1,6 @@
+Channeler 1.5.1 release.
+
+• Added an 18+ NSFW toggle launch setting: On by default, Off by default, or Remember state.
+• Made NSFW tags on the Boards screen more prominent with high-contrast badges.
+• Smoothed media viewer swipes with media preloading and fixed viewer chrome.
+• Added traveling bubble shimmer, renderer diagnostics and refreshed brand assets.

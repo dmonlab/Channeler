@@ -475,6 +475,13 @@
     <string name="settings_show_nsfw_toggle_on_home_help">Display the NSFW boards switch on the Boards / Home screen.</string>
     <string name="settings_show_nsfw_boards">Show NSFW boards</string>
     <string name="settings_show_nsfw_boards_help">When off, NSFW boards are hidden from the Boards / Home screen and board pickers.</string>
+    <string name="settings_nsfw_startup_mode">18+ NSFW toggle at launch</string>
+    <string name="settings_nsfw_startup_on">On by default</string>
+    <string name="settings_nsfw_startup_off">Off by default</string>
+    <string name="settings_nsfw_startup_remember">Remember state</string>
+    <string name="settings_nsfw_startup_on_help">Turns the 18+ NSFW toggle on each time the app launches.</string>
+    <string name="settings_nsfw_startup_off_help">Turns the 18+ NSFW toggle off each time the app launches.</string>
+    <string name="settings_nsfw_startup_remember_help">Keeps the 18+ NSFW toggle on or off based on the last state.</string>
     <string name="settings_blur_nsfw_media_previews">Blur NSFW media previews</string>
     <string name="settings_blur_nsfw_media_previews_help">Blur thumbnails and media previews on NSFW boards until you open them.</string>
     <string name="settings_show_board_categories">Show board tags</string>

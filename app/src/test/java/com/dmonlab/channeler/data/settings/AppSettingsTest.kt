@@ -20,6 +20,7 @@ class AppSettingsTest {
         assertTrue(settings.videoMutedByDefault)
         assertTrue(settings.showNsfwToggleOnHome)
         assertTrue(settings.showNsfwBoards)
+        assertEquals(NsfwStartupMode.REMEMBER, settings.nsfwStartupMode)
         assertTrue(settings.blurNsfwMediaPreviews)
         assertTrue(settings.boardCategoriesEnabled)
         assertEquals(null, settings.customBoardCategories)

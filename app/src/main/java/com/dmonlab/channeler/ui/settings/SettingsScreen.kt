@@ -90,6 +90,7 @@ import com.dmonlab.channeler.data.settings.AppSettings
 import com.dmonlab.channeler.data.settings.BoardCategory
 import com.dmonlab.channeler.data.settings.BoardVisibility
 import com.dmonlab.channeler.data.settings.CardLayout
+import com.dmonlab.channeler.data.settings.NsfwStartupMode
 import com.dmonlab.channeler.data.settings.StartupScreen
 import com.dmonlab.channeler.data.settings.ThemeMode
 import com.dmonlab.channeler.data.settings.ThemePalette
@@ -144,6 +145,7 @@ fun SettingsRoute(
         onStartupScreenChange = viewModel::setStartupScreen,
         onShowNsfwToggleOnHomeChange = viewModel::setShowNsfwToggleOnHome,
         onShowNsfwBoardsChange = viewModel::setShowNsfwBoards,
+        onNsfwStartupModeChange = viewModel::setNsfwStartupMode,
         onBlurNsfwMediaPreviewsChange = viewModel::setBlurNsfwMediaPreviews,
         onBoardCategoriesEnabledChange = viewModel::setBoardCategoriesEnabled,
         onAddBoardCategory = viewModel::addBoardCategory,
@@ -195,6 +197,7 @@ fun SettingsScreen(
     onStartupScreenChange: (StartupScreen) -> Unit = {},
     onShowNsfwToggleOnHomeChange: (Boolean) -> Unit,
     onShowNsfwBoardsChange: (Boolean) -> Unit,
+    onNsfwStartupModeChange: (NsfwStartupMode) -> Unit = {},
     onBlurNsfwMediaPreviewsChange: (Boolean) -> Unit = {},
     onBoardCategoriesEnabledChange: (Boolean) -> Unit = {},
     onAddBoardCategory: (String) -> Unit = {},
@@ -521,6 +524,19 @@ fun SettingsScreen(
                                     subtitle = stringResource(R.string.settings_show_nsfw_boards_help),
                                     checked = uiState.settings.showNsfwBoards,
                                     onCheckedChange = onShowNsfwBoardsChange,
+                                )
+                                SettingsDivider()
+                                SegmentedField(
+                                    label = stringResource(R.string.settings_nsfw_startup_mode),
+                                    options = NsfwStartupMode.entries,
+                                    selected = uiState.settings.nsfwStartupMode,
+                                    optionLabel = { mode ->
+                                        stringResource(nsfwStartupModeLabelRes(mode))
+                                    },
+                                    description = { mode ->
+                                        stringResource(nsfwStartupModeHelpRes(mode))
+                                    },
+                                    onSelect = onNsfwStartupModeChange,
                                 )
                                 SettingsDivider()
                                 SettingsSwitchRow(
@@ -998,6 +1014,18 @@ private fun themeModeLabelRes(mode: ThemeMode): Int = when (mode) {
 private fun paletteLabelRes(palette: ThemePalette): Int = when (palette) {
     ThemePalette.DYNAMIC -> R.string.settings_palette_dynamic
     ThemePalette.MULTICOLOR -> R.string.settings_palette_multicolor
+}
+
+private fun nsfwStartupModeLabelRes(mode: NsfwStartupMode): Int = when (mode) {
+    NsfwStartupMode.ON -> R.string.settings_nsfw_startup_on
+    NsfwStartupMode.OFF -> R.string.settings_nsfw_startup_off
+    NsfwStartupMode.REMEMBER -> R.string.settings_nsfw_startup_remember
+}
+
+private fun nsfwStartupModeHelpRes(mode: NsfwStartupMode): Int = when (mode) {
+    NsfwStartupMode.ON -> R.string.settings_nsfw_startup_on_help
+    NsfwStartupMode.OFF -> R.string.settings_nsfw_startup_off_help
+    NsfwStartupMode.REMEMBER -> R.string.settings_nsfw_startup_remember_help
 }
 
 @Composable

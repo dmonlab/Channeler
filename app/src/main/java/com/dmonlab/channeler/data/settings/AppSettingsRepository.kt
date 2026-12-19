@@ -30,6 +30,8 @@ interface AppSettingsRepository {
 
     fun setShowNsfwBoards(show: Boolean)
 
+    fun setNsfwStartupMode(mode: NsfwStartupMode)
+
     fun setBlurNsfwMediaPreviews(blur: Boolean)
 
     fun setBoardCategoriesEnabled(enabled: Boolean)

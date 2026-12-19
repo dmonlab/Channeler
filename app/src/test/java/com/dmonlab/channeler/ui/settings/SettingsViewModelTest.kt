@@ -7,6 +7,7 @@ import com.dmonlab.channeler.data.fake.FakeBoardRepository
 import com.dmonlab.channeler.data.settings.AppSettings
 import com.dmonlab.channeler.data.settings.InMemorySettingsKeyValueStore
 import com.dmonlab.channeler.data.settings.CardLayout
+import com.dmonlab.channeler.data.settings.NsfwStartupMode
 import com.dmonlab.channeler.data.settings.SharedPreferencesAppSettingsRepository
 import com.dmonlab.channeler.data.settings.StartupScreen
 import com.dmonlab.channeler.data.settings.ThemeMode
@@ -139,12 +140,14 @@ class SettingsViewModelTest {
 
         harness.viewModel.setShowNsfwToggleOnHome(false)
         harness.viewModel.setShowNsfwBoards(false)
+        harness.viewModel.setNsfwStartupMode(NsfwStartupMode.ON)
         harness.viewModel.setBlurNsfwMediaPreviews(false)
         harness.viewModel.setBoardVisible("g", false)
 
         val settings = harness.viewModel.uiState.value.settings
         assertFalse(settings.showNsfwToggleOnHome)
         assertFalse(settings.showNsfwBoards)
+        assertEquals(NsfwStartupMode.ON, settings.nsfwStartupMode)
         assertFalse(settings.blurNsfwMediaPreviews)
         assertEquals(setOf("g"), settings.hiddenBoardCodes)
 

@@ -40,6 +40,18 @@ enum class StartupScreen {
     LAST_PAGE,
 }
 
+/** How the 18+ NSFW boards toggle is initialised each time the app launches. */
+enum class NsfwStartupMode {
+    /** Turns the NSFW toggle on at launch. */
+    ON,
+
+    /** Turns the NSFW toggle off at launch. */
+    OFF,
+
+    /** Restores the NSFW toggle to its last on/off state. */
+    REMEMBER,
+}
+
 /** Card presentation style for browse surfaces (catalog, archives, watcher). */
 enum class CardLayout {
     /** Balanced multi-column cards with artwork, subject and excerpt. */
@@ -73,6 +85,7 @@ data class AppSettings(
     val videoMutedByDefault: Boolean = true,
     val showNsfwToggleOnHome: Boolean = true,
     val showNsfwBoards: Boolean = true,
+    val nsfwStartupMode: NsfwStartupMode = NsfwStartupMode.REMEMBER,
     val blurNsfwMediaPreviews: Boolean = true,
     val boardCategoriesEnabled: Boolean = true,
     val customBoardCategories: List<BoardCategory>? = null,
