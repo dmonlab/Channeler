@@ -8,7 +8,7 @@
   <img src="fastlane/metadata/android/en-US/images/featureGraphic.png" alt="Channeler banner" width="720">
 </p>
 
-Channeler is an open-source Android 4chan client built with Kotlin, Jetpack Compose and Material 3.
+Channeler is an open-source Android 4chan client built with Kotlin, Jetpack Compose and Material 3. It is an unofficial client and is not affiliated with 4chan.
 
 - **Package:** `com.dmonlab.channeler`
 - **License:** GPL-3.0-or-later
@@ -16,13 +16,13 @@ Channeler is an open-source Android 4chan client built with Kotlin, Jetpack Comp
 
 ## Features
 
-- **Reading:** Calm, tactile interface with the signature Multicolor palette (default) and optional Wallpaper colors on Android 12+, light/dark/system theme modes, UI/font scaling and animation controls; four-tab shell (**Boards**, **Archives**, **Filters**, **Settings**); Boards and Pinned views, custom board categories, visibility and NSFW controls; catalog/thread search, sorting, quote links, read state and filter placeholders.
+- **Reading:** Calm, tactile interface with the signature Multicolor palette (default) and optional Wallpaper colors on Android 12+, light/dark/system themes, UI/font scaling and animation controls; four-tab shell (**Boards**, **Archives**, **Filters**, **Settings**); Boards and Pinned views, customizable board tags and a Home tag filter row, pinning, visibility and NSFW controls; Classic, Compact, Gallery and List card layouts with matching loading placeholders; catalog/thread search, sorting, quote links, read state and filter placeholders.
 - **Media:** Full-screen image, GIF, WebM and MP4 viewer with swipe navigation, pinch-to-zoom and Media3 playback; optional NSFW preview blur; single/batch downloads via MediaStore or a SAF folder with progress, cancellation and retry.
 - **Filters:** Room-backed keyword and regex rules to hide, collapse or highlight threads, posts and media; filter-aware downloads and archive display.
 - **Archive:** Room-backed offline thread snapshots, post records and linked media; WorkManager background sync with configurable intervals, Wi-Fi-only mode, limits and paused/404 states.
 - **Posting:** Reply and new-thread composer with attachments; 4chan Pass (encrypted with Android Keystore) or in-app captcha; background captcha cooldown, posting statuses, pending activity sheet, retry and delayed confirmation polling.
 - **Watcher & inbox:** Lightweight thread watching with per-thread modes, manual add, reply watching, background checks, notifications and grouped inbox.
-- **Settings & tools:** Startup screen selector (**Boards**, **Pinned**, **Last page**), download folder and appearance controls, plus a local **Debug Board** (`/dbg/`) for posting tests without network or captcha.
+- **Settings & tools:** Focused settings pages for appearance, display & motion, boards & content, board tags, media & posting, downloads & archives, thread watcher, developer and about; startup screen selector (**Boards**, **Pinned**, **Last page**), card layout with miniature previews, download folder and animation controls; a local **Debug Board** (`/dbg/`) is available under Settings → Developer for posting tests without network or captcha.
 
 ## Build
 
@@ -52,7 +52,7 @@ Stable releases are built from clean `vMAJOR.MINOR.PATCH` tags by `.github/workf
 
 The workflow reads these protected GitHub `release` environment secrets: `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`. Never move a release tag or overwrite published assets.
 
-Validate Fastlane text limits, changelogs and listing graphics with:
+Validate Fastlane text limits, changelogs and listing graphics (listing screenshots are optional for now) with:
 
 ```bash
 python3 scripts/check_fastlane_metadata.py
@@ -60,11 +60,13 @@ python3 scripts/check_fastlane_metadata.py
 
 ## Design system
 
-The UI follows the design specification in [`docs/design/`](docs/design/README.md): a calm surface canvas, a signature four-point sparkle motif and action pill, locked static Multicolor palette, explicit **Wallpaper colors** setting (off by default), adaptive category/content layouts, 48dp touch targets and 200% text reflow. Signature pills use bright periwinkle Solid/Hero fills with monochrome leading sparkle/magic-pencil glyphs, fine ambient halftone dots and a clean label zone; Tonal and disabled pills stay plain and static. The Home app-bar brand mark and launcher icon use the Channeler knot artwork recoloured with the static Multicolor `primary → secondary` gradient while preserving the original ribbon shading; the in-app mark follows OS wallpaper colours when dynamic mode is enabled.
+The UI follows the design specification in [`docs/design/`](docs/design/README.md) and subsequent visual refinements: a calm surface canvas, a signature four-point sparkle motif and action pill, locked static Multicolor palette, explicit **Wallpaper colors** setting (off by default), adaptive browse layouts, 48dp touch targets and 200% text reflow. In static Multicolor, signature pills use bright periwinkle Solid/Hero fills with monochrome leading sparkle/magic-pencil glyphs, fine ambient halftone dots and a clean label zone; in dynamic mode they use the active `primary`/`onPrimary` roles. Tonal and disabled pills stay plain and static. The Home app-bar brand mark and launcher icon use the Channeler knot artwork recoloured with the `primary → secondary` gradient while preserving the original ribbon shading; the in-app mark follows OS wallpaper colours when dynamic mode is enabled.
 
 **Card layout:** Settings → Display & motion offers Classic, Compact, Gallery and List layouts for Catalog, Archive and Watcher cards, with miniature option previews. Classic/Compact use the adaptive content grid, Gallery is a large artwork-first single column on phones (two on wide windows), and List is a single-column row with a thumbnail or board monogram beside the text. Legacy Grid/List preferences migrate to Classic/List automatically.
 
-**Button hierarchy:** shimmer is reserved for the single primary create/save/commit action on a surface — Thread Reply, Catalog New thread, composer Post reply/Create thread and media viewer Save. The sparkle/magic-pencil signature glyph appears only on these shimmer actions; navigation shortcuts (such as Boards hero actions), management actions (Watcher Add thread/Check all), filters, settings, refresh/sync, retry and destructive actions use plain tonal, text or icon controls. Disabled/loading states stay plain and static. Enabled pills use an AGSL `RuntimeShader` renderer on Android 13+ with an animated Compose Canvas fallback on older APIs or shader failure. Debug builds expose a **Component gallery** launcher under Settings → Developer for checking components at normal/200% text in light/dark and static/dynamic modes, including a **Force fallback** renderer toggle.
+**Board tags:** Home shows a single horizontal tag filter row with `All` plus categories; category names are not repeated in board subtitles. Static Multicolor gives each tag and matching board monogram its colorful category slot, while dynamic mode uses one uniform neutral tag/monogram style with the selected filter highlighted by `primaryContainer` and a check. The **Board tags** settings page includes the show/hide switch, tag creation/reset, wrapping tag chips and a searchable board-assignment list.
+
+**Button hierarchy:** shimmer is reserved for the single primary create/save/commit action on a surface — Thread Reply, Catalog New thread, composer Post reply/Create thread and media viewer Save. The sparkle/magic-pencil signature glyph appears only on these shimmer actions; navigation shortcuts, management actions (Watcher Add thread/Check all), filters, settings, refresh/sync, retry and destructive actions use plain tonal, text or icon controls. Disabled/loading states stay plain and static. Enabled pills use an AGSL `RuntimeShader` renderer on Android 13+ with an animated Compose Canvas fallback on older APIs or shader failure. Debug builds expose a **Component gallery** under Settings → Developer for checking components at normal/200% text in light/dark and static/dynamic modes, including a **Force fallback** renderer toggle.
 
 ## Project layout
 
@@ -78,10 +80,11 @@ app/src/main/java/com/dmonlab/channeler/
 
 ## Networking and privacy
 
-- Reads use `a.4cdn.org` and `i.4cdn.org` through a shared client-side rate limiter and conditional (`If-Modified-Since` / 304) cache with offline fallback.
-- Posting sends explicit user-triggered POST requests to `sys.4chan.org`; captcha uses an in-app WebView challenge.
-- Archive and watcher background syncs run through the shared rate-limited stack; lite watches never download media.
-- Settings, filters, archives, watcher data and inbox items stay on-device. There are no accounts, ads, analytics or tracking libraries beyond user-configured 4chan Pass authentication.
+- JSON API reads from `a.4cdn.org` go through a shared client-side rate limiter (1 request/second) and conditional (`If-Modified-Since` / 304) cache with offline fallback.
+- Thumbnails and full-size media load from `i.4cdn.org` through Coil and a separate unthrottled media client with normal memory/disk caching; media downloads use the same descriptive User-Agent but are kept separate from API traffic. Coil includes an animated `ImageDecoder` for GIF/WebP support.
+- Posting sends explicit user-triggered POST requests to `sys.4chan.org`, optionally authenticated with a 4chan Pass session encrypted on-device with Android Keystore; captcha uses an in-app WebView challenge and `s.4cdn.org` assets.
+- Archive and watcher background syncs run through the shared rate-limited API stack; watcher checks never download media.
+- Settings, filters, archives, watcher data and inbox items stay on-device. There are no app accounts, ads, analytics or tracking libraries; 4chan Pass authentication is optional.
 
 ## Testing
 
@@ -89,7 +92,7 @@ app/src/main/java/com/dmonlab/channeler/
 
 ## F-Droid readiness
 
-Channeler is maintained to be F-Droid-friendly: GPL-3.0-or-later, no proprietary dependencies or tracking libraries, reproducible tag-driven releases with developer-signed reference APKs, and complete Fastlane metadata/graphics under `fastlane/metadata/android/en-US/`. The future listing will carry the `NonFreeNet` anti-feature because 4chan is a third-party service. Submission is deferred until the project has a sufficient public development history; metadata and validation tooling are kept ready in the meantime.
+Channeler is maintained to be F-Droid-friendly: GPL-3.0-or-later, no proprietary dependencies or tracking libraries, reproducible tag-driven releases with developer-signed reference APKs, and Fastlane text metadata, listing icon and feature graphic under `fastlane/metadata/android/en-US/` (listing screenshots are currently omitted). The future listing will carry the `NonFreeNet` anti-feature because 4chan is a third-party service. Submission is deferred until the project has a sufficient public development history; metadata and validation tooling are kept ready in the meantime.
 
 ## License
 
