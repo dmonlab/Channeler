@@ -3,6 +3,7 @@ package com.dmonlab.channeler
 import android.app.Application
 import coil.ImageLoader
 import coil.ImageLoaderFactory
+import coil.decode.ImageDecoderDecoder
 import com.dmonlab.channeler.data.remote.FourChanClientFactory
 import com.dmonlab.channeler.data.work.ArchiveSyncScheduler
 import com.dmonlab.channeler.data.work.WatchSyncScheduler
@@ -40,6 +41,10 @@ class ChannelerApplication : Application(), ImageLoaderFactory {
             .build()
         return ImageLoader.Builder(this)
             .okHttpClient(client)
+            .components {
+                // Min SDK is 28, so Android's ImageDecoder can animate GIFs and WebP.
+                add(ImageDecoderDecoder.Factory())
+            }
             .crossfade(true)
             .build()
     }

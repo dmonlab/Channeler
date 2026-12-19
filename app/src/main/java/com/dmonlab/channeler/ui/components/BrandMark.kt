@@ -6,10 +6,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
@@ -42,6 +44,12 @@ fun BrandMark(
             height = this.size.height.roundToInt(),
         )
         val srcSize = IntSize(mask.width, mask.height)
+        // Isolate blend operations in an offscreen layer so DstIn/Multiply affect only
+        // this mark and leave the surrounding top-bar surface untouched.
+        drawContext.canvas.saveLayer(
+            Rect(0f, 0f, this.size.width, this.size.height),
+            Paint(),
+        )
         drawRect(
             brush = Brush.linearGradient(
                 colors = listOf(scheme.primary, scheme.secondary),
@@ -67,5 +75,6 @@ fun BrandMark(
             blendMode = BlendMode.Multiply,
             filterQuality = FilterQuality.High,
         )
+        drawContext.canvas.restore()
     }
 }

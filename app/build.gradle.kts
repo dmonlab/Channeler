@@ -107,6 +107,7 @@ dependencies {
     implementation("com.squareup.moshi:moshi-kotlin:1.15.1")
     implementation("org.jetbrains.kotlin:kotlin-reflect:1.9.22")
     implementation("io.coil-kt:coil-compose:2.6.0")
+    implementation("io.coil-kt:coil-gif:2.6.0")
 
     // Milestone 3: full-screen WebM/MP4 playback with Jetpack Media3 (ExoPlayer).
     implementation("androidx.media3:media3-exoplayer:1.3.1")
