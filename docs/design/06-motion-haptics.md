@@ -8,7 +8,7 @@
 | `expressiveSpring` | `spring(dampingRatio = DampingRatioMediumBouncy, stiffness = StiffnessLow)` | Sheet reveal, card expand, FAB morph, list reorder |
 | `standardSpring` | `spring(dampingRatio = DampingRatioNoBouncy, stiffness = StiffnessMediumLow)` | Selection change, chip toggle, progress/color changes |
 | `quickFade` | 150–200ms tween (reference constant 180ms) | Crossfades, small content swaps |
-| `shimmerClock` | Draw-phase frame clock; slow layered ambient flow | Energy field inside enabled Solid/Hero signature pills; no touch input |
+| `shimmerClock` | Draw-phase frame clock; slow traveling bell-curve distortion bubbles | Energy field inside enabled Solid/Hero signature pills; no touch input |
 | `pressSpring` + haptic | 0.95 squish, single confirm haptic on click | Standard primary button feedback; shimmer ignores taps |
 
 On platforms without spring APIs, approximate: press = very short (≈100–180ms) lightly overshooting curve; expressive reveals = low-frequency, medium-bounce spring; standard changes = smooth non-bouncy ease/spring. Preserve the *feel* (quick tactile press, playful reveals, calm state changes), not just durations.
@@ -34,12 +34,13 @@ This is the **only continuous motion** in the design language and the exact cont
 ### 3.1 Geometry and lattice
 - A fixed **45°-rotated lattice** of concave, **screen-upright four-point stars** (astroid/concave-diamond shape).
 - Cell size: **7dp default / 6dp compact**.
-- Tip radius: spans **0.12–0.54 of a cell** at idle; **hard cap 0.58 cell**. Stars stay upright and whole, never rotate with the lattice, never merge into checkerboards. (Occasional marginal arm-tip contact in compressed warp zones is permitted because the warp stays under the ~0.707-cell arm-crossing limit.)
+- Tip radius: spans **0.04–0.54 of a cell** as energy pulses; **hard cap 0.58 cell**. Stars stay upright and whole, never rotate with the lattice, and never deform from bubble displacement; the shader samples the 3x3 lattice neighborhood so each star stays rigid and is clipped only by the pill boundary. Distortion is locally bounded so stretched neighbors stay clear of the arm-crossing limit.
 
 ### 3.2 Ambient flow
-- A slow, layered, low-frequency energy field moves through the grid like flowing liquid light, swelling and brightening stars **in place** with a soft left/bottom bias. Reference ambient speed: **0.75**.
-- Rotated cell coordinates pass through a slow **0.13-cell domain warp** (`wt = t * 1.18`, warp phase time; roughly ±16–19% spacing drift) so spacing gently floats. The warp is inverted at each cell center so cells travel with their stars.
-- No touch-driven dimple, ripple, outward push, touch-origin tracking, separate liquid overlay, caustics, or extra surface layers. Taps produce only the normal 0.95 press scale, subtle ripple, and one confirm haptic.
+- Two slow deterministic distortion bubbles follow different Lissajous paths across the pill (primary radius 4.2 cells, secondary 2.9 cells; speeds ~0.33–0.46 rad/s). Their Gaussian bell-curve influence (`exp(-d²/r²)`) energizes stars and stretches local spacing radially outward, like a traveling distortion of the star fabric.
+- Each bubble's bell curve multiplies star energy and size and adds radial displacement weighted by `0.25` (secondary weight `0.72`); total displacement is capped at **0.48 cell**. This is evaluated once per star cell center so whole stars modulate together.
+- Energy is smoothstepped over field values 0.02..0.85: outside the bubbles energy falls to **0** so stars mostly disappear, while peaks swell stars to their tip cap. Visibility fades over the first 0.40 of star energy and brightness spans 0.30..0.90 before edge/label factors.
+- No global coherent warp: only the traveling bubbles move and stretch stars. Taps produce only the normal 0.95 press scale, subtle ripple, and one confirm haptic.
 
 ### 3.3 Edge translucency (two-zone soft edge)
 - Edge band: **7dp default / 6dp compact** measured by the rounded-pill SDF.
@@ -61,8 +62,8 @@ This is the **only continuous motion** in the design language and the exact cont
 
 ### 3.6 Renderer parity and performance
 - Primary renderer (for example an AGSL `RuntimeShader` on API 33+) and a fully animated fallback renderer (for example a Compose Canvas fallback on older APIs / shader failure / debug forced-fallback) must match visually.
-- Shader uniforms (reference): `iResolution`, `iTime`, `iCellSize`, `uWarpAmount`, edge/text uniforms, base/highlight/sparkle colors, star-radius uniforms. **No press/wave/touch uniforms exist.**
-- The shader rotates only the cell lattice, computes each star in screen-aligned coordinates (upright), mirrors the fallback's ambient field, star radix (`sqrt` astroid metric = fallback quadratic star), radius caps, flowing warp, whole-star edge/text factors, and two-zone fill alpha.
+- Shader uniforms (reference): `iResolution`, `iTime`, `iCellSize`, `uMaxOffset`, edge/text uniforms, base/highlight/sparkle colors, star-radius uniforms. **No press/touch uniforms exist.**
+- The shader rotates only the cell lattice, computes each star in screen-aligned coordinates (upright), mirrors the fallback's bubble field, star radix (`sqrt` astroid metric = fallback quadratic star), radius caps, capped bell-curve displacement, whole-star edge/text factors, and two-zone fill alpha.
 - Drive animation from a **draw-phase frame clock**, not per-frame state recomposition. Keep the fallback fully animated on all APIs; it is not the reduced-motion path. Include a debug force-fallback toggle in the gallery.
 
 ### 3.7 Scope and reduced motion
@@ -79,7 +80,7 @@ This is the **only continuous motion** in the design language and the exact cont
 
 - [ ] Pill press scales to 0.95 on `pressSpring` with gentle overshoot + one confirm haptic.
 - [ ] Shimmer is ambient-only: no touch reaction, no dimple/ripple/push uniforms.
-- [ ] Stars stay upright and whole; 7/6dp cells; 0.12–0.54 idle tip; 0.58 cap; 0.13-cell warp with phase ×1.18; ambient speed 0.75.
+- [ ] Stars stay upright and whole; 7/6dp cells; 0.04–0.54 energy-driven tip; 0.58 cap; two slow bell-curve distortion bubbles; radial displacement capped at 0.48 cell; stars mostly disappear outside bubbles.
 - [ ] Two-zone edge 0 → ~0.55 over 1.5dp → 1.0 by 7/6dp; no ring/shadow.
 - [ ] Label-zone mask attenuates whole stars (−40% energy, −38% max size); no aura/rectangle; light label on dark fill may have subtle glyph shadow.
 - [ ] Renderer parity verified visually and via test/preview where possible; fallback fully animated; shader failure path safe.

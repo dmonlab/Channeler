@@ -128,28 +128,39 @@ fun ComponentGalleryScreen(
                         ),
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs)) {
-                    ChannelerFilterChip(
-                        selected = forceFallback,
-                        onClick = { forceFallback = !forceFallback },
-                        label = stringResource(R.string.gallery_force_fallback),
-                    )
-                    Text(
-                        text = stringResource(
-                            if (SignatureShimmerRendererPolicy.shouldUseShader(
-                                    Build.VERSION.SDK_INT,
-                                    forceFallback,
-                                )
-                            ) {
-                                R.string.gallery_renderer_shader
-                            } else {
-                                R.string.gallery_renderer_fallback
-                            },
-                        ),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.align(Alignment.CenterVertically),
-                    )
+                val shaderWorking = SignatureShimmerRendererPolicy.isShaderWorking(Build.VERSION.SDK_INT)
+                val shaderFailure = SignatureShimmerRendererPolicy.shaderFailureReason(Build.VERSION.SDK_INT)
+                val usingShader = SignatureShimmerRendererPolicy.shouldUseShader(
+                    Build.VERSION.SDK_INT,
+                    forceFallback,
+                ) && shaderWorking
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs)) {
+                        ChannelerFilterChip(
+                            selected = forceFallback,
+                            onClick = { forceFallback = !forceFallback },
+                            label = stringResource(R.string.gallery_force_fallback),
+                        )
+                        Text(
+                            text = stringResource(
+                                when {
+                                    !shaderWorking -> R.string.gallery_renderer_shader_unavailable
+                                    usingShader -> R.string.gallery_renderer_shader
+                                    else -> R.string.gallery_renderer_fallback
+                                },
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                        )
+                    }
+                    if (!shaderWorking && !shaderFailure.isNullOrBlank()) {
+                        Text(
+                            text = shaderFailure,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
         }
@@ -232,6 +243,30 @@ private fun GalleryStage() {
                 enabled = false,
                 compact = true,
             )
+        }
+
+        GallerySection(
+            title = stringResource(R.string.gallery_section_renderer_compare),
+            description = stringResource(R.string.gallery_renderer_compare_help),
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs),
+            verticalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs),
+        ) {
+            CompositionLocalProvider(LocalForceFallbackRenderer provides false) {
+                SignaturePill(
+                    text = stringResource(R.string.gallery_pill_shader_compare),
+                    onClick = {},
+                    style = SignaturePillStyle.SOLID,
+                )
+            }
+            CompositionLocalProvider(LocalForceFallbackRenderer provides true) {
+                SignaturePill(
+                    text = stringResource(R.string.gallery_pill_fallback_compare),
+                    onClick = {},
+                    style = SignaturePillStyle.SOLID,
+                )
+            }
         }
 
         GallerySection(
@@ -501,10 +536,11 @@ private fun GalleryStage() {
             )
         }
         val forceFallback = LocalForceFallbackRenderer.current
+        val shaderWorking = SignatureShimmerRendererPolicy.isShaderWorking(Build.VERSION.SDK_INT)
         val shaderActive = SignatureShimmerRendererPolicy.shouldUseShader(
             Build.VERSION.SDK_INT,
             forceFallback,
-        )
+        ) && shaderWorking
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs),
@@ -512,10 +548,10 @@ private fun GalleryStage() {
             SparkleBadge(size = 24.dp)
             Text(
                 text = stringResource(
-                    if (shaderActive) {
-                        R.string.gallery_stage_shader
-                    } else {
-                        R.string.gallery_stage_fallback
+                    when {
+                        shaderActive -> R.string.gallery_stage_shader
+                        shaderWorking -> R.string.gallery_stage_fallback
+                        else -> R.string.gallery_stage_shader_unavailable
                     },
                 ),
                 style = MaterialTheme.typography.bodySmall,

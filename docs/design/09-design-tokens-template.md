@@ -92,7 +92,7 @@ Use Material-role names as a shared vocabulary even on non-Material platforms; m
 | Shapes | pill = full; sheetTop = 32 top; hero/cardLarge = 28; card = 24; cardSmall = 20; iconTile = 14; badge = circle |
 | Type roles | headlineLarge 30/36 Bold; headlineSmall 24/30 SemiBold; titleLarge 20/26 SemiBold; titleMedium 16/22 SemiBold; bodyMedium 14/20 Regular; bodySmall 12/16 Regular; labelLarge 14/18 Medium; labelMedium 12/16 Medium (system sans-serif) |
 | Motion | pressSpring damping 0.75 / stiffness 300; expressive medium-bouncy low; standard no-bouncy medium-low; quickFade 180ms; press scale 0.95 |
-| Shimmer | 45° lattice; 7dp/6dp cells; tip 0.12–0.54, cap 0.58; warp 0.13 cell, phase ×1.18; ambient speed 0.75; edge band 7dp/6dp; 1.5dp feather at 0.55; text mask −40% energy / −38% max size |
+| Shimmer | 45° lattice; 7dp/6dp cells; tip 0.04–0.54, cap 0.58; two slow traveling bell-curve distortion bubbles; stretch capped at 0.48 cell; stars mostly disappear outside bubbles; edge band 7dp/6dp; 1.5dp feather at 0.55; text mask −40% energy / −38% max size |
 | Breakpoints | Category 3 → 2 at fontScale ≥ 1.3 or width < 340dp → 1 horizontal at ≥ 1.8 (2 cols ≥ 600dp); Folder 2 → 1 at ≥ 1.6 or width < 320dp; nav labels cap 1.3×; text scale target 200% |
 | Icons | 24 standard / 20 dense rows / 18 badge glyph |
 | Counts/labels | Surface container steps for hierarchy; no 1dp card borders; 0.95 pill press; one confirm haptic; no touch shimmer reaction |

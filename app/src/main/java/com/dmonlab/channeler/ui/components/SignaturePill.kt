@@ -446,9 +446,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPillFillAndShim
         val halfDiag = (w + h) / cell + 2f
         val range = (halfDiag / 2f).toInt().coerceAtMost(90)
         val displayPhase = if (animated) phaseSeconds else 0f
-        val flowPhase = displayPhase * SignatureShimmerSpec.WARP_PHASE_MULTIPLIER
-        val ambientSpeed = SignatureShimmerSpec.AMBIENT_SPEED
-        val warpAmount = SignatureShimmerSpec.WARP_CELLS * cell
+        val maxOffset = SignatureShimmerSpec.BUBBLE_MAX_OFFSET_CELLS * cell
 
         for (i in -range..range) {
             for (j in -range..range) {
@@ -458,18 +456,40 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPillFillAndShim
                 val baseX = centerX + (gx * cos45 - gy * cos45)
                 val baseY = centerY + (gx * cos45 + gy * cos45)
 
-                // Slow low-frequency domain warp (inverted at cell centre so stars stay whole).
-                val wx = sin(baseY * 0.045f + flowPhase * 0.71f) + cos(baseX * 0.031f - flowPhase * 0.53f)
-                val wy = cos(baseX * 0.041f + flowPhase * 0.63f) + sin(baseY * 0.027f - flowPhase * 0.47f)
-                val x = baseX + wx * warpAmount * 0.5f
-                val y = baseY + wy * warpAmount * 0.5f
+                // Traveling bell-curve distortion bubbles stretch the local star fabric.
+                var bubbleField = 0f
+                var bubbleOffsetX = 0f
+                var bubbleOffsetY = 0f
+                for (k in 0 until SignatureShimmerSpec.BUBBLE_COUNT) {
+                    val fk = k.toFloat()
+                    val phase = 0.65f + fk * 2.39996f
+                    val speedX = 0.46f - 0.09f * fk
+                    val speedY = 0.37f + 0.05f * fk
+                    val ampX = 0.36f - 0.06f * fk
+                    val bubbleX = w * (0.5f + ampX * sin(displayPhase * speedX + phase))
+                    val bubbleY = h * (0.5f + 0.30f * sin(displayPhase * speedY * 1.31f + phase * 1.7f))
+                    val bubbleRadius = cell * (4.2f - 1.3f * fk)
+                    val weight = 1f - 0.28f * fk
+                    val dx = baseX - bubbleX
+                    val dy = baseY - bubbleY
+                    val r2 = (dx * dx + dy * dy) / (bubbleRadius * bubbleRadius)
+                    val bell = kotlin.math.exp(-r2)
+                    bubbleField += bell * weight
+                    bubbleOffsetX += dx * (SignatureShimmerSpec.BUBBLE_STRETCH * weight * bell)
+                    bubbleOffsetY += dy * (SignatureShimmerSpec.BUBBLE_STRETCH * weight * bell)
+                }
+                val offsetLen = kotlin.math.hypot(bubbleOffsetX, bubbleOffsetY)
+                val offsetScale = if (offsetLen > maxOffset) maxOffset / offsetLen else 1f
+                val x = baseX + bubbleOffsetX * offsetScale
+                val y = baseY + bubbleOffsetY * offsetScale
                 if (x < -cell || x > w + cell || y < -cell || y > h + cell) continue
 
-                // Ambient layered energy field with soft left/bottom bias.
-                val bias = 0.16f * (1f - x / w) + 0.12f * (y / h)
-                val wave = sin(x * 0.035f + y * 0.021f + displayPhase * ambientSpeed * 2.2f) *
-                    cos(y * 0.028f - x * 0.017f - displayPhase * ambientSpeed * 1.35f)
-                val energy = (0.58f + 0.34f * wave + bias).coerceIn(0f, 1f)
+                // Stars mostly disappear outside the bell-curve distortion bubbles.
+                val energy = smoothstep(
+                    SignatureShimmerSpec.BUBBLE_ENERGY_LOW,
+                    SignatureShimmerSpec.BUBBLE_ENERGY_HIGH,
+                    bubbleField,
+                )
 
                 // Two-zone rounded-pill edge: 0 at boundary -> 0.55 across 1.5dp -> 1 by band.
                 val edgeDist = distanceInsidePill(x, y, w, h, r)
@@ -486,8 +506,11 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPillFillAndShim
                     ).coerceAtMost(cell * SignatureShimmerSpec.STAR_CAP * maxSizeFactor)
                 val radiusFactor = (0.5f + 0.5f * edgeOpacity) * maxSizeFactor
                 val radius = (tipRadius * radiusFactor).coerceAtLeast(cell * 0.04f)
+                val visibility = smoothstep(0f, SignatureShimmerSpec.STAR_VISIBILITY_FADE, starEnergy)
                 val alpha = (
-                    edgeOpacity * (0.28f + 0.62f * energy) *
+                    edgeOpacity * visibility *
+                        (SignatureShimmerSpec.STAR_ALPHA_MIN +
+                            SignatureShimmerSpec.STAR_ALPHA_RANGE * starEnergy) *
                         (1f - SignatureShimmerSpec.LABEL_ALPHA_DROP * labelFactor)
                     ).coerceIn(0f, 1f)
 
@@ -541,6 +564,11 @@ private fun labelMaskFactor(
     val dy = maxOf(top - y, 0f, y - bottom)
     val dist = kotlin.math.hypot(dx, dy)
     return (1f - dist / featherPx).coerceIn(0f, 1f)
+}
+
+private fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
+    val t = ((x - edge0) / (edge1 - edge0).coerceAtLeast(0.0001f)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
 }
 
 private fun shimmerEdgeAlpha(

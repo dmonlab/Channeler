@@ -187,7 +187,7 @@ For every mutating operation:
 **Layout and brand**
 - [ ] Screen follows expected section order and proportions (app bar, search, hero, summary, adaptive category grid, collections, bottom nav; or browse header, chips, grid, rows, floating pill).
 - [ ] Detail sheet uses 32dp top corners, preview block, compact Solid-style utilities with ambient-only star-grid shimmer, info panel, operation rows.
-- [ ] Signature pill matches locked contract: upright-star grid, 7/6dp cells, tip 0.12–0.54, 0.58 cap, 0.13-cell warp ×1.18 phase, slow energy waves; no touch reaction; 0.95 press + one haptic; two-zone edge 0 → ~0.55 over 1.5dp → 1.0 by 7/6dp; no ring/shadow; whole-star text mask; hero static gradient no particles; fallback mirrors shader and stays animated; animators-off freezes static; visible four-lobe sparkle at 24–32dp; static pills have 14% top gloss.
+- [ ] Signature pill matches locked contract: upright-star grid, 7/6dp cells, tip 0.04–0.54, 0.58 cap, two slow traveling bell-curve distortion bubbles, capped 0.48-cell stretch, stars mostly disappearing outside bubbles; no touch reaction; 0.95 press + one haptic; two-zone edge 0 → ~0.55 over 1.5dp → 1.0 by 7/6dp; no ring/shadow; whole-star text mask; hero static gradient no particles; fallback mirrors shader and stays animated; animators-off freezes static; visible four-lobe sparkle at 24–32dp; static pills have 14% top gloss.
 - [ ] Progress bar fill matches its percentage label (68% in reference mock data).
 
 **Color contract**

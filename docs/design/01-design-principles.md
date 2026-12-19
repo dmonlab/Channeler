@@ -38,7 +38,7 @@ Rules:
 
 ## 4. Expressive without noise
 
-There is exactly **one continuous motion** in the system: the ambient upright-star lattice inside enabled Solid/Hero signature pills. It flows as a slow, layered energy field that swells and brightens stars in place, with gentle spacing drift. It ignores taps. Everything else (cards, sparkles, navigation, lists) is still until directly manipulated.
+There is exactly **one continuous motion** in the system: the ambient upright-star lattice inside enabled Solid/Hero signature pills. It flows as slow traveling bell-curve distortion bubbles that swell and brighten stars, stretch local spacing, and let stars mostly disappear outside the bubbles. It ignores taps. Everything else (cards, sparkles, navigation, lists) is still until directly manipulated.
 
 - Notifications of success use motion only as a short spring/scale response to the user's own action.
 - Loading states use skeletons/placeholders instead of blocking spinners where possible.
@@ -86,7 +86,7 @@ Switching dynamic on/off changes colors and label tones, **not** shape, sizing, 
 |---|---|
 | In dynamic mode, make every in-app color a direct active-scheme role — pills, labels, badges, glyphs, hero card, categories, chrome | Use literal colors, blends, whitening, or custom scrims in dynamic mode, or leave hero/category colors fixed when dynamic is on |
 | Keep fixed Multicolor tokens only for the dynamic-off fallback | Hardcode fallback colors into dynamic-mode components alongside scheme roles |
-| Keep the star lattice upright and whole: 7/6dp cells, 0.12–0.54 idle tip, 0.58 cap, 0.13-cell flow warp, two-zone edge fade, whole-star text/edge attenuation | Let stars rotate with the lattice or merge into checkerboards; make the shimmer react to taps; reintroduce dimple/ripple/push or custom colors in dynamic mode |
+| Keep the star lattice upright and whole: 7/6dp cells, 0.04–0.54 energy-driven tip, 0.58 cap, 0.48-cell capped bell-curve bubble stretch, full star fade-out outside bubbles, two-zone edge fade, whole-star text/edge attenuation | Let stars rotate with the lattice or merge into checkerboards; make the shimmer react to taps; reintroduce dimple/ripple/push or custom colors in dynamic mode |
 | Keep shimmer ambient-only; standard 0.95 press squish and one haptic only; fallback renderer stays fully animated; animators-off freezes to a static grid | Add touch dimple/ripple/push overlays, freeze the fallback renderer, or recompose the pill every frame |
 | Static mode: muted plum (dark) or lilac/plum (light) fills with correct content color and a visible four-lobe sparkle at 24–32dp; dynamic mode: pure scheme-role fills and badges with resolved on-colors | Let a single center radial gradient collapse the star into one orange blob; leave the white disc blank; use a blended fourth badge tone or custom scrim in dynamic mode |
 | Reflow grids and tiles before labels break mid-word | Keep fixed 3/2-column grids at 200% and accept `Downloa / ds` |
