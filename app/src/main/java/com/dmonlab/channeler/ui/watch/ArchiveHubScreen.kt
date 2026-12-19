@@ -69,6 +69,7 @@ import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
 import com.dmonlab.channeler.ui.components.ExpressiveFilterChip
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.ExpressiveSwitch
+import com.dmonlab.channeler.ui.components.WatcherThreadSkeletonCard
 import com.dmonlab.channeler.ui.components.formatDateTime
 import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
@@ -192,8 +193,15 @@ private fun WatcherTab(
     modifier: Modifier = Modifier,
 ) {
     if (uiState.isLoading) {
-        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
+        val cardLayout = LocalAppSettings.current.cardLayout
+        LazyColumn(
+            modifier = modifier.fillMaxSize(),
+            contentPadding = PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            items(4) {
+                WatcherThreadSkeletonCard(layout = cardLayout)
+            }
         }
         return
     }

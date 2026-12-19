@@ -61,7 +61,7 @@ import com.dmonlab.channeler.data.settings.CardLayout
 import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.ChannelerMonogramTile
 import com.dmonlab.channeler.ui.components.EmptyState
-import com.dmonlab.channeler.ui.components.SkeletonCard
+import com.dmonlab.channeler.ui.components.ArchivedThreadSkeletonCard
 import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.ExpressiveSwitch
@@ -137,6 +137,7 @@ fun ArchivesScreen(
     Box(modifier = modifier.fillMaxSize()) {
         when {
             uiState.isLoading -> {
+                val cardLayout = LocalAppSettings.current.cardLayout
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -148,9 +149,9 @@ fun ArchivesScreen(
                         ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    SkeletonCard(height = 96.dp)
-                    SkeletonCard(height = 96.dp)
-                    SkeletonCard(height = 96.dp)
+                    repeat(4) {
+                        ArchivedThreadSkeletonCard(layout = cardLayout)
+                    }
                 }
             }
 

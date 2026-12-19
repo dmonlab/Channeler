@@ -70,7 +70,7 @@ import com.dmonlab.channeler.data.reading.ReadingHistoryRepository
 import com.dmonlab.channeler.data.settings.CardLayout
 import com.dmonlab.channeler.ui.components.AdaptiveLayout
 import com.dmonlab.channeler.ui.components.EmptyState
-import com.dmonlab.channeler.ui.components.SkeletonCard
+import com.dmonlab.channeler.ui.components.CatalogThreadSkeletonCard
 import com.dmonlab.channeler.ui.components.ExpressiveSearchField
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.ExpressiveSortPill
@@ -303,18 +303,10 @@ fun CatalogScreen(
                         .fillMaxWidth(),
                 ) {
                     when {
-                        uiState.isLoading -> {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                SkeletonCard(height = 128.dp)
-                                SkeletonCard(height = 128.dp)
-                                SkeletonCard(height = 96.dp)
-                            }
-                        }
+                        uiState.isLoading -> CatalogLoadingGrid(
+                            layout = LocalAppSettings.current.cardLayout,
+                            modifier = Modifier.fillMaxSize(),
+                        )
 
                         uiState.isNotFound -> EmptyState(
                             icon = Icons.Filled.Info,
@@ -527,6 +519,34 @@ private fun CatalogSortRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CatalogLoadingGrid(
+    layout: CardLayout,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val columns = AdaptiveLayout.cardColumns(
+            layout,
+            LocalDensity.current.fontScale,
+            maxWidth.value,
+        )
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columns),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(
+                count = if (layout == CardLayout.LIST) 4 else columns * 3,
+                contentType = { "catalog_skeleton" },
+            ) {
+                CatalogThreadSkeletonCard(layout = layout)
             }
         }
     }
