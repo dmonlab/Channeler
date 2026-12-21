@@ -20,12 +20,12 @@ android {
         versionName = "1.5.1"
     }
 
-    // Optional release signing: `keystore.properties` is kept outside the repo at
-    // ~/.android-keystores/keystore.properties (falling back to the project root for
+    // Optional release signing: Channeler's own key properties are kept outside the repo at
+    // ~/.android-keystores/channeler.properties (falling back to the project root for
     // local convenience). It holds storeFile, storePassword, keyAlias and keyPassword.
     // When it is absent, release builds stay unsigned (debug builds are unaffected).
     val keystorePropertiesFile = listOf(
-        File(System.getProperty("user.home"), ".android-keystores/keystore.properties"),
+        File(System.getProperty("user.home"), ".android-keystores/channeler.properties"),
         rootProject.file("keystore.properties"),
     ).firstOrNull { it.exists() }
     val keystoreProperties = Properties().apply {
@@ -43,6 +43,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
@@ -117,4 +120,21 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+}
+
+// Copy built APKs to the host handoff folder when it is available (VM only).
+val sharedApkDir = rootProject.file("/home/rgb/shared/${rootProject.projectDir.name}")
+listOf("Debug" to "assembleDebug", "Release" to "assembleRelease").forEach { (variant, assembleTask) ->
+    val copyTask = tasks.register<Copy>("copy${variant}ApkToShared") {
+        group = "distribution"
+        description = "Copies the $variant APK to $sharedApkDir when the shared folder exists."
+        from(layout.buildDirectory.dir("outputs/apk/${variant.lowercase()}")) {
+            include("*.apk")
+        }
+        into(sharedApkDir)
+        onlyIf { sharedApkDir.parentFile?.isDirectory == true }
+    }
+    tasks.matching { it.name == assembleTask }.configureEach {
+        finalizedBy(copyTask)
+    }
 }

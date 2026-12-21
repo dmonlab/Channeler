@@ -110,7 +110,7 @@ jobs:
           chmod 600 "$keystore_dir/channeler-release.jks"
 
           umask 077
-          cat > "$keystore_dir/keystore.properties" <<EOF
+          cat > "$keystore_dir/channeler.properties" <<EOF
           storeFile=$keystore_dir/channeler-release.jks
           storePassword=$RELEASE_KEYSTORE_PASSWORD
           keyAlias=$RELEASE_KEY_ALIAS

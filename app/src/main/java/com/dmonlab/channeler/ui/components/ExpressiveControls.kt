@@ -15,6 +15,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.ColumnScope
@@ -41,16 +42,25 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledIconToggleButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SelectableDropdownMenuItem
+import androidx.compose.material3.SelectableMenuItemColors
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.TextField
@@ -65,8 +75,11 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,15 +87,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.ui.theme.ChannelerSpacing
@@ -90,8 +108,16 @@ import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.FrostedSurface
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
+import com.dmonlab.channeler.ui.theme.contrastRatio
+import com.dmonlab.channeler.ui.theme.relativeLuminance
 
-/** Stock Material 3 Expressive single-choice segmented button row. */
+/**
+ * Stock Material 3 Expressive single-choice segmented button row.
+ *
+ * Segmented buttons cannot reflow inside a single row, so when labels would overflow
+ * their equal-width segments (narrow windows, large font/UI scale) this falls back to
+ * a full-width vertical radio list using stock Material 3 [RadioButton] rows.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun <T> PillSegmentedSelector(
@@ -102,30 +128,335 @@ fun <T> PillSegmentedSelector(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    SingleChoiceSegmentedButtonRow(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min),
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val textMeasurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelLarge
+    // SegmentedButton horizontal content padding (12.dp start + 12.dp end) plus the
+    // space reserved for the selected check icon (18.dp) and its 8.dp gap.
+    val horizontalPadding = 24.dp
+    val selectedIconAllowance = 26.dp
+    val totalHorizontalAllowance = horizontalPadding + selectedIconAllowance
+
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val labels = options.map { label(it) }
+        val itemWidth = maxWidth / options.size.coerceAtLeast(1)
+        val labelWidthPx = with(density) {
+            (itemWidth - totalHorizontalAllowance).coerceAtLeast(0.dp).roundToPx()
+        }
+        // Any option can become selected, and a fixed single-row segmented button cannot
+        // reflow its label, so require every label to fit on one line with the icon space.
+        val maxLabelHeightPx = with(density) { 36.dp.roundToPx() }
+        val needsVerticalLayout = options.size > 1 && (
+            labelWidthPx <= 0 || labels.any { text ->
+                val layout = textMeasurer.measure(
+                    text = AnnotatedString(text),
+                    style = labelStyle,
+                    overflow = TextOverflow.Ellipsis,
+                    softWrap = false,
+                    maxLines = 1,
+                    constraints = Constraints(maxWidth = labelWidthPx),
+                    layoutDirection = layoutDirection,
+                    density = density,
+                )
+                layout.lineCount > 1 ||
+                    layout.size.height > maxLabelHeightPx ||
+                    layout.hasVisualOverflow ||
+                    layout.didOverflowWidth ||
+                    (0 until layout.lineCount).any { layout.isLineEllipsized(it) }
+            }
+            )
+
+        if (needsVerticalLayout) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                options.forEachIndexed { index, option ->
+                    val isSelected = option == selected
+                    val scheme = MaterialTheme.colorScheme
+                    val container = if (isSelected) {
+                        scheme.secondaryContainer
+                    } else {
+                        scheme.surfaceContainerHigh
+                    }
+                    val content = if (isSelected) {
+                        scheme.onSecondaryContainer
+                    } else {
+                        scheme.onSurface
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = ChannelerSpacing.minTouchTarget)
+                            .clip(ExpressiveShapes.card)
+                            .background(container)
+                            .selectable(
+                                selected = isSelected,
+                                enabled = enabled,
+                                role = Role.RadioButton,
+                                onClick = { onSelect(option) },
+                            )
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        RadioButton(
+                            selected = isSelected,
+                            onClick = null,
+                            enabled = enabled,
+                        )
+                        Text(
+                            text = labels[index],
+                            style = labelStyle,
+                            color = content,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        } else {
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
+            ) {
+                options.forEachIndexed { index, option ->
+                    SegmentedButton(
+                        selected = option == selected,
+                        onClick = { onSelect(option) },
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = options.size,
+                        ),
+                        enabled = enabled,
+                        modifier = Modifier.fillMaxHeight(),
+                        label = {
+                            Text(
+                                text = labels[index],
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Contrast-checked scheme roles for Material 3 Expressive grouped menus.
+ *
+ * The group container uses [ColorScheme.surfaceContainerHigh] so the menu surface stays
+ * distinguishable from both the page and regular cards in light, dark and dynamic
+ * schemes. The selected item container is picked from scheme role pairs with >= 4.5:1
+ * content contrast and a luminance that matches the active dark/light surface, avoiding
+ * glaring light selected pills in dark menus under dynamic colour.
+ */
+@Immutable
+data class ExpressiveMenuColors(
+    val groupContainer: Color,
+    val itemText: Color,
+    val itemIcon: Color,
+    val selectedContainer: Color,
+    val selectedContent: Color,
+)
+
+@Composable
+fun rememberExpressiveMenuColors(): ExpressiveMenuColors {
+    val scheme = MaterialTheme.colorScheme
+    return remember(scheme) { resolveExpressiveMenuColors(scheme) }
+}
+
+fun resolveExpressiveMenuColors(scheme: ColorScheme): ExpressiveMenuColors {
+    val groupContainer = scheme.surfaceContainerHigh
+    val darkSurface = scheme.surface.relativeLuminance() < 0.5f
+    val candidates = listOf(
+        scheme.secondaryContainer to scheme.onSecondaryContainer,
+        scheme.primaryContainer to scheme.onPrimaryContainer,
+        scheme.tertiaryContainer to scheme.onTertiaryContainer,
+        scheme.surfaceContainerHighest to scheme.onSurface,
+    )
+    val selected = candidates.firstOrNull { (container, content) ->
+        val luminance = container.relativeLuminance()
+        val fitsSurface = if (darkSurface) luminance <= 0.35f else luminance >= 0.55f
+        fitsSurface && contrastRatio(container, content) >= 4.5f
+    } ?: candidates.maxByOrNull { (container, content) ->
+        val luminance = container.relativeLuminance()
+        val surfaceFit = if (darkSurface) 1f - luminance else luminance
+        contrastRatio(container, content).coerceAtMost(4.5f) + surfaceFit
+    }!!
+    return ExpressiveMenuColors(
+        groupContainer = groupContainer,
+        itemText = scheme.onSurface,
+        itemIcon = scheme.onSurfaceVariant,
+        selectedContainer = selected.first,
+        selectedContent = selected.second,
+    )
+}
+
+@Composable
+fun expressiveSelectableMenuItemColors(
+    menuColors: ExpressiveMenuColors,
+): SelectableMenuItemColors = MenuDefaults.selectableItemColors(
+    textColor = menuColors.itemText,
+    containerColor = menuColors.groupContainer,
+    leadingIconColor = menuColors.itemIcon,
+    trailingContentColor = menuColors.itemIcon,
+    disabledContainerColor = menuColors.groupContainer,
+    selectedContainerColor = menuColors.selectedContainer,
+    selectedTextColor = menuColors.selectedContent,
+    selectedLeadingIconColor = menuColors.selectedContent,
+    selectedTrailingContentColor = menuColors.selectedContent,
+)
+
+/**
+ * Stock Material 3 Expressive dropdown selector: a tonal button showing the current
+ * value that opens a grouped selectable menu. Unlike a horizontal chip row it never
+ * clips options on narrow windows or large font scales.
+ */
+@Composable
+fun <T> ExpressiveDropdownSelector(
+    selected: T,
+    options: List<T>,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val labels = options.map { label(it) }
+    val menuColors = rememberExpressiveMenuColors()
+    Box(modifier = modifier.fillMaxWidth()) {
+        FilledTonalButton(
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth(),
+            enabled = enabled,
+        ) {
+            Text(
+                text = labels[options.indexOf(selected).takeIf { it >= 0 } ?: 0],
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Start,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        DropdownMenuPopup(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            DropdownMenuGroup(
+                shapes = MenuDefaults.groupShape(index = 0, count = 1),
+                containerColor = menuColors.groupContainer,
+            ) {
+                options.forEachIndexed { index, option ->
+                    SelectableDropdownMenuItem(
+                        selected = option == selected,
+                        onClick = {
+                            onSelect(option)
+                            expanded = false
+                        },
+                        text = {
+                            Text(
+                                text = labels[index],
+                                style = MaterialTheme.typography.bodyLarge,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        shapes = MenuDefaults.itemShape(
+                            index = index,
+                            count = options.size,
+                        ),
+                        selectedLeadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(MenuDefaults.LeadingIconSize),
+                            )
+                        },
+                        colors = expressiveSelectableMenuItemColors(menuColors),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** One action row in a grouped Material 3 Expressive overflow menu. */
+data class ExpressiveMenuAction(
+    val label: String,
+    val onClick: () -> Unit,
+    val enabled: Boolean = true,
+    val destructive: Boolean = false,
+)
+
+/**
+ * Stock grouped expressive menu content for non-selectable overflow actions. Keeps the
+ * group and item shapes/colors resolve from the active Material 3 Expressive scheme.
+ */
+@Composable
+fun ExpressiveActionMenuContent(
+    actions: List<ExpressiveMenuAction>,
+    onDismiss: () -> Unit,
+) {
+    if (actions.isEmpty()) return
+    val menuColors = rememberExpressiveMenuColors()
+    DropdownMenuGroup(
+        shapes = MenuDefaults.groupShape(index = 0, count = 1),
+        containerColor = menuColors.groupContainer,
     ) {
-        options.forEachIndexed { index, option ->
-            SegmentedButton(
-                selected = option == selected,
-                onClick = { onSelect(option) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                enabled = enabled,
-                modifier = Modifier.fillMaxHeight(),
-                label = {
+        actions.forEachIndexed { index, action ->
+            val colors = if (action.destructive) {
+                MenuDefaults.itemColors(textColor = MaterialTheme.colorScheme.error)
+            } else {
+                MenuDefaults.itemColors(textColor = menuColors.itemText)
+            }
+            DropdownMenuItem(
+                onClick = {
+                    onDismiss()
+                    action.onClick()
+                },
+                text = {
                     Text(
-                        text = label(option),
-                        textAlign = TextAlign.Center,
+                        text = action.label,
+                        style = MaterialTheme.typography.bodyLarge,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
+                shape = MenuDefaults.itemShape(index = index, count = actions.size).shape,
+                enabled = action.enabled,
+                colors = colors,
             )
         }
     }
 }
+
+/** Display label for minute-based interval options: `30 min`, `1 hour`, `2 hours`. */
+@Composable
+fun formatIntervalLabel(minutes: Int): String =
+    if (minutes >= 60 && minutes % 60 == 0) {
+        val hours = minutes / 60
+        if (hours == 1) {
+            stringResource(R.string.time_interval_hour)
+        } else {
+            stringResource(R.string.time_interval_hours, hours)
+        }
+    } else {
+        stringResource(R.string.time_interval_minutes, minutes)
+    }
 
 /** Stock Material 3 Expressive filled icon toggle button. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -357,7 +688,7 @@ fun FloatingRefreshButton(
 ) {
     FilledTonalIconButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.size(FloatingRefreshLayout.ButtonSize),
         enabled = state != RefreshButtonState.REFRESHING,
         shapes = IconButtonDefaults.shapes(),
     ) {

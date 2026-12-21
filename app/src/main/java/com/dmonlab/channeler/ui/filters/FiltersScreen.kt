@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,22 +24,31 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SelectableDropdownMenuItem
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +80,8 @@ import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.ExpressiveSwitch
 import com.dmonlab.channeler.ui.components.PillSegmentedSelector
+import com.dmonlab.channeler.ui.components.expressiveSelectableMenuItemColors
+import com.dmonlab.channeler.ui.components.rememberExpressiveMenuColors
 import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
@@ -205,7 +218,7 @@ fun FiltersScreen(
         }
 
         uiState.editor?.let { editor ->
-            FilterEditorDialog(
+            FilterEditorSheet(
                 editor = editor,
                 isSaving = uiState.isSaving,
                 onDismiss = onDismissEditor,
@@ -433,8 +446,9 @@ private fun FilterRuleCard(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FilterEditorDialog(
+private fun FilterEditorSheet(
     editor: FilterEditorState,
     isSaving: Boolean,
     onDismiss: () -> Unit,
@@ -449,26 +463,54 @@ private fun FilterEditorDialog(
 ) {
     val fieldOptions = FilterField.entries.map { field -> field to filterFieldLabel(field) }
     val scheme = MaterialTheme.colorScheme
-    ExpressiveAlertDialog(
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+    ModalBottomSheet(
         onDismissRequest = { if (!isSaving) onDismiss() },
-        title = {
-            Text(
-                text = stringResource(
-                    if (editor.isEditing) {
-                        R.string.filters_editor_edit_title
-                    } else {
-                        R.string.filters_editor_new_title
-                    },
-                ),
-                style = MaterialTheme.typography.titleLarge,
-            )
-        },
-        text = {
+        sheetState = sheetState,
+        shape = ExpressiveShapes.sheet,
+        contentWindowInsets = { WindowInsets.safeDrawing },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(
+                        if (editor.isEditing) {
+                            R.string.filters_editor_edit_title
+                        } else {
+                            R.string.filters_editor_new_title
+                        },
+                    ),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(
+                    onClick = onDismiss,
+                    enabled = !isSaving,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.action_close),
+                    )
+                }
+            }
             Column(
                 modifier = Modifier
-                    .heightIn(max = 360.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .weight(1f, fill = false)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 8.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 TonalTextField(
                     value = editor.name,
@@ -477,6 +519,7 @@ private fun FilterEditorDialog(
                     shape = ExpressiveShapes.container,
                     label = { Text(stringResource(R.string.filters_editor_name_label)) },
                     singleLine = true,
+                    enabled = !isSaving,
                     isError = editor.nameError != null,
                     supportingText = {
                         ValidationErrorSupportingText(editor.nameError)
@@ -491,12 +534,11 @@ private fun FilterEditorDialog(
                     ExpressiveSwitch(
                         checked = editor.isRegex,
                         onCheckedChange = onRegexChange,
+                        enabled = !isSaving,
                     )
                     Text(
                         text = stringResource(R.string.filters_editor_regex_toggle),
                         style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -520,6 +562,7 @@ private fun FilterEditorDialog(
                     },
                     minLines = 2,
                     maxLines = 4,
+                    enabled = !isSaving,
                     isError = editor.patternError != null,
                     supportingText = {
                         ValidationErrorSupportingText(editor.patternError)
@@ -552,6 +595,7 @@ private fun FilterEditorDialog(
                     selectedLabel = filterFieldLabel(editor.field),
                     options = fieldOptions,
                     onSelected = onFieldSelected,
+                    enabled = !isSaving,
                 )
 
                 Text(
@@ -564,6 +608,7 @@ private fun FilterEditorDialog(
                     selected = editor.action,
                     label = { action -> filterActionLabel(action) },
                     onSelect = onActionSelected,
+                    enabled = !isSaving,
                 )
 
                 Row(
@@ -574,12 +619,11 @@ private fun FilterEditorDialog(
                     ExpressiveSwitch(
                         checked = editor.allBoards,
                         onCheckedChange = onAllBoardsChange,
+                        enabled = !isSaving,
                     )
                     Text(
                         text = stringResource(R.string.filters_editor_all_boards),
                         style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -593,6 +637,7 @@ private fun FilterEditorDialog(
                         label = { Text(stringResource(R.string.filters_editor_boards_label)) },
                         placeholder = { Text(stringResource(R.string.filters_editor_boards_placeholder)) },
                         singleLine = true,
+                        enabled = !isSaving,
                         isError = editor.boardError != null,
                         supportingText = {
                             ValidationErrorSupportingText(editor.boardError)
@@ -600,33 +645,39 @@ private fun FilterEditorDialog(
                     )
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onSave,
-                enabled = !isSaving,
-                shape = ExpressiveShapes.pill,
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 4.dp, bottom = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                    )
-                } else {
-                    Text(stringResource(R.string.filters_action_save))
+                TextButton(
+                    onClick = onDismiss,
+                    enabled = !isSaving,
+                    shape = ExpressiveShapes.pill,
+                ) {
+                    Text(stringResource(R.string.filters_action_cancel))
+                }
+                Spacer(Modifier.weight(1f))
+                Button(
+                    onClick = onSave,
+                    enabled = !isSaving,
+                    shape = ExpressiveShapes.pill,
+                ) {
+                    if (isSaving) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Text(stringResource(R.string.filters_action_save))
+                    }
                 }
             }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                enabled = !isSaving,
-                shape = ExpressiveShapes.pill,
-            ) {
-                Text(stringResource(R.string.filters_action_cancel))
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -635,9 +686,12 @@ private fun FilterFieldDropdown(
     selectedLabel: String,
     options: List<Pair<FilterField, String>>,
     onSelected: (FilterField) -> Unit,
+    enabled: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
+    val menuColors = rememberExpressiveMenuColors()
+    val itemColors = expressiveSelectableMenuItemColors(menuColors)
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.filters_editor_field_label),
@@ -649,6 +703,7 @@ private fun FilterFieldDropdown(
             ChannelerTonalButton(
                 onClick = { expanded = true },
                 modifier = Modifier.fillMaxWidth(),
+                enabled = enabled,
             ) {
                 Text(
                     text = selectedLabel,
@@ -659,33 +714,48 @@ private fun FilterFieldDropdown(
                 )
                 Spacer(Modifier.width(8.dp))
                 Icon(
-                    imageVector = Icons.Filled.ArrowDropDown,
+                    imageVector = Icons.Filled.KeyboardArrowDown,
                     contentDescription = null,
                     tint = scheme.onSurfaceVariant,
                 )
             }
-            DropdownMenu(
+            DropdownMenuPopup(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
             ) {
-                options.forEach { (field, label) ->
-                    DropdownMenuItem(
-                        text = { Text(label) },
-                        leadingIcon = {
-                            if (field == selected) {
+                DropdownMenuGroup(
+                    shapes = MenuDefaults.groupShape(index = 0, count = 1),
+                    containerColor = menuColors.groupContainer,
+                ) {
+                    options.forEachIndexed { index, (field, label) ->
+                        SelectableDropdownMenuItem(
+                            selected = field == selected,
+                            onClick = {
+                                onSelected(field)
+                                expanded = false
+                            },
+                            text = {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            shapes = MenuDefaults.itemShape(
+                                index = index,
+                                count = options.size,
+                            ),
+                            selectedLeadingIcon = {
                                 Icon(
                                     imageVector = Icons.Filled.Check,
                                     contentDescription = null,
-                                    tint = scheme.primary,
+                                    modifier = Modifier.size(MenuDefaults.LeadingIconSize),
                                 )
-                            }
-                        },
-                        onClick = {
-                            onSelected(field)
-                            expanded = false
-                        },
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    )
+                            },
+                            colors = itemColors,
+                        )
+                    }
                 }
             }
         }

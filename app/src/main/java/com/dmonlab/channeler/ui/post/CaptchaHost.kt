@@ -12,6 +12,14 @@ import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -58,6 +66,7 @@ import com.dmonlab.channeler.ui.components.ChannelerProgressBar
 import com.dmonlab.channeler.ui.components.ChannelerTonalButton
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
+import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -287,6 +296,7 @@ private fun CaptchaSessionHost(
     val isLoading = isLoadingState.value
     val loadError = loadErrorState.value
     val hint = hintState.value
+    val motion = LocalMotionSpecs.current
     val waitFraction by animateFloatAsState(
         targetValue = if (session.waitTotalSeconds > 0) {
             session.waitRemainingSeconds.toFloat() / session.waitTotalSeconds
@@ -354,37 +364,53 @@ private fun CaptchaSessionHost(
 
             Spacer(Modifier.height(12.dp))
 
-            if (session.isWaiting) {
-                ExpressiveCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = ExpressiveShapes.container,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    borderColor = null,
-                    contentPadding = PaddingValues(14.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.captcha_waiting_for_generation),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(
-                            R.string.captcha_ready_in,
-                            formatWaitTime(session.waitRemainingSeconds),
-                        ),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    ChannelerProgressBar(
-                        progress = waitFraction,
+            AnimatedVisibility(
+                visible = session.isWaiting,
+                enter = expandVertically(
+                    animationSpec = motion.expressiveReveal(),
+                    expandFrom = Alignment.Top,
+                ) + fadeIn(animationSpec = motion.fade()),
+                exit = shrinkVertically(
+                    animationSpec = motion.snappy(),
+                    shrinkTowards = Alignment.Top,
+                ) + fadeOut(animationSpec = motion.fade()),
+            ) {
+                Column {
+                    ExpressiveCard(
                         modifier = Modifier.fillMaxWidth(),
-                        height = 8.dp,
-                    )
+                        shape = ExpressiveShapes.container,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        borderColor = null,
+                        contentPadding = PaddingValues(14.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.captcha_waiting_for_generation),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(
+                                R.string.captcha_ready_in,
+                                formatWaitTime(session.waitRemainingSeconds),
+                            ),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        ChannelerProgressBar(
+                            progress = waitFraction,
+                            modifier = Modifier.fillMaxWidth(),
+                            height = 8.dp,
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
                 }
-                Spacer(Modifier.height(12.dp))
-            } else if (session.phase == com.dmonlab.channeler.data.auth.CaptchaPhase.PREPARING) {
+            }
+
+            if (!session.isWaiting &&
+                session.phase == com.dmonlab.channeler.data.auth.CaptchaPhase.PREPARING
+            ) {
                 Text(
                     text = stringResource(R.string.captcha_generating),
                     style = MaterialTheme.typography.bodyMedium,
@@ -452,59 +478,73 @@ private fun CaptchaSessionHost(
 
             Spacer(Modifier.height(14.dp))
 
-            if (session.isWaiting) {
-                Button(
-                    onClick = coordinator::minimize,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = ExpressiveShapes.pill,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                ) {
-                    Text(stringResource(R.string.captcha_wait_in_background))
-                }
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = coordinator::cancel) {
-                        Text(stringResource(R.string.captcha_cancel))
-                    }
-                    TextButton(onClick = ::resetCaptchaSession) {
-                        Text(stringResource(R.string.captcha_reset))
-                    }
-                }
-            } else {
-                Button(
-                    onClick = ::useCaptchaFromPage,
-                    enabled = !isLoading && loadError == null,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = ExpressiveShapes.pill,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                    ),
-                ) {
-                    Text(stringResource(R.string.captcha_use))
-                }
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = coordinator::cancel) {
-                        Text(stringResource(R.string.captcha_cancel))
-                    }
-                    TextButton(onClick = ::resetCaptchaSession) {
-                        Text(stringResource(R.string.captcha_reset))
-                    }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = coordinator::minimize) {
-                        Text(stringResource(R.string.captcha_minimize))
+            AnimatedContent(
+                targetState = session.isWaiting,
+                transitionSpec = {
+                    fadeIn(animationSpec = motion.fade()) togetherWith
+                        fadeOut(animationSpec = motion.fade()) using
+                        SizeTransform(clip = false) { _, _ ->
+                            motion.expressiveReveal()
+                        }
+                },
+                label = "captcha-actions",
+            ) { isWaiting ->
+                Column {
+                    if (isWaiting) {
+                        Button(
+                            onClick = coordinator::minimize,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = ExpressiveShapes.pill,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
+                        ) {
+                            Text(stringResource(R.string.captcha_wait_in_background))
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TextButton(onClick = coordinator::cancel) {
+                                Text(stringResource(R.string.captcha_cancel))
+                            }
+                            TextButton(onClick = ::resetCaptchaSession) {
+                                Text(stringResource(R.string.captcha_reset))
+                            }
+                        }
+                    } else {
+                        Button(
+                            onClick = ::useCaptchaFromPage,
+                            enabled = !isLoading && loadError == null,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = ExpressiveShapes.pill,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                            ),
+                        ) {
+                            Text(stringResource(R.string.captcha_use))
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TextButton(onClick = coordinator::cancel) {
+                                Text(stringResource(R.string.captcha_cancel))
+                            }
+                            TextButton(onClick = ::resetCaptchaSession) {
+                                Text(stringResource(R.string.captcha_reset))
+                            }
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = coordinator::minimize) {
+                                Text(stringResource(R.string.captcha_minimize))
+                            }
+                        }
                     }
                 }
             }

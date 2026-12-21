@@ -10,7 +10,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,9 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -97,6 +94,7 @@ import com.dmonlab.channeler.data.settings.ThemePalette
 import com.dmonlab.channeler.data.watch.WatchMode
 import com.dmonlab.channeler.ui.components.EmptyState
 import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
+import com.dmonlab.channeler.ui.components.ExpressiveDropdownSelector
 import com.dmonlab.channeler.ui.components.ExpressiveFilterChip
 import com.dmonlab.channeler.ui.components.ExpressiveSectionCard
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
@@ -105,6 +103,7 @@ import com.dmonlab.channeler.ui.components.PillSegmentedSelector
 import com.dmonlab.channeler.ui.components.SearchPillBar
 import com.dmonlab.channeler.ui.components.TonalTextField
 import com.dmonlab.channeler.ui.components.formatDateTime
+import com.dmonlab.channeler.ui.components.formatIntervalLabel
 import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.LocalSignaturePalette
@@ -639,30 +638,18 @@ fun SettingsScreen(
                                     onCheckedChange = onWifiOnlyChange,
                                 )
                                 SettingsDivider()
-                                SettingsChipRow(
-                                    title = stringResource(
-                                        R.string.settings_archive_interval_value,
-                                        uiState.syncIntervalMinutes,
-                                    ),
+                                DropdownField(
+                                    label = stringResource(R.string.settings_archive_interval_label),
                                     options = SyncIntervalOptions,
                                     selected = uiState.syncIntervalMinutes,
-                                    label = { minutes ->
-                                        stringResource(R.string.archives_sync_interval_option, minutes)
-                                    },
+                                    optionLabel = { minutes -> formatIntervalLabel(minutes) },
                                     onSelect = onSyncIntervalChange,
                                 )
-                                SettingsChipRow(
-                                    title = stringResource(
-                                        if (uiState.maxArchivedThreads == 0) {
-                                            R.string.settings_archive_max_threads_unlimited
-                                        } else {
-                                            R.string.settings_archive_max_threads_value
-                                        },
-                                        uiState.maxArchivedThreads,
-                                    ),
+                                DropdownField(
+                                    label = stringResource(R.string.settings_archive_max_threads_label),
                                     options = MaxArchivedThreadOptions,
                                     selected = uiState.maxArchivedThreads,
-                                    label = { value ->
+                                    optionLabel = { value ->
                                         if (value == 0) {
                                             stringResource(R.string.settings_archive_unlimited)
                                         } else {
@@ -741,16 +728,11 @@ fun SettingsScreen(
                                     },
                                 )
                                 SettingsDivider()
-                                SettingsChipRow(
-                                    title = stringResource(
-                                        R.string.settings_watcher_interval,
-                                        uiState.watchIntervalMinutes,
-                                    ),
+                                DropdownField(
+                                    label = stringResource(R.string.watcher_interval_label),
                                     options = SyncIntervalOptions,
                                     selected = uiState.watchIntervalMinutes,
-                                    label = { minutes ->
-                                        stringResource(R.string.watcher_interval_value, minutes)
-                                    },
+                                    optionLabel = { minutes -> formatIntervalLabel(minutes) },
                                     onSelect = onWatchIntervalChange,
                                 )
                             }
@@ -1078,6 +1060,27 @@ private fun <T> SegmentedField(
 }
 
 @Composable
+private fun <T> DropdownField(
+    label: String,
+    options: List<T>,
+    selected: T,
+    optionLabel: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        SettingsGroupLabel(text = label)
+        ExpressiveDropdownSelector(
+            selected = selected,
+            options = options,
+            label = optionLabel,
+            onSelect = onSelect,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+        )
+    }
+}
+
+@Composable
 private fun PassAccountSection(
     authState: PassAuthState,
     isBusy: Boolean,
@@ -1312,6 +1315,7 @@ private fun SettingsSlider(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> SettingsChipRow(
     title: String,
@@ -1323,12 +1327,12 @@ private fun <T> SettingsChipRow(
 ) {
     Column(modifier = modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         SettingsGroupLabel(text = title)
-        Row(
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             options.forEach { option ->
                 ExpressiveFilterChip(

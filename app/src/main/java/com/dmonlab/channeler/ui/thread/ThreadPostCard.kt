@@ -18,8 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +44,8 @@ import com.dmonlab.channeler.data.model.AttachmentMetadata
 import com.dmonlab.channeler.data.model.Post
 import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.CommentText
+import com.dmonlab.channeler.ui.components.ExpressiveActionMenuContent
+import com.dmonlab.channeler.ui.components.ExpressiveMenuAction
 import com.dmonlab.channeler.ui.components.ReadPostIndicator
 import com.dmonlab.channeler.ui.components.formatDateTime
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
@@ -274,69 +275,55 @@ fun ThreadPostCard(
                 }
                 if (hasOverflowActions) {
                     var menuExpanded by remember { mutableStateOf(false) }
+                    val menuActions = listOfNotNull(
+                        onToggleWatchThread?.let { toggleWatchThread ->
+                            ExpressiveMenuAction(
+                                label = stringResource(
+                                    if (isWatchedThread) {
+                                        R.string.thread_action_unwatch
+                                    } else {
+                                        R.string.thread_action_watch
+                                    },
+                                ),
+                                onClick = toggleWatchThread,
+                            )
+                        },
+                        onToggleArchiveThread?.let { toggleArchiveThread ->
+                            ExpressiveMenuAction(
+                                label = stringResource(
+                                    if (isArchivedThread) {
+                                        R.string.thread_action_unarchive
+                                    } else {
+                                        R.string.thread_action_archive
+                                    },
+                                ),
+                                onClick = toggleArchiveThread,
+                            )
+                        },
+                        onWatchReplies?.let { watchReplies ->
+                            ExpressiveMenuAction(
+                                label = stringResource(R.string.thread_action_watch_replies),
+                                onClick = watchReplies,
+                            )
+                        },
+                    )
                     Box {
                         IconButton(
                             onClick = { menuExpanded = true },
-                            modifier = Modifier.size(36.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.MoreVert,
                                 contentDescription = stringResource(R.string.thread_post_menu),
                             )
                         }
-                        DropdownMenu(
+                        DropdownMenuPopup(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false },
                         ) {
-                            if (onToggleWatchThread != null) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            stringResource(
-                                                if (isWatchedThread) {
-                                                    R.string.thread_action_unwatch
-                                                } else {
-                                                    R.string.thread_action_watch
-                                                },
-                                            ),
-                                        )
-                                    },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onToggleWatchThread()
-                                    },
-                                )
-                            }
-                            if (onToggleArchiveThread != null) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            stringResource(
-                                                if (isArchivedThread) {
-                                                    R.string.thread_action_unarchive
-                                                } else {
-                                                    R.string.thread_action_archive
-                                                },
-                                            ),
-                                        )
-                                    },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onToggleArchiveThread()
-                                    },
-                                )
-                            }
-                            if (onWatchReplies != null) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(stringResource(R.string.thread_action_watch_replies))
-                                    },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onWatchReplies()
-                                    },
-                                )
-                            }
+                            ExpressiveActionMenuContent(
+                                actions = menuActions,
+                                onDismiss = { menuExpanded = false },
+                            )
                         }
                     }
                 }

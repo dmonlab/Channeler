@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
  * space for system bars in addition to the button even if they are hosted outside a Scaffold.
  */
 object FloatingRefreshLayout {
-    val ButtonSize: Dp = 52.dp
+    val ButtonSize: Dp = 56.dp
     val EdgeMargin: Dp = 16.dp
     val ExtraGap: Dp = 24.dp
 

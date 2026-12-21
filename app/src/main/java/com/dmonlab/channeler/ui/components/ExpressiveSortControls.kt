@@ -1,23 +1,23 @@
 package com.dmonlab.channeler.ui.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenuGroup
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.SelectableDropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,14 +30,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
-import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 
 /** One selectable sort field with its already-resolved display label. */
 data class SortOption<T>(val value: T, val label: String)
 
 /**
  * Shared Material 3 Expressive sort pill used by both the Board / threads page and the
- * Thread replies page. The field options and order direction live in one menu.
+ * Thread replies page. The field options and order direction live in one grouped menu
+ * with expressive selectable items and rounded group containers.
  */
 @Composable
 fun <T> ExpressiveSortPill(
@@ -52,7 +52,6 @@ fun <T> ExpressiveSortPill(
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val scheme = MaterialTheme.colorScheme
     Box(modifier = modifier) {
         FilledTonalButton(
             onClick = { expanded = true },
@@ -82,7 +81,7 @@ fun <T> ExpressiveSortPill(
                 )
             }
         }
-        DropdownMenu(
+        DropdownMenuPopup(
             expanded = expanded,
             onDismissRequest = { expanded = false },
         ) {
@@ -100,7 +99,7 @@ fun <T> ExpressiveSortPill(
     }
 }
 
-/** Shared dropdown content for selecting both the sort field and order direction. */
+/** Shared expressive dropdown content for selecting both sort field and order direction. */
 @Composable
 fun <T> ExpressiveSortMenuContent(
     selected: T,
@@ -112,59 +111,77 @@ fun <T> ExpressiveSortMenuContent(
     onDirectionSelected: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    options.forEach { option ->
-        DropdownMenuItem(
-            text = { Text(option.label) },
-            leadingIcon = {
-                if (option.value == selected) {
+    val groupCount = 2
+    val directionOptions = listOf(
+        ascendingLabel to false,
+        descendingLabel to true,
+    )
+    val menuColors = rememberExpressiveMenuColors()
+    val itemColors = expressiveSelectableMenuItemColors(menuColors)
+    DropdownMenuGroup(
+        shapes = MenuDefaults.groupShape(index = 0, count = groupCount),
+        containerColor = menuColors.groupContainer,
+    ) {
+        options.forEachIndexed { index, option ->
+            SelectableDropdownMenuItem(
+                selected = option.value == selected,
+                onClick = {
+                    onSelect(option.value)
+                    onDismiss()
+                },
+                text = {
+                    Text(
+                        text = option.label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                shapes = MenuDefaults.itemShape(index = index, count = options.size),
+                selectedLeadingIcon = {
                     Icon(
                         imageVector = Icons.Filled.Check,
                         contentDescription = null,
-                        tint = scheme.primary,
+                        modifier = Modifier.size(MenuDefaults.LeadingIconSize),
                     )
-                }
-            },
-            onClick = {
-                onSelect(option.value)
-                onDismiss()
-            },
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        )
+                },
+                colors = itemColors,
+            )
+        }
     }
-    HorizontalDivider()
-    DropdownMenuItem(
-        text = { Text(ascendingLabel) },
-        leadingIcon = {
-            if (!descending) {
-                Icon(
-                    imageVector = Icons.Filled.Check,
-                    contentDescription = null,
-                    tint = scheme.primary,
-                )
-            }
-        },
-        onClick = {
-            onDirectionSelected(false)
-            onDismiss()
-        },
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-    )
-    DropdownMenuItem(
-        text = { Text(descendingLabel) },
-        leadingIcon = {
-            if (descending) {
-                Icon(
-                    imageVector = Icons.Filled.Check,
-                    contentDescription = null,
-                    tint = scheme.primary,
-                )
-            }
-        },
-        onClick = {
-            onDirectionSelected(true)
-            onDismiss()
-        },
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-    )
+    Spacer(Modifier.height(MenuDefaults.GroupSpacing))
+    DropdownMenuGroup(
+        shapes = MenuDefaults.groupShape(index = 1, count = groupCount),
+        containerColor = menuColors.groupContainer,
+    ) {
+        directionOptions.forEachIndexed { index, (label, directionDescending) ->
+            SelectableDropdownMenuItem(
+                selected = descending == directionDescending,
+                onClick = {
+                    onDirectionSelected(directionDescending)
+                    onDismiss()
+                },
+                text = {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                shapes = MenuDefaults.itemShape(
+                    index = index,
+                    count = directionOptions.size,
+                ),
+                selectedLeadingIcon = {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(MenuDefaults.LeadingIconSize),
+                    )
+                },
+                colors = itemColors,
+            )
+        }
+    }
 }

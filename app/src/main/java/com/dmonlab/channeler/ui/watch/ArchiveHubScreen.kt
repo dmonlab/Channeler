@@ -1,7 +1,6 @@
 package com.dmonlab.channeler.ui.watch
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,31 +9,38 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,14 +71,19 @@ import com.dmonlab.channeler.ui.components.EmptyState
 import com.dmonlab.channeler.ui.components.SignaturePill
 import com.dmonlab.channeler.ui.components.SignaturePillStyle
 import com.dmonlab.channeler.ui.components.TonalTextField
+import com.dmonlab.channeler.ui.components.ExpressiveActionMenuContent
 import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
+import com.dmonlab.channeler.ui.components.ExpressiveDropdownSelector
 import com.dmonlab.channeler.ui.components.ExpressiveFilterChip
+import com.dmonlab.channeler.ui.components.ExpressiveMenuAction
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.ExpressiveSwitch
 import com.dmonlab.channeler.ui.components.WatcherThreadSkeletonCard
 import com.dmonlab.channeler.ui.components.formatDateTime
+import com.dmonlab.channeler.ui.components.formatIntervalLabel
 import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
+import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.LocalAppSettings
 
 private val WatchIntervalOptions = listOf(15, 30, 60, 120, 240)
@@ -169,7 +180,7 @@ fun ArchiveHubRoute(
         ) { data -> ExpressiveSnackbar(data = data) }
     }
     if (uiState.isAddDialogOpen) {
-        AddWatchDialog(
+        AddWatchSheet(
             isAdding = uiState.isAdding,
             onDismiss = watcherViewModel::closeAddDialog,
             onAdd = watcherViewModel::addManual,
@@ -276,6 +287,33 @@ private fun WatchedThreadCard(
     val cardLayout = LocalAppSettings.current.cardLayout
     val compact = cardLayout == CardLayout.COMPACT
     val list = cardLayout == CardLayout.LIST
+    val menuActions = listOfNotNull(
+        ExpressiveMenuAction(
+            label = stringResource(
+                if (isChecking) R.string.watcher_syncing else R.string.watcher_check_now,
+            ),
+            onClick = onCheckNow,
+            enabled = !isChecking && !thread.isEnded,
+        ),
+        if (!thread.isEnded) {
+            ExpressiveMenuAction(
+                label = stringResource(
+                    if (thread.isPaused) R.string.watcher_resume else R.string.watcher_pause,
+                ),
+                onClick = onTogglePaused,
+            )
+        } else {
+            null
+        },
+        ExpressiveMenuAction(
+            label = stringResource(R.string.watcher_settings_title),
+            onClick = { settingsOpen = true },
+        ),
+        ExpressiveMenuAction(
+            label = stringResource(R.string.watcher_remove),
+            onClick = onRemove,
+        ),
+    )
     ExpressiveCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -325,61 +363,19 @@ private fun WatchedThreadCard(
                     Box {
                         IconButton(
                             onClick = { optionsMenu = true },
-                            modifier = Modifier.size(32.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.MoreVert,
                                 contentDescription = stringResource(R.string.watcher_options),
                             )
                         }
-                        DropdownMenu(
+                        DropdownMenuPopup(
                             expanded = optionsMenu,
                             onDismissRequest = { optionsMenu = false },
                         ) {
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        stringResource(
-                                            if (isChecking) R.string.watcher_syncing
-                                            else R.string.watcher_check_now,
-                                        ),
-                                    )
-                                },
-                                enabled = !isChecking && !thread.isEnded,
-                                onClick = {
-                                    optionsMenu = false
-                                    onCheckNow()
-                                },
-                            )
-                            if (!thread.isEnded) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            stringResource(
-                                                if (thread.isPaused) R.string.watcher_resume
-                                                else R.string.watcher_pause,
-                                            ),
-                                        )
-                                    },
-                                    onClick = {
-                                        optionsMenu = false
-                                        onTogglePaused()
-                                    },
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.watcher_settings_title)) },
-                                onClick = {
-                                    optionsMenu = false
-                                    settingsOpen = true
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.watcher_remove)) },
-                                onClick = {
-                                    optionsMenu = false
-                                    onRemove()
-                                },
+                            ExpressiveActionMenuContent(
+                                actions = menuActions,
+                                onDismiss = { optionsMenu = false },
                             )
                         }
                     }
@@ -454,6 +450,7 @@ private fun WatchedThreadCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WatcherSettingsDialog(
     thread: WatchedThread,
@@ -472,12 +469,12 @@ private fun WatcherSettingsDialog(
                     text = stringResource(R.string.watcher_mode_label),
                     style = MaterialTheme.typography.labelLarge,
                 )
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     WatchMode.entries.forEach { option ->
-                        FilterChip(
+                        ExpressiveFilterChip(
                             selected = mode == option,
                             onClick = { mode = option },
                             label = { Text(stringResource(watchModeLabel(option))) },
@@ -488,18 +485,12 @@ private fun WatcherSettingsDialog(
                     text = stringResource(R.string.watcher_interval_label),
                     style = MaterialTheme.typography.labelLarge,
                 )
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    WatchIntervalOptions.forEach { option ->
-                        FilterChip(
-                            selected = interval == option,
-                            onClick = { interval = option },
-                            label = { Text("$option min") },
-                        )
-                    }
-                }
+                ExpressiveDropdownSelector(
+                    selected = interval,
+                    options = WatchIntervalOptions,
+                    label = { option -> formatIntervalLabel(option) },
+                    onSelect = { interval = it },
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         stringResource(R.string.watcher_notifications),
@@ -635,8 +626,9 @@ private fun InboxRow(item: InboxItem, onOpen: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun AddWatchDialog(
+private fun AddWatchSheet(
     isAdding: Boolean,
     onDismiss: () -> Unit,
     onAdd: (String, WatchMode, Int, Boolean) -> Unit,
@@ -645,60 +637,146 @@ private fun AddWatchDialog(
     var mode by rememberSaveable { mutableStateOf(WatchMode.ALL_POSTS) }
     var interval by rememberSaveable { mutableStateOf(30) }
     var notifications by rememberSaveable { mutableStateOf(true) }
-    ExpressiveAlertDialog(
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+    val parsed = WatcherViewModel.parseThreadInput(input)
+    val showInvalid = input.isNotBlank() && parsed == null
+    ModalBottomSheet(
         onDismissRequest = { if (!isAdding) onDismiss() },
-        title = { Text(stringResource(R.string.watcher_add_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        sheetState = sheetState,
+        shape = ExpressiveShapes.sheet,
+        contentWindowInsets = { WindowInsets.safeDrawing },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.watcher_add_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(
+                    onClick = onDismiss,
+                    enabled = !isAdding,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.action_close),
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 8.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 TonalTextField(
                     value = input,
                     onValueChange = { input = it },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.watcher_add_hint)) },
                     enabled = !isAdding,
+                    isError = showInvalid,
+                    supportingText = if (showInvalid) {
+                        { Text(stringResource(R.string.watcher_add_invalid)) }
+                    } else {
+                        null
+                    },
                 )
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    WatchMode.entries.forEach { option ->
-                        FilterChip(
-                            selected = mode == option,
-                            onClick = { mode = option },
-                            label = { Text(stringResource(watchModeLabel(option))) },
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = stringResource(R.string.watcher_mode_label),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        WatchMode.entries.forEach { option ->
+                            ExpressiveFilterChip(
+                                selected = mode == option,
+                                onClick = { mode = option },
+                                enabled = !isAdding,
+                                label = { Text(stringResource(watchModeLabel(option))) },
+                            )
+                        }
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        stringResource(R.string.watcher_notifications),
+                        text = stringResource(R.string.watcher_interval_label),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    ExpressiveDropdownSelector(
+                        selected = interval,
+                        options = WatchIntervalOptions,
+                        label = { option -> formatIntervalLabel(option) },
+                        onSelect = { interval = it },
+                        enabled = !isAdding,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.watcher_notifications),
+                        style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f),
                     )
                     ExpressiveSwitch(
                         checked = notifications,
                         onCheckedChange = { notifications = it },
+                        enabled = !isAdding,
                     )
                 }
-                Text(
-                    stringResource(R.string.watcher_interval_value, interval),
-                    style = MaterialTheme.typography.bodySmall,
-                )
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onAdd(input, mode, interval, notifications) },
-                enabled = !isAdding && input.isNotBlank(),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 4.dp, bottom = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(stringResource(R.string.watcher_add))
+                TextButton(
+                    onClick = onDismiss,
+                    enabled = !isAdding,
+                    shape = ExpressiveShapes.pill,
+                ) {
+                    Text(stringResource(R.string.composer_cancel))
+                }
+                Spacer(Modifier.weight(1f))
+                Button(
+                    onClick = { onAdd(input, mode, interval, notifications) },
+                    enabled = !isAdding && parsed != null,
+                    shape = ExpressiveShapes.pill,
+                ) {
+                    if (isAdding) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Text(stringResource(R.string.watcher_add))
+                    }
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isAdding) {
-                Text(stringResource(com.dmonlab.channeler.R.string.composer_cancel))
-            }
-        },
-    )
+        }
+    }
 }
 
 @Composable

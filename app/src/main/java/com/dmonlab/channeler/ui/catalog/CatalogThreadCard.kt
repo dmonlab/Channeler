@@ -23,8 +23,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,6 +54,8 @@ import com.dmonlab.channeler.data.model.CatalogThread
 import com.dmonlab.channeler.data.settings.CardLayout
 import com.dmonlab.channeler.data.remote.FourChanUrls
 import com.dmonlab.channeler.ui.components.BadgeChip
+import com.dmonlab.channeler.ui.components.ExpressiveActionMenuContent
+import com.dmonlab.channeler.ui.components.ExpressiveMenuAction
 import com.dmonlab.channeler.ui.components.ThreadBadgeRow
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
@@ -284,10 +285,31 @@ private fun CatalogThreadOverflowMenu(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
+    val menuActions = listOfNotNull(
+        onToggleWatch?.let { toggleWatch ->
+            ExpressiveMenuAction(
+                label = stringResource(
+                    if (isWatched) R.string.thread_action_unwatch else R.string.thread_action_watch,
+                ),
+                onClick = toggleWatch,
+            )
+        },
+        onToggleArchive?.let { toggleArchive ->
+            ExpressiveMenuAction(
+                label = stringResource(
+                    if (isArchived) {
+                        R.string.thread_action_unarchive
+                    } else {
+                        R.string.thread_action_archive
+                    },
+                ),
+                onClick = toggleArchive,
+            )
+        },
+    )
     Box {
         IconButton(
             onClick = { menuExpanded = true },
-            modifier = Modifier.size(40.dp),
         ) {
             Icon(
                 imageVector = Icons.Filled.MoreVert,
@@ -296,48 +318,14 @@ private fun CatalogThreadOverflowMenu(
                 modifier = Modifier.size(20.dp),
             )
         }
-        DropdownMenu(
+        DropdownMenuPopup(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
         ) {
-            if (onToggleWatch != null) {
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            stringResource(
-                                if (isWatched) {
-                                    R.string.thread_action_unwatch
-                                } else {
-                                    R.string.thread_action_watch
-                                },
-                            ),
-                        )
-                    },
-                    onClick = {
-                        menuExpanded = false
-                        onToggleWatch()
-                    },
-                )
-            }
-            if (onToggleArchive != null) {
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            stringResource(
-                                if (isArchived) {
-                                    R.string.thread_action_unarchive
-                                } else {
-                                    R.string.thread_action_archive
-                                },
-                            ),
-                        )
-                    },
-                    onClick = {
-                        menuExpanded = false
-                        onToggleArchive()
-                    },
-                )
-            }
+            ExpressiveActionMenuContent(
+                actions = menuActions,
+                onDismiss = { menuExpanded = false },
+            )
         }
     }
 }

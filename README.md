@@ -42,11 +42,11 @@ Requirements: JDK 17, Android SDK 37.1 (`minSdk 24`), Gradle wrapper 9.6.0, AGP 
 ./gradlew :app:assembleRelease
 ```
 
-The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`; install it with `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
+The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk` and uses the `Channeler Debug` label with the `.debug` application ID suffix so it can be installed alongside signed release builds; install it with `adb install -r app/build/outputs/apk/debug/app-debug.apk`. Release, pre-release, beta and stable builds keep the official name and application ID. On this VM, `assembleDebug` and `assembleRelease` automatically copy the built APK(s) into `/home/rgb/shared/Channeler/`.
 
 ## Release process
 
-Release signing reads `~/.android-keystores/keystore.properties` (or a project-root file for local convenience) with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Without it, release builds remain unsigned. Never commit `keystore.properties`, `*.jks` or `*.keystore`.
+Release signing reads Channeler's own `~/.android-keystores/channeler.properties` (or a project-root `keystore.properties` for local convenience) with `storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Without it, release builds remain unsigned. Never commit `keystore.properties`, `*.jks` or `*.keystore`.
 
 Stable releases are built from clean `vMAJOR.MINOR.PATCH` tags by `.github/workflows/release.yml`. Before tagging, bump `versionName`/`versionCode` in `app/build.gradle.kts` and add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. The workflow runs the JVM tests, builds and signs the release, verifies package/version, embedded VCS revision and certificate fingerprint, and publishes `Channeler-<versionName>.apk` with a `.sha256` file on the GitHub release.
 

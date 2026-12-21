@@ -26,8 +26,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,10 +62,13 @@ import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.ChannelerMonogramTile
 import com.dmonlab.channeler.ui.components.EmptyState
 import com.dmonlab.channeler.ui.components.ArchivedThreadSkeletonCard
+import com.dmonlab.channeler.ui.components.ExpressiveActionMenuContent
 import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
+import com.dmonlab.channeler.ui.components.ExpressiveDropdownSelector
+import com.dmonlab.channeler.ui.components.ExpressiveMenuAction
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.ExpressiveSwitch
-import com.dmonlab.channeler.ui.components.PillSegmentedSelector
+import com.dmonlab.channeler.ui.components.formatIntervalLabel
 import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
@@ -388,10 +390,10 @@ private fun ArchivesHeader(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                PillSegmentedSelector(
-                    options = SyncIntervalOptions,
+                ExpressiveDropdownSelector(
                     selected = uiState.syncIntervalMinutes,
-                    label = { minutes -> syncIntervalCompactLabel(minutes) },
+                    options = SyncIntervalOptions,
+                    label = { minutes -> formatIntervalLabel(minutes) },
                     onSelect = onSyncIntervalChange,
                 )
             }
@@ -517,6 +519,35 @@ private fun ArchivedThreadContent(
 ) {
     val scheme = MaterialTheme.colorScheme
     val styles = LocalAppTextStyles.current
+    val menuActions = listOfNotNull(
+        ExpressiveMenuAction(
+            label = stringResource(
+                if (isSyncing) R.string.archives_syncing else R.string.archives_sync_now,
+            ),
+            onClick = onSyncNow,
+            enabled = actionsEnabled && !isSyncing,
+        ),
+        if (thread.status != ArchivedThreadStatus.ARCHIVED_404) {
+            ExpressiveMenuAction(
+                label = stringResource(
+                    if (thread.status == ArchivedThreadStatus.PAUSED) {
+                        R.string.archives_resume
+                    } else {
+                        R.string.archives_pause
+                    },
+                ),
+                onClick = onTogglePaused,
+                enabled = actionsEnabled,
+            )
+        } else {
+            null
+        },
+        ExpressiveMenuAction(
+            label = stringResource(R.string.archives_delete),
+            onClick = onDelete,
+            destructive = true,
+        ),
+    )
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else if (list) 4.dp else 6.dp),
@@ -550,63 +581,19 @@ private fun ArchivedThreadContent(
             Box {
                 IconButton(
                     onClick = { onMenuExpandedChange(true) },
-                    modifier = Modifier.size(32.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Filled.MoreVert,
                         contentDescription = stringResource(R.string.archives_card_menu),
                     )
                 }
-                DropdownMenu(
+                DropdownMenuPopup(
                     expanded = menuExpanded,
                     onDismissRequest = { onMenuExpandedChange(false) },
                 ) {
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                stringResource(
-                                    if (isSyncing) R.string.archives_syncing
-                                    else R.string.archives_sync_now,
-                                ),
-                            )
-                        },
-                        enabled = actionsEnabled && !isSyncing,
-                        onClick = {
-                            onMenuExpandedChange(false)
-                            onSyncNow()
-                        },
-                    )
-                    if (thread.status != ArchivedThreadStatus.ARCHIVED_404) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    stringResource(
-                                        if (thread.status == ArchivedThreadStatus.PAUSED) {
-                                            R.string.archives_resume
-                                        } else {
-                                            R.string.archives_pause
-                                        },
-                                    ),
-                                )
-                            },
-                            enabled = actionsEnabled,
-                            onClick = {
-                                onMenuExpandedChange(false)
-                                onTogglePaused()
-                            },
-                        )
-                    }
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = stringResource(R.string.archives_delete),
-                                color = scheme.error,
-                            )
-                        },
-                        onClick = {
-                            onMenuExpandedChange(false)
-                            onDelete()
-                        },
+                    ExpressiveActionMenuContent(
+                        actions = menuActions,
+                        onDismiss = { onMenuExpandedChange(false) },
                     )
                 }
             }

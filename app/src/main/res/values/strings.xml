@@ -206,6 +206,9 @@
     <string name="archives_sync_interval_option">%1$d min</string>
     <string name="archives_sync_interval_hours_compact">%1$dh</string>
     <string name="archives_sync_interval_minutes_compact">%1$dm</string>
+    <string name="time_interval_minutes">%1$d min</string>
+    <string name="time_interval_hour">1 hour</string>
+    <string name="time_interval_hours">%1$d hours</string>
     <string name="archives_error_title">Couldn\'t load archives</string>
     <string name="archives_error_message">%1$s</string>
     <string name="archives_message_synced_new">Synced /%1$s/ No.%2$d · %3$d new posts</string>
@@ -519,8 +522,10 @@
     <string name="settings_archive_wifi_only">Wi-Fi only</string>
     <string name="settings_archive_wifi_only_help">Only sync archives when connected to an unmetered network.</string>
     <string name="settings_archive_interval_value">Sync interval: %1$d min</string>
+    <string name="settings_archive_interval_label">Sync interval</string>
     <string name="settings_archive_max_threads_value">Max archived threads: %1$d</string>
     <string name="settings_archive_max_threads_unlimited">Max archived threads: unlimited</string>
+    <string name="settings_archive_max_threads_label">Max archived threads</string>
     <string name="settings_archive_unlimited">Unlimited</string>
     <string name="settings_archive_thread_limit_option">%1$d threads</string>
     <string name="settings_archive_media_mode">Archived media</string>
@@ -578,6 +583,7 @@
     <string name="watcher_notifications_on">Notifications on</string>
     <string name="watcher_notifications_off">Notifications off</string>
     <string name="watcher_interval_value">Check every %1$d min</string>
+    <string name="watcher_interval_option">%1$d min</string>
     <string name="watcher_syncing">Checking…</string>
     <string name="watcher_checked_new">%1$d new updates</string>
     <string name="watcher_checked_none">No new updates</string>
