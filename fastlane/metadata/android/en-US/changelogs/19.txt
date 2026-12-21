@@ -1,0 +1,6 @@
+Channeler 1.6.0 release.
+
+• Adopted the Material 3 Expressive template with dynamic Material You colours by default and a standard Material 3 Expressive fallback, plus refreshed typography, shapes and motion.
+• Converted controls to stock Material 3 Expressive components: buttons, chips, segmented controls, navigation bar and dialogs.
+• Refreshed archives, filters, captcha, settings and watcher screens, and polished predictive back.
+• Lowered minimum Android to 7.0 (API 24).

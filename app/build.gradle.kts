@@ -16,8 +16,8 @@ android {
         applicationId = "com.dmonlab.channeler"
         minSdk = 24
         targetSdk = 37
-        versionCode = 18
-        versionName = "1.5.1"
+        versionCode = 19
+        versionName = "1.6.0"
     }
 
     // Optional release signing: Channeler's own key properties are kept outside the repo at

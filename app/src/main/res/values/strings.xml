@@ -376,7 +376,7 @@
     <string name="settings_wallpaper_colors_unsupported">Wallpaper colors need Android 12 or newer. The standard Material 3 Expressive palette is used on this device.</string>
     <string name="settings_palette_multicolor">Standard Material 3</string>
     <string name="settings_section_about">About</string>
-    <string name="settings_about_version">Channeler 1.5.1</string>
+    <string name="settings_about_version">Channeler 1.6.0</string>
     <string name="settings_about_offline">An open-source 4chan client. Archived threads work offline; there is no analytics, tracking or remote font fetching.</string>
     <string name="settings_about_license">Licensed under GPL-3.0-or-later.</string>
     <string name="gallery_title">Component gallery</string>
