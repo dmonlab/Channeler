@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
@@ -117,7 +116,6 @@ private val MaxArchivedThreadOptions = listOf(25, 50, 100, 250, 0)
 
 @Composable
 fun SettingsRoute(
-    onBack: () -> Unit,
     modifier: Modifier = Modifier,
     section: SettingsSection? = null,
     onOpenSection: (SettingsSection) -> Unit = {},
@@ -126,8 +124,6 @@ fun SettingsRoute(
     viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory()),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
-    BackHandler(onBack = onBack)
 
     SettingsScreen(
         section = section,

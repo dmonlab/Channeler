@@ -17,15 +17,21 @@ class NavigationTransitionsTest {
         assertEquals(0, NavigationTransitions.durationMillis(AppRoutes.BOARDS, AppRoutes.ARCHIVES, off))
         assertEquals(EnterTransition.None, NavigationTransitions.enter(AppRoutes.BOARDS, AppRoutes.ARCHIVES, off))
         assertEquals(ExitTransition.None, NavigationTransitions.exit(AppRoutes.BOARDS, AppRoutes.ARCHIVES, off))
+        assertEquals(EnterTransition.None, NavigationTransitions.popEnter(AppRoutes.ARCHIVES, AppRoutes.BOARDS, off))
+        assertEquals(ExitTransition.None, NavigationTransitions.popExit(AppRoutes.ARCHIVES, AppRoutes.BOARDS, off))
     }
 
     @Test
-    fun enabledTransitionsAreFadeBasedAndSpeedScaled() {
+    fun enabledTransitionsUseSharedAxisSlidesAndAreSpeedScaled() {
         val normal = MotionSpecs(enabled = true, speed = 1f)
         val enter = NavigationTransitions.enter(AppRoutes.BOARDS, AppRoutes.ARCHIVES, normal)
         val exit = NavigationTransitions.exit(AppRoutes.BOARDS, AppRoutes.ARCHIVES, normal)
+        val popEnter = NavigationTransitions.popEnter(AppRoutes.ARCHIVES, AppRoutes.BOARDS, normal)
+        val popExit = NavigationTransitions.popExit(AppRoutes.ARCHIVES, AppRoutes.BOARDS, normal)
         assertNotEquals(EnterTransition.None, enter)
         assertNotEquals(ExitTransition.None, exit)
+        assertNotEquals(EnterTransition.None, popEnter)
+        assertNotEquals(ExitTransition.None, popExit)
         assertEquals(
             ExpressiveMotionTokens.SHORT_MILLIS,
             NavigationTransitions.durationMillis(AppRoutes.BOARDS, AppRoutes.ARCHIVES, normal),

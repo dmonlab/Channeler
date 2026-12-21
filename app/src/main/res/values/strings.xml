@@ -9,7 +9,7 @@
 
     <!-- Theme -->
     <string name="theme_menu_content_description">Change theme</string>
-    <string name="theme_mode_system">System default</string>
+    <string name="theme_mode_system">System</string>
     <string name="theme_mode_light">Light</string>
     <string name="theme_mode_dark">Dark</string>
 

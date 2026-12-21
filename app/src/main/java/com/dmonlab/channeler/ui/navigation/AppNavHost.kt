@@ -1,7 +1,9 @@
 package com.dmonlab.channeler.ui.navigation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
@@ -51,14 +53,28 @@ fun AppNavHost(
                 )
             },
             popEnterTransition = {
-                NavigationTransitions.enter(
+                NavigationTransitions.popEnter(
                     initialRoute = initialState.destination.route,
                     targetRoute = targetState.destination.route,
                     motionSpecs = motionSpecs,
                 )
             },
             popExitTransition = {
-                NavigationTransitions.exit(
+                NavigationTransitions.popExit(
+                    initialRoute = initialState.destination.route,
+                    targetRoute = targetState.destination.route,
+                    motionSpecs = motionSpecs,
+                )
+            },
+            predictivePopEnterTransition = {
+                NavigationTransitions.popEnter(
+                    initialRoute = initialState.destination.route,
+                    targetRoute = targetState.destination.route,
+                    motionSpecs = motionSpecs,
+                )
+            },
+            predictivePopExitTransition = {
+                NavigationTransitions.popExit(
                     initialRoute = initialState.destination.route,
                     targetRoute = targetState.destination.route,
                     motionSpecs = motionSpecs,
@@ -99,7 +115,6 @@ fun AppNavHost(
             composable(AppRoutes.SETTINGS) {
                 RouteSurface {
                     SettingsRoute(
-                        onBack = { navController.popBackStack() },
                         onOpenSection = { section ->
                             navController.navigate(AppRoutes.settingsSection(section.route)) {
                                 launchSingleTop = true
@@ -130,7 +145,6 @@ fun AppNavHost(
                     )
                     SettingsRoute(
                         section = section,
-                        onBack = { navController.popBackStack() },
                         onOpenFilters = {
                             navController.navigate(AppRoutes.FILTERS) {
                                 launchSingleTop = true
@@ -236,7 +250,12 @@ fun AppNavHost(
 
 @Composable
 private fun RouteSurface(content: @Composable () -> Unit) {
-    Box(modifier = Modifier.fillMaxSize()) {
+    // Opaque surface so shared-axis slides and predictive back previews never show through.
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surface),
+    ) {
         content()
     }
 }

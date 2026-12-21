@@ -120,6 +120,10 @@ data class MotionSpecs(
             )
         }
 
+    /** Scaled effect spec for shared-axis navigation slides; collapses to [snap] when disabled. */
+    fun <T> sharedAxis(baseMillis: Int = ExpressiveMotionTokens.MEDIUM_MILLIS): FiniteAnimationSpec<T> =
+        fade(baseMillis)
+
     /** Scaled fade/tween spec; collapses to [snap] when animations are disabled. */
     fun <T> fade(baseMillis: Int = ExpressiveMotionTokens.FADE_MILLIS): FiniteAnimationSpec<T> =
         if (!enabled) {

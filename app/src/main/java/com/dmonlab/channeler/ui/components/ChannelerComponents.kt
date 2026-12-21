@@ -767,26 +767,32 @@ fun ChannelerBottomBar(
             WindowInsets(0, 0, 0, 0)
         },
     ) {
-        destinations.forEach { destination ->
-            ShortNavigationBarItem(
-                selected = destination.route == activeRoute,
-                onClick = { onSelect(destination.route) },
-                icon = {
-                    Icon(
-                        imageVector = destination.icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                    )
-                },
-                label = {
-                    Text(
-                        text = destination.label,
-                        maxLines = 1,
-                        softWrap = false,
-                        textAlign = TextAlign.Center,
-                    )
-                },
-            )
+        // Items live in an explicit weighted Row: direct ShortNavigationBarItem children are
+        // not measured by the stock bar layout on Compose 1.13 / material3 1.5 and only the
+        // first destination renders.
+        Row(modifier = Modifier.fillMaxWidth()) {
+            destinations.forEach { destination ->
+                ShortNavigationBarItem(
+                    selected = destination.route == activeRoute,
+                    onClick = { onSelect(destination.route) },
+                    modifier = Modifier.weight(1f),
+                    icon = {
+                        Icon(
+                            imageVector = destination.icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = destination.label,
+                            maxLines = 1,
+                            softWrap = false,
+                            textAlign = TextAlign.Center,
+                        )
+                    },
+                )
+            }
         }
     }
 }
