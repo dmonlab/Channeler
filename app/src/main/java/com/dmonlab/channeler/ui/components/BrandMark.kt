@@ -22,10 +22,10 @@ import com.dmonlab.channeler.R
 import kotlin.math.roundToInt
 
 /**
- * Channeler app mark, coloured from the active Material scheme so it follows the static
- * Multicolor palette and wallpaper colours in dynamic mode. The bundled mask carries the
- * original knot's antialiased alpha and soft ribbon shading; the gradient supplies the
- * theme hue. Decorative: the wordmark beside it supplies the accessible label.
+ * Channeler app mark, coloured from the active Material color scheme (dynamic when
+ * available, otherwise the template fallback). The bundled mask carries the original
+ * knot's antialiased alpha and soft ribbon shading; the gradient supplies the theme hue.
+ * Decorative: the wordmark beside it supplies the accessible label.
  */
 @Composable
 fun BrandMark(

@@ -38,6 +38,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
@@ -47,15 +51,20 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SecureTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -78,7 +87,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -91,6 +99,28 @@ import com.dmonlab.channeler.ui.theme.ChannelerSpacing
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import com.dmonlab.channeler.ui.theme.LocalSignaturePalette
+
+/** Keeps a legacy String-based controlled field synced with the state-based input APIs. */
+@Composable
+internal fun rememberSyncedTextFieldState(
+    value: String,
+    onValueChange: (String) -> Unit,
+): TextFieldState {
+    val state = rememberTextFieldState(initialText = value)
+    val currentValue by rememberUpdatedState(value)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { text ->
+            if (text != currentValue) currentOnValueChange(text)
+        }
+    }
+    LaunchedEffect(value) {
+        if (state.text.toString() != value) {
+            state.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
+    return state
+}
 
 /** Pill search bar: 56dp visual minimum, tonal fill, subtle leading icon, 16dp padding. */
 @Composable
@@ -107,21 +137,21 @@ fun SearchPillBar(
     val shape = ExpressiveShapes.pill
     val container = if (focused) scheme.surfaceContainerHighest else scheme.surfaceContainerHigh
     val content = scheme.onSurface
+    val textState = rememberSyncedTextFieldState(value, onValueChange)
     BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
+        state = textState,
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = ChannelerSpacing.searchBarHeight)
             .clip(shape)
             .background(container)
             .padding(horizontal = ChannelerSpacing.screenPadding, vertical = 6.dp),
-        singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = content),
         cursorBrush = SolidColor(scheme.primary),
         interactionSource = interactionSource,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        decorationBox = { innerTextField ->
+        lineLimits = TextFieldLineLimits.SingleLine,
+        decorator = { innerTextField ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.sm),
@@ -697,8 +727,8 @@ fun ChannelerFilterChip(
 }
 
 /**
- * Category tag chip: six colored pastel slots in static Multicolor mode, one uniform
- * neutral style in dynamic mode with the selected filter using primaryContainer + check.
+ * Category tag chip: one uniform scheme-derived neutral style, with the selected filter
+ * highlighted by primaryContainer and a check.
  */
 @Composable
 fun CategoryTagChip(
@@ -1274,6 +1304,7 @@ fun ContentTileGrid(
 
 
 /** Filled tonal text field: borderless container with the active theme roles. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TonalTextField(
     value: String,
@@ -1287,7 +1318,7 @@ fun TonalTextField(
     maxLines: Int = Int.MAX_VALUE,
     isError: Boolean = false,
     supportingText: @Composable (() -> Unit)? = null,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
+    secure: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     shape: androidx.compose.ui.graphics.Shape = if (singleLine) {
         ExpressiveShapes.pill
@@ -1296,46 +1327,63 @@ fun TonalTextField(
     },
 ) {
     val scheme = MaterialTheme.colorScheme
-    TextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier,
-        enabled = enabled,
-        label = label,
-        placeholder = placeholder,
-        supportingText = supportingText,
-        isError = isError,
-        visualTransformation = visualTransformation,
-        keyboardOptions = keyboardOptions,
-        singleLine = singleLine,
-        minLines = minLines,
-        maxLines = if (singleLine) 1 else maxLines,
-        shape = shape,
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = scheme.surfaceContainerHigh,
-            unfocusedContainerColor = scheme.surfaceContainerHigh,
-            disabledContainerColor = scheme.surfaceContainer,
-            errorContainerColor = scheme.errorContainer,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            disabledIndicatorColor = Color.Transparent,
-            errorIndicatorColor = Color.Transparent,
-            cursorColor = scheme.primary,
-            focusedTextColor = scheme.onSurface,
-            unfocusedTextColor = scheme.onSurface,
-            disabledTextColor = scheme.onSurface.copy(alpha = 0.38f),
-            focusedLabelColor = scheme.onSurfaceVariant,
-            unfocusedLabelColor = scheme.onSurfaceVariant,
-            disabledLabelColor = scheme.onSurface.copy(alpha = 0.38f),
-            errorLabelColor = scheme.error,
-            focusedPlaceholderColor = scheme.onSurfaceVariant,
-            unfocusedPlaceholderColor = scheme.onSurfaceVariant,
-            errorPlaceholderColor = scheme.onSurfaceVariant,
-            focusedSupportingTextColor = scheme.onSurfaceVariant,
-            unfocusedSupportingTextColor = scheme.onSurfaceVariant,
-            errorSupportingTextColor = scheme.error,
-        ),
+    val state = rememberSyncedTextFieldState(value, onValueChange)
+    val colors = TextFieldDefaults.colors(
+        focusedContainerColor = scheme.surfaceContainerHigh,
+        unfocusedContainerColor = scheme.surfaceContainerHigh,
+        disabledContainerColor = scheme.surfaceContainer,
+        errorContainerColor = scheme.errorContainer,
+        focusedIndicatorColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent,
+        disabledIndicatorColor = Color.Transparent,
+        errorIndicatorColor = Color.Transparent,
+        cursorColor = scheme.primary,
+        focusedTextColor = scheme.onSurface,
+        unfocusedTextColor = scheme.onSurface,
+        disabledTextColor = scheme.onSurface.copy(alpha = 0.38f),
+        focusedLabelColor = scheme.onSurfaceVariant,
+        unfocusedLabelColor = scheme.onSurfaceVariant,
+        disabledLabelColor = scheme.onSurface.copy(alpha = 0.38f),
+        errorLabelColor = scheme.error,
+        focusedPlaceholderColor = scheme.onSurfaceVariant,
+        unfocusedPlaceholderColor = scheme.onSurfaceVariant,
+        errorPlaceholderColor = scheme.onSurfaceVariant,
+        focusedSupportingTextColor = scheme.onSurfaceVariant,
+        unfocusedSupportingTextColor = scheme.onSurfaceVariant,
+        errorSupportingTextColor = scheme.error,
     )
+    if (secure) {
+        SecureTextField(
+            state = state,
+            modifier = modifier,
+            enabled = enabled,
+            label = label?.let { content -> { content() } },
+            placeholder = placeholder,
+            supportingText = supportingText,
+            isError = isError,
+            keyboardOptions = keyboardOptions,
+            shape = shape,
+            colors = colors,
+        )
+    } else {
+        TextField(
+            state = state,
+            modifier = modifier,
+            enabled = enabled,
+            label = label?.let { content -> { content() } },
+            placeholder = placeholder,
+            supportingText = supportingText,
+            isError = isError,
+            keyboardOptions = keyboardOptions,
+            lineLimits = if (singleLine) {
+                TextFieldLineLimits.SingleLine
+            } else {
+                TextFieldLineLimits.MultiLine(minHeightInLines = minLines, maxHeightInLines = maxLines)
+            },
+            shape = shape,
+            colors = colors,
+        )
+    }
 }
 
 /** Borderless tonal pill button used for secondary sheet/dialog actions. */

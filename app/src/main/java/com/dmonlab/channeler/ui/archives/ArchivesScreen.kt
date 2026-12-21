@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -121,11 +122,12 @@ fun ArchivesScreen(
     contentTopInset: Dp? = null,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
     val chrome = LocalShellChromeInsets.current
     val topInset = contentTopInset ?: chrome.top
     val messageText = uiState.message?.let { message ->
-        context.getString(message.messageRes, *message.formatArgs.toTypedArray())
+        resources.getString(message.messageRes, *message.formatArgs.toTypedArray())
     }
     LaunchedEffect(uiState.message) {
         if (messageText != null) {

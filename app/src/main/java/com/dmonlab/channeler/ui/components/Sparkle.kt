@@ -22,17 +22,16 @@ internal fun sparklePath(rect: Rect): Path {
     val waist = r * 0.14f
     return Path().apply {
         moveTo(cx, cy - r)
-        quadraticBezierTo(cx + waist, cy - waist, cx + r, cy)
-        quadraticBezierTo(cx + waist, cy + waist, cx, cy + r)
-        quadraticBezierTo(cx - waist, cy + waist, cx - r, cy)
-        quadraticBezierTo(cx - waist, cy - waist, cx, cy - r)
+        quadraticTo(cx + waist, cy - waist, cx + r, cy)
+        quadraticTo(cx + waist, cy + waist, cx, cy + r)
+        quadraticTo(cx - waist, cy + waist, cx - r, cy)
+        quadraticTo(cx - waist, cy - waist, cx, cy - r)
         close()
     }
 }
 
 /**
- * Four-lobe sparkle vector coloured from the resolved signature palette. Static mode
- * uses Coral TL / Gold TR / Mint BR / Iris BL; dynamic uses direct scheme roles.
+ * Four-lobe sparkle vector coloured from the resolved active-scheme roles.
  * Decorative only: carries no semantics.
  */
 @Composable

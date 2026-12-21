@@ -2,6 +2,7 @@ package com.dmonlab.channeler.ui.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Immutable
+import androidx.compose.material3.expressiveLightColorScheme
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import kotlin.math.max
@@ -27,9 +28,9 @@ data class CategoryColors(
 )
 
 /**
- * The complete signature palette resolved from the active mode. Static mode uses the
- * locked Multicolor fallback tokens; dynamic mode uses only direct active-scheme roles or
- * roles selected by the documented worst-case contrast algorithm.
+ * Signature palette resolved from the active Material color scheme. Every colour comes
+ * from stock scheme roles (or the worst-case contrast selection algorithm) so it follows
+ * dynamic colour and the standard Material 3 Expressive fallback automatically.
  */
 @Immutable
 data class SignaturePalette(
@@ -50,46 +51,6 @@ data class SignaturePalette(
 ) {
     fun category(slot: CategorySlot): CategoryColors =
         categories.first { it.slot == slot }
-}
-
-/** Locked static fallback tokens. Only this file and tests may reference these literals. */
-private object StaticFallbackTokens {
-    val accentContainer = Color(0xFF533B49)
-    val accentGradientStart = Color(0xFF6B4B5D)
-    val accentGradientEnd = Color(0xFF3F2A37)
-    val onAccentDark = Color(0xFFF5EBF0)
-    val onAccentLight = Color(0xFF3F2A37)
-    val topGloss = Color(0xFFFFFFFF).copy(alpha = 0.14f)
-    val badgeDisc = Color(0xFFFFFFFF)
-    val motifCoral = Color(0xFFF28B82)
-    val motifGold = Color(0xFFFDD663)
-    val motifMint = Color(0xFF81C995)
-    val motifIris = Color(0xFF8AB4F8)
-
-    // Bright periwinkle signature pill (static fallback) with a high-contrast ink label.
-    val periwinklePill = listOf(Color(0xFFCFDDFC), Color(0xFFE1EAFE), Color(0xFFB9CCFA))
-    val pillLabelNavy = Color(0xFF0E2447)
-    val periwinkleStar = Color(0xFF8FACEF)
-    val heroCardDark = listOf(Color(0xFF6B4B5D), Color(0xFF533B49), Color(0xFF3F2A37))
-    val heroCardLight = listOf(Color(0xFFF3E8FD), Color(0xFFEAD9F8), Color(0xFFDDC6F3))
-
-    // Static mineral-pastel category pairs: light container / on / dark container / on.
-    val staticCategoriesLight = listOf(
-        CategoryColors(CategorySlot.MINT, Color(0xFFE6F4EA), Color(0xFF072711)),
-        CategoryColors(CategorySlot.CORAL, Color(0xFFFCE8E6), Color(0xFF410E0B)),
-        CategoryColors(CategorySlot.IRIS, Color(0xFFE8F0FE), Color(0xFF041E49)),
-        CategoryColors(CategorySlot.PLUM, Color(0xFFF3E8FD), Color(0xFF533B49)),
-        CategoryColors(CategorySlot.GOLD, Color(0xFFFEF7E0), Color(0xFF261900)),
-        CategoryColors(CategorySlot.MOONSTONE, Color(0xFFF1F3F4), Color(0xFF18181B)),
-    )
-    val staticCategoriesDark = listOf(
-        CategoryColors(CategorySlot.MINT, Color(0xFF1D2F25), Color(0xFFCEEAD6)),
-        CategoryColors(CategorySlot.CORAL, Color(0xFF382324), Color(0xFFFAD2CF)),
-        CategoryColors(CategorySlot.IRIS, Color(0xFF1F293B), Color(0xFFD2E3FC)),
-        CategoryColors(CategorySlot.PLUM, Color(0xFF533B49), Color(0xFFF3E8FD)),
-        CategoryColors(CategorySlot.GOLD, Color(0xFF362F1B), Color(0xFFFEEFC3)),
-        CategoryColors(CategorySlot.MOONSTONE, Color(0xFF25282E), Color(0xFFF2F2F7)),
-    )
 }
 
 /** WCAG relative luminance for [Color]. */
@@ -145,39 +106,12 @@ fun selectOnRole(candidates: List<Color>, stops: List<Color>): Color {
         ?: candidates.maxByOrNull { worst(it) }!!
 }
 
-/** Resolves the signature palette for the active mode. */
+/** Resolves the signature palette from the active Material color scheme roles. */
 fun resolveSignaturePalette(
     scheme: ColorScheme,
-    darkTheme: Boolean,
+    @Suppress("UNUSED_PARAMETER") darkTheme: Boolean,
     dynamic: Boolean,
 ): SignaturePalette {
-    if (!dynamic) {
-        val isDark = darkTheme
-        return SignaturePalette(
-            dynamic = false,
-            badgeDisc = StaticFallbackTokens.badgeDisc,
-            lobeTopLeft = StaticFallbackTokens.motifCoral,
-            lobeTopRight = StaticFallbackTokens.motifGold,
-            lobeBottomRight = StaticFallbackTokens.motifMint,
-            lobeBottomLeft = StaticFallbackTokens.motifIris,
-            solidPillStops = StaticFallbackTokens.periwinklePill,
-            heroPillStops = StaticFallbackTokens.periwinklePill,
-            pillLabel = StaticFallbackTokens.pillLabelNavy,
-            pillStar = StaticFallbackTokens.periwinkleStar,
-            heroStops = if (isDark) StaticFallbackTokens.heroCardDark else StaticFallbackTokens.heroCardLight,
-            heroContent = if (isDark) StaticFallbackTokens.onAccentDark else StaticFallbackTokens.onAccentLight,
-            topGloss = StaticFallbackTokens.topGloss,
-            categories = if (isDark) {
-                StaticFallbackTokens.staticCategoriesDark
-            } else {
-                StaticFallbackTokens.staticCategoriesLight
-            },
-        )
-    }
-
-    // Dynamic mode: only direct active-scheme roles, no literal colours or custom blends.
-    // Solid/Hero pills use the bright primary role with its paired onPrimary label;
-    // Tonal stays on primaryContainer with onPrimaryContainer in the component.
     val pillStops = listOf(scheme.primary, scheme.primary, scheme.primary)
     val pillLabel = selectOnRole(
         candidates = listOf(scheme.onPrimary, scheme.onSurface, scheme.onPrimaryContainer),
@@ -192,13 +126,11 @@ fun resolveSignaturePalette(
         ),
         stops = heroStops,
     )
-    // Dynamic tags stay uniform across categories; only the static Multicolor palette
-    // uses the six distinct category colours. Selection uses primaryContainer in chips.
     val categories = CategorySlot.entries.map { slot ->
         CategoryColors(slot, scheme.surfaceContainerHigh, scheme.onSurfaceVariant)
     }
     return SignaturePalette(
-        dynamic = true,
+        dynamic = dynamic,
         badgeDisc = scheme.surfaceContainerLowest,
         lobeTopLeft = scheme.primary,
         lobeTopRight = scheme.tertiary,
@@ -216,5 +148,9 @@ fun resolveSignaturePalette(
 }
 
 val LocalSignaturePalette = staticCompositionLocalOf {
-    resolveSignaturePalette(LightColorScheme, darkTheme = false, dynamic = false)
+    resolveSignaturePalette(
+        scheme = expressiveLightColorScheme(),
+        darkTheme = false,
+        dynamic = false,
+    )
 }

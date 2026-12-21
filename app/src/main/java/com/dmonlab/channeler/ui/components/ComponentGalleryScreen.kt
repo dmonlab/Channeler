@@ -65,7 +65,7 @@ fun ComponentGalleryScreen(
     val chrome = LocalShellChromeInsets.current
     val baseDensity = LocalDensity.current
     var themeMode by remember { mutableStateOf(ThemeMode.SYSTEM) }
-    var dynamic by remember { mutableStateOf(false) }
+    var dynamic by remember { mutableStateOf(true) }
     var scale200 by remember { mutableStateOf(false) }
     var forceFallback by remember { mutableStateOf(false) }
     val previewDensity = Density(

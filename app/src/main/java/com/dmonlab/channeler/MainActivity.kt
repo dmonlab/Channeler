@@ -11,8 +11,8 @@ import com.dmonlab.channeler.ui.ChannelerApp
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         handleNavigationIntent(intent)
         setContent {
             ChannelerApp()

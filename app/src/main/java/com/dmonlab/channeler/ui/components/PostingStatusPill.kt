@@ -109,7 +109,7 @@ fun PostingStatusPill(
 
                     posting.phase == PostingPhase.CONFIRMED -> {
                         CircularProgressIndicator(
-                            progress = countdownProgress,
+                            progress = { countdownProgress },
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
                             color = contentColor,

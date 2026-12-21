@@ -87,7 +87,7 @@ jobs:
           packages: ""
 
       - name: Install Android SDK packages
-        run: sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0"
+        run: sdkmanager --install "platform-tools" "platforms;android-37.1" "build-tools;37.0.0"
 
       - name: Configure release signing
         shell: bash
@@ -141,7 +141,7 @@ jobs:
           fi
 
           sdk_root="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          badging="$("$sdk_root/build-tools/36.0.0/aapt2" dump badging "$apk")"
+          badging="$("$sdk_root/build-tools/37.0.0/aapt2" dump badging "$apk")"
           expected_badging="package: name='com.dmonlab.channeler' versionCode='${VERSION_CODE}' versionName='${VERSION_NAME}'"
           if ! grep -Fq "$expected_badging" <<< "$badging"; then
             echo "APK package/version does not match expected: $expected_badging" >&2
@@ -149,7 +149,7 @@ jobs:
             exit 1
           fi
 
-          signature="$("$sdk_root/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk")"
+          signature="$("$sdk_root/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$apk")"
           echo "$signature"
           if ! grep -Fq "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$signature"; then
             echo "Release APK is not signed with APK Signature Scheme v2" >&2

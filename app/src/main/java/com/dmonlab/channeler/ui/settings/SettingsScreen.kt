@@ -54,6 +54,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -73,12 +74,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -109,7 +110,6 @@ import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.LocalSignaturePalette
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
-import com.dmonlab.channeler.ui.theme.staticColorSchemeFor
 import kotlin.math.roundToInt
 
 private val SyncIntervalOptions = listOf(15, 30, 60, 120, 240)
@@ -231,6 +231,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -255,7 +256,7 @@ fun SettingsScreen(
     }
 
     val messageText = uiState.message?.let { message ->
-        context.getString(message.messageRes, *message.formatArgs.toTypedArray())
+        resources.getString(message.messageRes, *message.formatArgs.toTypedArray())
     }
     LaunchedEffect(uiState.message) {
         if (messageText != null) {
@@ -288,8 +289,8 @@ fun SettingsScreen(
                 .map { group ->
                     group.filter { entry ->
                         query.isEmpty() ||
-                            context.getString(entry.titleRes).contains(query, ignoreCase = true) ||
-                            context.getString(entry.subtitleRes).contains(query, ignoreCase = true)
+                            resources.getString(entry.titleRes).contains(query, ignoreCase = true) ||
+                            resources.getString(entry.subtitleRes).contains(query, ignoreCase = true)
                     }
                 }
                 .filter { it.isNotEmpty() }
@@ -1155,7 +1156,7 @@ private fun PassAccountSection(
                 enabled = !isBusy,
                 singleLine = true,
                 label = { Text(stringResource(R.string.settings_pass_pin_label)) },
-                visualTransformation = PasswordVisualTransformation(),
+                secure = true,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.NumberPassword,
                     imeAction = ImeAction.Done,
@@ -1294,11 +1295,17 @@ private fun SettingsSlider(
                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
             },
         )
+        val sliderState = remember(steps, valueRange) {
+            SliderState(
+                value = value.coerceIn(valueRange.start, valueRange.endInclusive),
+                steps = steps,
+                trackRange = valueRange,
+            )
+        }
+        sliderState.value = value.coerceIn(valueRange.start, valueRange.endInclusive)
         Slider(
-            value = value.coerceIn(valueRange.start, valueRange.endInclusive),
+            state = sliderState,
             onValueChange = onChange,
-            valueRange = valueRange,
-            steps = steps,
             enabled = enabled,
             colors = SliderDefaults.colors(
                 thumbColor = MaterialTheme.colorScheme.primary,

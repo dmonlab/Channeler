@@ -2,49 +2,39 @@ package com.dmonlab.channeler.ui.theme
 
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Shapes
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
 /**
- * Shape token family from docs/design/04-shape-spacing-layout.md.
- * pill = full; sheetTop = 32dp top; hero/cardLarge = 28; card = 24; cardSmall = 20;
- * iconTile = 14. No ad-hoc radii in screens.
+ * Semantic aliases mapped onto the stock Material 3 shape scale
+ * (extraSmall=4, small=8, medium=12, large=16, extraLarge=28) plus full pills.
  */
-val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(28.dp),
-)
-
 object ExpressiveShapes {
     /** Fully rounded pill: signature pills, chips, search bar, floating actions, badges. */
     val pill: Shape = CircleShape
     val badge: Shape = CircleShape
     val badgeCircle: Shape = CircleShape
 
-    /** Hero/banner and large summary cards. */
+    /** Hero/banner and large summary cards (extraLarge). */
     val hero: Shape = RoundedCornerShape(28.dp)
     val cardLarge: Shape = RoundedCornerShape(28.dp)
 
-    /** Standard category/content cards. */
-    val card: Shape = RoundedCornerShape(24.dp)
-    val cardAsymmetric: Shape = RoundedCornerShape(24.dp)
+    /** Standard content cards (large). */
+    val card: Shape = RoundedCornerShape(16.dp)
+    val cardAsymmetric: Shape = RoundedCornerShape(16.dp)
 
-    /** Small tiles, compact cards, inner grouped panels. */
-    val cardSmall: Shape = RoundedCornerShape(20.dp)
-    val container: Shape = RoundedCornerShape(20.dp)
-    val mediaThumb: Shape = RoundedCornerShape(20.dp)
-    val mediaThumbSmall: Shape = RoundedCornerShape(14.dp)
-    val smallContainer: Shape = RoundedCornerShape(12.dp)
+    /** Small tiles, compact cards, inner grouped panels (medium). */
+    val cardSmall: Shape = RoundedCornerShape(12.dp)
+    val container: Shape = RoundedCornerShape(12.dp)
+    val mediaThumb: Shape = RoundedCornerShape(12.dp)
+    val mediaThumbSmall: Shape = RoundedCornerShape(8.dp)
+    val smallContainer: Shape = RoundedCornerShape(8.dp)
 
-    /** Icon tiles inside cards/rows. */
-    val iconTile: Shape = RoundedCornerShape(14.dp)
+    /** Icon tiles inside cards/rows (small). */
+    val iconTile: Shape = RoundedCornerShape(8.dp)
 
-    /** Modal bottom sheets: 32dp top corners. */
-    val sheet: Shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+    /** Modal bottom sheets: extraLarge top corners. */
+    val sheet: Shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     val sheetTop: Shape = sheet
 
     /** Optional floating bottom navigation container. */
@@ -52,8 +42,8 @@ object ExpressiveShapes {
 
     /** Dialogs / popover surfaces. */
     val dialog: Shape = RoundedCornerShape(28.dp)
-    val floatingBar: Shape = RoundedCornerShape(24.dp)
-    val rail: Shape = RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
+    val floatingBar: Shape = RoundedCornerShape(16.dp)
+    val rail: Shape = RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp)
     val input: Shape = CircleShape
 }
 

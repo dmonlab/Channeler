@@ -369,20 +369,20 @@
     <string name="settings_section_downloads_archival">Downloads &amp; archival</string>
     <string name="settings_theme_mode">Theme</string>
     <string name="settings_wallpaper_colors">Wallpaper colors</string>
-    <string name="settings_wallpaper_colors_help">Colors the whole app from your wallpaper: pills, hero, categories, sparkles, navigation and sheets. Turn off for the signature Multicolor palette.</string>
-    <string name="settings_wallpaper_colors_unsupported">Wallpaper colors need Android 12 or newer. The signature Multicolor palette is used on this device.</string>
-    <string name="settings_palette_multicolor">Multicolor</string>
+    <string name="settings_wallpaper_colors_help">Uses your wallpaper colours across the app on Android 12+. Turn off for the standard Material 3 Expressive palette.</string>
+    <string name="settings_wallpaper_colors_unsupported">Wallpaper colors need Android 12 or newer. The standard Material 3 Expressive palette is used on this device.</string>
+    <string name="settings_palette_multicolor">Standard Material 3</string>
     <string name="settings_section_about">About</string>
-    <string name="settings_about_version">Channeler 1.4.3</string>
+    <string name="settings_about_version">Channeler 1.5.1</string>
     <string name="settings_about_offline">An open-source 4chan client. Archived threads work offline; there is no analytics, tracking or remote font fetching.</string>
     <string name="settings_about_license">Licensed under GPL-3.0-or-later.</string>
     <string name="gallery_title">Component gallery</string>
-    <string name="gallery_help">Preview design tokens, components and 200% text reflow. Debug builds only.</string>
+    <string formatted="false" name="gallery_help">Preview design tokens, components and 200% text reflow. Debug builds only.</string>
     <string name="gallery_open">Open</string>
     <string name="gallery_dynamic_off">Dynamic off</string>
     <string name="gallery_dynamic_on">Dynamic on</string>
-    <string name="gallery_scale_normal">100% text</string>
-    <string name="gallery_scale_200">200% text</string>
+    <string formatted="false" name="gallery_scale_normal">100% text</string>
+    <string formatted="false" name="gallery_scale_200">200% text</string>
     <string name="gallery_force_fallback">Force fallback</string>
     <string name="gallery_renderer_shader">AGSL RuntimeShader working</string>
     <string name="gallery_renderer_fallback">Canvas fallback active · shader working</string>
@@ -401,14 +401,14 @@
     <string name="gallery_section_categories">Category grid</string>
     <string name="gallery_section_chips">Chips</string>
     <string name="gallery_section_rows">Rows &amp; panels</string>
-    <string name="gallery_controls_note">Top-bar chips stay at normal scale. Dynamic color starts off until enabled. Large text applies 200% only to the component stage. Shimmer fallback forces the non-AGSL renderer.</string>
+    <string formatted="false" name="gallery_controls_note">Top-bar chips stay at normal scale. Dynamic color is on by default for previews. Large text applies 200% only to the component stage. Shimmer fallback forces the non-AGSL renderer.</string>
     <string name="gallery_pills_help">Signature shimmer pills carry a monochrome leading sparkle or magic-pencil glyph, fine ambient halftone dots, and a clean label zone. Tonal and disabled pills stay plain, static labels. Shimmer never reacts to taps; buttons keep their 0.95 press squish and haptic.</string>
-    <string name="gallery_badges_help">Dynamic off: white disc + Coral, Gold, Mint and Iris multi-stop sparkle. Dynamic on: surfaceContainerLowest disc + primary, tertiary, secondary and onSurfaceVariant lobes. Samples at 24, 32 and 48dp.</string>
-    <string name="gallery_hero_help">Dynamic off: plum/porcelain hero card with a bright periwinkle signature pill. Dynamic on: two-stop primaryContainer to secondaryContainer hero with a passing scheme on-role; pills use direct fixed scheme roles.</string>
-    <string name="gallery_summary_help">Tonal card with an active-scheme progress bar; the mock data reads 128 GB (68% used) with 68% fill.</string>
-    <string name="gallery_categories_help">Adaptive grid: 3 to 2 to 1 columns, switching to horizontal tiles at high font scale. Disabled category cards render at 50% alpha and ignore input.</string>
+    <string name="gallery_badges_help">Scheme-derived disc and four-lobe sparkle using surfaceContainerLowest, primary, tertiary, secondary and onSurfaceVariant roles. Samples at 24, 32 and 48dp.</string>
+    <string name="gallery_hero_help">Two-stop primaryContainer to secondaryContainer hero with a passing scheme on-role; pills use direct scheme roles.</string>
+    <string formatted="false" name="gallery_summary_help">Tonal card with an active-scheme progress bar; the mock data reads 128 GB (68% used) with 68% fill.</string>
+    <string formatted="false" name="gallery_categories_help">Adaptive grid: 3 to 2 to 1 columns, switching to horizontal tiles at high font scale. Disabled category cards render at 50% alpha and ignore input.</string>
     <string name="gallery_folders_help">Adaptive grid: 2 to 1 columns at high font scale. Normal, pinned, tagged, selected and disabled states.</string>
-    <string name="gallery_bottom_nav_help">Included in the 200% stage; labels cap at 1.3x so all four destination names stay intact. Tap a destination to move the tonal active indicator.</string>
+    <string formatted="false" name="gallery_bottom_nav_help">Included in the 200% stage; labels cap at 1.3x so all four destination names stay intact. Tap a destination to move the tonal active indicator.</string>
     <string name="gallery_section_folders">Folders</string>
     <string name="gallery_section_bottom_nav">Bottom navigation</string>
     <string name="gallery_pill_auto_organize">Auto-Organize</string>
@@ -425,7 +425,7 @@
     <string name="gallery_hero_status_enabled">18 loose items in Downloads</string>
     <string name="gallery_hero_status_disabled">Nothing to organize in Downloads</string>
     <string name="gallery_summary_title">Internal Storage</string>
-    <string name="gallery_summary_value">128 GB (68% used)</string>
+    <string formatted="false" name="gallery_summary_value">128 GB (68% used)</string>
     <string name="gallery_category_downloads">Downloads</string>
     <string name="gallery_category_images">Images</string>
     <string name="gallery_category_documents">Documents</string>
@@ -445,7 +445,7 @@
     <string name="action_try_again">Try again</string>
     <string name="settings_palette">Colour palette</string>
     <string name="settings_palette_dynamic">Dynamic Material You</string>
-    <string name="settings_palette_dynamic_help">Uses your wallpaper colours on Android 12+ (falls back to Forest below that).</string>
+    <string name="settings_palette_dynamic_help">Uses your wallpaper colours on Android 12+ (falls back to the standard Material 3 Expressive palette below that).</string>
     <string name="settings_palette_forest">Forest</string>
     <string name="settings_palette_blue">Blue</string>
     <string name="settings_palette_purple">Purple</string>

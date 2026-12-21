@@ -31,6 +31,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -382,21 +383,21 @@ fun ExpressiveSearchField(
     val scheme = MaterialTheme.colorScheme
     val shape = ExpressiveShapes.pill
     val containerColor = if (focused) scheme.surfaceContainerHighest else scheme.surfaceContainerHigh
+    val textState = rememberSyncedTextFieldState(value, onValueChange)
     BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
+        state = textState,
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = ChannelerSpacing.searchBarHeight)
             .clip(shape)
             .background(containerColor)
             .padding(horizontal = ChannelerSpacing.screenPadding, vertical = 6.dp),
-        singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
         cursorBrush = SolidColor(scheme.primary),
         interactionSource = interactionSource,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        decorationBox = { innerTextField ->
+        lineLimits = TextFieldLineLimits.SingleLine,
+        decorator = { innerTextField ->
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.sm),

@@ -3,11 +3,15 @@ package com.dmonlab.channeler.ui.theme
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.expressiveLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -22,24 +26,23 @@ import com.dmonlab.channeler.data.settings.ThemeMode
 import com.dmonlab.channeler.data.settings.ThemePalette
 
 /**
- * Resolves the complete static Multicolor fallback scheme. Dynamic selection falls back
- * to the same static palette when the platform palette is unavailable.
+ * Resolves the stock Material 3 Expressive fallback scheme used when platform dynamic
+ * colour is unavailable or disabled, matching the m3e-template specification.
  */
 fun staticColorSchemeFor(
     @Suppress("UNUSED_PARAMETER") palette: ThemePalette,
     darkTheme: Boolean,
-): ColorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+): ColorScheme = if (darkTheme) darkColorScheme() else expressiveLightColorScheme()
 
 /**
- * App-wide theme. One active scheme is resolved: the locked static Multicolor palette by
- * default, or direct OS/dynamic roles when the explicit Wallpaper colours setting is on
- * and supported. One resolved signature palette drives pills, badges, glyphs, hero cards
- * and the six category slots.
+ * App-wide theme following the m3e-template specification: dynamic Material You colours
+ * on Android 12+ by default, falling back to expressiveLightColorScheme/darkColorScheme.
+ * Typography and shapes stay at the stock Material 3 Expressive defaults.
  */
 @Composable
 fun AppTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    palette: ThemePalette = ThemePalette.MULTICOLOR,
+    palette: ThemePalette = ThemePalette.DYNAMIC,
     uiScale: Float = AppSettings.DEFAULT_UI_SCALE,
     fontSizeScale: Float = AppSettings.DEFAULT_FONT_SCALE,
     animationsEnabled: Boolean = true,
@@ -88,7 +91,18 @@ fun AppTheme(
             fontScale = baseDensity.fontScale * fontSizeScale,
         )
     }
-    val systemReducedMotion = remember { !ValueAnimator.areAnimatorsEnabled() }
+    val contentResolver = context.contentResolver
+    val systemReducedMotion = remember(contentResolver) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            !ValueAnimator.areAnimatorsEnabled()
+        } else {
+            Settings.Global.getFloat(
+                contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            ) == 0f
+        }
+    }
     val animationSettings = remember(animationsEnabled, animationSpeed) {
         AnimationSettings(enabled = animationsEnabled, speed = animationSpeed)
     }
@@ -103,10 +117,9 @@ fun AppTheme(
         LocalSignaturePalette provides signaturePalette,
         LocalSystemReducedMotion provides systemReducedMotion,
     ) {
-        MaterialTheme(
+        MaterialExpressiveTheme(
             colorScheme = colorScheme,
-            typography = AppTypography,
-            shapes = AppShapes,
+            motionScheme = MotionScheme.expressive(),
             content = content,
         )
     }

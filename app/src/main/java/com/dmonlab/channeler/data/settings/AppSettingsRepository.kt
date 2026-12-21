@@ -76,7 +76,7 @@ interface AppSettingsRepository {
     // Convenience bulk helpers used by the Settings screen.
     fun resetAppearance() {
         setThemeMode(ThemeMode.SYSTEM)
-        setThemePalette(ThemePalette.MULTICOLOR)
+        setThemePalette(ThemePalette.DYNAMIC)
         setUiScale(AppSettings.DEFAULT_UI_SCALE)
         setCardLayout(CardLayout.CLASSIC)
         setFontScale(AppSettings.DEFAULT_FONT_SCALE)

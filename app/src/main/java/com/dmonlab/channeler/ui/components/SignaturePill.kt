@@ -593,9 +593,9 @@ private fun shimmerEdgeAlpha(
 private fun fourPointStarPath(cx: Float, cy: Float, radius: Float): Path =
     Path().apply {
         moveTo(cx, cy - radius)
-        quadraticBezierTo(cx, cy, cx + radius, cy)
-        quadraticBezierTo(cx, cy, cx, cy + radius)
-        quadraticBezierTo(cx, cy, cx - radius, cy)
-        quadraticBezierTo(cx, cy, cx, cy - radius)
+        quadraticTo(cx, cy, cx + radius, cy)
+        quadraticTo(cx, cy, cx, cy + radius)
+        quadraticTo(cx, cy, cx - radius, cy)
+        quadraticTo(cx, cy, cx, cy - radius)
         close()
     }

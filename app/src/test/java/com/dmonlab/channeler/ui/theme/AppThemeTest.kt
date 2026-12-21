@@ -1,27 +1,36 @@
 package com.dmonlab.channeler.ui.theme
 
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.expressiveLightColorScheme
 import com.dmonlab.channeler.data.settings.AppSettings
 import com.dmonlab.channeler.data.settings.ThemePalette
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class AppThemeTest {
 
+    private fun roles(scheme: androidx.compose.material3.ColorScheme) = listOf(
+        scheme.primary,
+        scheme.onPrimary,
+        scheme.primaryContainer,
+        scheme.onPrimaryContainer,
+        scheme.secondaryContainer,
+        scheme.background,
+        scheme.surface,
+        scheme.surfaceContainerLowest,
+        scheme.surfaceContainerHighest,
+    )
+
     @Test
-    fun staticMulticolorResolvesLockedLightAndDarkSchemes() {
+    fun templateFallbackResolvesExpressiveLightAndDarkSchemes() {
         val light = staticColorSchemeFor(ThemePalette.MULTICOLOR, darkTheme = false)
         val dark = staticColorSchemeFor(ThemePalette.MULTICOLOR, darkTheme = true)
-        assertNotEquals(light.primary, dark.primary)
-        assertNotEquals(light.background, dark.background)
+        assertEquals(roles(expressiveLightColorScheme()), roles(light))
+        assertEquals(roles(darkColorScheme()), roles(dark))
 
-        // Dynamic falls back to the complete static palette when unavailable.
-        assertEquals(light, staticColorSchemeFor(ThemePalette.DYNAMIC, false))
-        assertEquals(dark, staticColorSchemeFor(ThemePalette.DYNAMIC, true))
-
-        assertEquals(ColorTokens.primaryLight, light.primary)
-        assertEquals(ColorTokens.surfaceDark, dark.surface)
-        assertEquals(ColorTokens.accentContainer, dark.surfaceContainerHighest)
+        // Dynamic selection uses the same template fallback when unavailable.
+        assertEquals(roles(light), roles(staticColorSchemeFor(ThemePalette.DYNAMIC, false)))
+        assertEquals(roles(dark), roles(staticColorSchemeFor(ThemePalette.DYNAMIC, true)))
     }
 
     @Test

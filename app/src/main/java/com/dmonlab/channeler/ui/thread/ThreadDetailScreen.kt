@@ -37,7 +37,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -51,8 +52,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -127,6 +128,8 @@ fun ThreadDetailRoute(
     val batchDownloadState by downloadViewModel.batchState.collectAsStateWithLifecycle()
 
     val context = LocalContext.current
+
+    val resources = LocalResources.current
     val appContainer = remember(context) {
         (context.applicationContext as? ChannelerApplication)?.container
     }
@@ -223,6 +226,7 @@ fun ThreadDetailScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val motionSpecs = LocalMotionSpecs.current
     val chrome = LocalShellChromeInsets.current
     var highlightedPostId by remember { mutableStateOf<Long?>(null) }
@@ -302,7 +306,7 @@ fun ThreadDetailScreen(
         }
     }
     val archiveMessageText = uiState.archiveMessage?.let { message ->
-        context.getString(message.messageRes, *message.formatArgs.toTypedArray())
+        resources.getString(message.messageRes, *message.formatArgs.toTypedArray())
     }
     LaunchedEffect(uiState.archiveMessage) {
         if (archiveMessageText != null) {
@@ -403,7 +407,7 @@ fun ThreadDetailScreen(
             val referencedBoard = reference.boardCode
             if (referencedBoard != null && referencedBoard != currentBoardCode) {
                 snackbarHostState.showSnackbar(
-                    context.getString(
+                    resources.getString(
                         R.string.thread_cross_board_quote,
                         referencedBoard,
                         reference.postId,
@@ -415,7 +419,7 @@ fun ThreadDetailScreen(
                 val target = filteredPosts.firstOrNull { it.post.postId == reference.postId }
                 if (target == null) {
                     snackbarHostState.showSnackbar(
-                        context.getString(R.string.thread_quote_not_found, reference.postId),
+                        resources.getString(R.string.thread_quote_not_found, reference.postId),
                     )
                 } else {
                     val index = ThreadFilterResolver.listIndexForPost(
@@ -435,8 +439,8 @@ fun ThreadDetailScreen(
                             R.string.thread_collapsed_post_notice
                         }
                         val result = snackbarHostState.showSnackbar(
-                            message = context.getString(messageRes, reference.postId),
-                            actionLabel = context.getString(R.string.thread_action_scroll_to_it),
+                            message = resources.getString(messageRes, reference.postId),
+                            actionLabel = resources.getString(R.string.thread_action_scroll_to_it),
                             withDismissAction = true,
                             duration = SnackbarDuration.Long,
                         )
@@ -611,10 +615,7 @@ private fun ThreadContent(
     onOpenPending: () -> Unit = {},
     blurMediaPreviews: Boolean = false,
 ) {
-    val canPullState = rememberUpdatedState(!isRefreshing)
-    val pullEnabled = remember { { canPullState.value } }
-    val pullState = rememberPullToRefreshState(enabled = pullEnabled)
-    val loadCompletedState = rememberUpdatedState(loadCompletedVersion)
+    val pullState = rememberPullToRefreshState()
     var lastRefreshSuccessVersion by remember { mutableStateOf(refreshSuccessVersion) }
     var showRefreshSuccess by remember { mutableStateOf(false) }
     LaunchedEffect(refreshSuccessVersion) {
@@ -626,25 +627,28 @@ private fun ThreadContent(
         }
     }
 
-    LaunchedEffect(pullState.isRefreshing) {
-        if (pullState.isRefreshing) {
-            val startVersion = loadCompletedState.value
-            onRefresh()
-            snapshotFlow { loadCompletedState.value }.first { it > startVersion }
-            pullState.endRefresh()
-        }
-    }
-
     val hiddenCount = filteredPosts.count { it.isHidden }
     val collapsedCount = filteredPosts.count { it.isCollapsed }
     val chrome = LocalShellChromeInsets.current
 
     val bottomPadding = refreshContentBottomPadding(chrome.bottom) + 16.dp
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .nestedScroll(pullState.nestedScrollConnection),
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize(),
+        state = pullState,
+        enabled = !isRefreshing,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = pullState,
+                isRefreshing = isRefreshing,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = chrome.top),
+            )
+        },
     ) {
+        Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -794,12 +798,6 @@ private fun ThreadContent(
                 ThreadFooter(thread = thread)
             }
         }
-        PullToRefreshContainer(
-            state = pullState,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = chrome.top),
-        )
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -840,6 +838,7 @@ private fun ThreadContent(
                     else -> RefreshButtonState.IDLE
                 },
             )
+        }
         }
     }
 }

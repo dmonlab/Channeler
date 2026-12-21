@@ -157,7 +157,7 @@ class SharedPreferencesAppSettingsRepositoryTest {
         val settings = SharedPreferencesAppSettingsRepository(store).settings.value
 
         assertEquals(ThemeMode.SYSTEM, settings.themeMode)
-        assertEquals(ThemePalette.MULTICOLOR, settings.themePalette)
+        assertEquals(ThemePalette.DYNAMIC, settings.themePalette)
         assertEquals(CardLayout.CLASSIC, settings.cardLayout)
         assertEquals(AppSettings.MIN_UI_SCALE, settings.uiScale, 0.0001f)
         assertEquals(AppSettings.MAX_FONT_SCALE, settings.fontSizeScale, 0.0001f)
@@ -315,7 +315,7 @@ class SharedPreferencesAppSettingsRepositoryTest {
 
         val settings = repository.settings.value
         assertEquals(ThemeMode.SYSTEM, settings.themeMode)
-        assertEquals(ThemePalette.MULTICOLOR, settings.themePalette)
+        assertEquals(ThemePalette.DYNAMIC, settings.themePalette)
         assertEquals(AppSettings.DEFAULT_UI_SCALE, settings.uiScale, 0.0001f)
         assertEquals(CardLayout.CLASSIC, settings.cardLayout)
         assertEquals(AppSettings.DEFAULT_FONT_SCALE, settings.fontSizeScale, 0.0001f)

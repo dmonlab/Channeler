@@ -8,7 +8,7 @@
   <img src="fastlane/metadata/android/en-US/images/featureGraphic.png" alt="Channeler banner" width="720">
 </p>
 
-Channeler is an open-source Android 4chan client built with Kotlin, Jetpack Compose and Material 3. It is an unofficial client and is not affiliated with 4chan.
+Channeler is an open-source Android 4chan client built with Kotlin, Jetpack Compose and Material 3 Expressive. It is an unofficial client and is not affiliated with 4chan.
 
 - **Package:** `com.dmonlab.channeler`
 - **License:** GPL-3.0-or-later
@@ -16,7 +16,7 @@ Channeler is an open-source Android 4chan client built with Kotlin, Jetpack Comp
 
 ## Features
 
-- **Reading:** Calm, tactile interface with the signature Multicolor palette (default) and optional Wallpaper colors on Android 12+, light/dark/system themes, UI/font scaling and animation controls; four-tab shell (**Boards**, **Archives**, **Filters**, **Settings**); Boards and Pinned views, customizable board tags and a Home tag filter row, pinning, visibility and NSFW controls; Classic, Compact, Gallery and List card layouts with matching loading placeholders; catalog/thread search, sorting, quote links, read state and filter placeholders.
+- **Reading:** Calm, tactile interface following the Material 3 Expressive template, with dynamic Material You colours on Android 12+ (default), standard Material 3 Expressive fallback, light/dark/system themes, UI/font scaling and animation controls; four-tab shell (**Boards**, **Archives**, **Filters**, **Settings**); Boards and Pinned views, customizable board tags and a Home tag filter row, pinning, visibility and NSFW controls; Classic, Compact, Gallery and List card layouts with matching loading placeholders; catalog/thread search, sorting, quote links, read state and filter placeholders.
 - **Media:** Full-screen image, GIF, WebM and MP4 viewer with swipe navigation, pinch-to-zoom and Media3 playback; optional NSFW preview blur; single/batch downloads via MediaStore or a SAF folder with progress, cancellation and retry.
 - **Filters:** Room-backed keyword and regex rules to hide, collapse or highlight threads, posts and media; filter-aware downloads and archive display.
 - **Archive:** Room-backed offline thread snapshots, post records and linked media; WorkManager background sync with configurable intervals, Wi-Fi-only mode, limits and paused/404 states.
@@ -26,7 +26,7 @@ Channeler is an open-source Android 4chan client built with Kotlin, Jetpack Comp
 
 ## Build
 
-Requirements: JDK 17, Android SDK 36 (`minSdk 28`), Gradle wrapper 8.14.3, AGP 8.11.0, Kotlin 1.9.22 and Compose compiler 1.5.10.
+Requirements: JDK 17, Android SDK 37.1 (`minSdk 24`), Gradle wrapper 9.6.0, AGP 9.5.3, Kotlin/Compose plugin 2.2.10 and Compose BOM 2026.12.00 (Material 3 1.5.0).
 
 ```bash
 # Debug build
@@ -60,11 +60,11 @@ python3 scripts/check_fastlane_metadata.py
 
 ## Design system
 
-The UI follows the design specification and subsequent visual refinements: a calm surface canvas, a signature four-point sparkle motif and action pill, locked static Multicolor palette, explicit **Wallpaper colors** setting (off by default), adaptive browse layouts, 48dp touch targets and 200% text reflow. In static Multicolor, signature pills use bright periwinkle Solid/Hero fills with monochrome leading sparkle/magic-pencil glyphs, fine ambient halftone dots and a clean label zone; in dynamic mode they use the active `primary`/`onPrimary` roles. Tonal and disabled pills stay plain and static. The Home app-bar brand mark and launcher icon use the Channeler knot artwork recoloured with the `primary → secondary` gradient while preserving the original ribbon shading; the in-app mark follows OS wallpaper colours when dynamic mode is enabled.
+The UI follows the Material 3 Expressive template design (`MaterialExpressiveTheme` with `MotionScheme.expressive()`, stock Material 3 Expressive typography/shapes, and scheme-derived component colours): dynamic Material You colours on Android 12+ by default with the template `expressiveLightColorScheme`/`darkColorScheme` fallback, an explicit **Wallpaper colors** setting to switch to the standard palette, a calm surface canvas, a signature four-point sparkle motif and action pill, adaptive browse layouts, 48dp touch targets and 200% text reflow. Signature pills use the active scheme `primary`/`onPrimary` roles with monochrome leading sparkle/magic-pencil glyphs, fine ambient halftone dots and a clean label zone. Tonal and disabled pills stay plain and static. The Home app-bar brand mark and launcher icon use the Channeler knot artwork recoloured with the `primary → secondary` gradient while preserving the original ribbon shading; the in-app mark follows OS wallpaper colours when dynamic mode is enabled.
 
 **Card layout:** Settings → Display & motion offers Classic, Compact, Gallery and List layouts for Catalog, Archive and Watcher cards, with miniature option previews. Classic/Compact use the adaptive content grid, Gallery is a large artwork-first single column on phones (two on wide windows), and List is a single-column row with a thumbnail or board monogram beside the text. Legacy Grid/List preferences migrate to Classic/List automatically.
 
-**Board tags:** Home shows a single horizontal tag filter row with `All` plus categories; category names are not repeated in board subtitles. Static Multicolor gives each tag and matching board monogram its colorful category slot, while dynamic mode uses one uniform neutral tag/monogram style with the selected filter highlighted by `primaryContainer` and a check. The **Board tags** settings page includes the show/hide switch, tag creation/reset, wrapping tag chips and a searchable board-assignment list.
+**Board tags:** Home shows a single horizontal tag filter row with `All` plus categories; category names are not repeated in board subtitles. Tags and matching board monograms use one uniform scheme-derived neutral style with the selected filter highlighted by `primaryContainer` and a check. The **Board tags** settings page includes the show/hide switch, tag creation/reset, wrapping tag chips and a searchable board-assignment list.
 
 **Button hierarchy:** shimmer is reserved for the single primary create/save/commit action on a surface — Thread Reply, Catalog New thread, composer Post reply/Create thread and media viewer Save. The sparkle/magic-pencil signature glyph appears only on these shimmer actions; navigation shortcuts, management actions (Watcher Add thread/Check all), filters, settings, refresh/sync, retry and destructive actions use plain tonal, text or icon controls. Disabled/loading states stay plain and static. Enabled pills use an AGSL `RuntimeShader` renderer on Android 13+ with an animated Compose Canvas fallback on older APIs or shader failure. Debug builds expose a **Component gallery** under Settings → Developer for checking components at normal/200% text in light/dark and static/dynamic modes, including a **Force fallback** renderer toggle.
 

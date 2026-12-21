@@ -1,8 +1,10 @@
 package com.dmonlab.channeler
 
 import android.app.Application
+import android.os.Build
 import coil.ImageLoader
 import coil.ImageLoaderFactory
+import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import com.dmonlab.channeler.data.remote.FourChanClientFactory
 import com.dmonlab.channeler.data.work.ArchiveSyncScheduler
@@ -42,8 +44,12 @@ class ChannelerApplication : Application(), ImageLoaderFactory {
         return ImageLoader.Builder(this)
             .okHttpClient(client)
             .components {
-                // Min SDK is 28, so Android's ImageDecoder can animate GIFs and WebP.
-                add(ImageDecoderDecoder.Factory())
+                // ImageDecoder animates GIFs/WebP on API 28+; Coil's GIF decoder covers 24-27.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    add(ImageDecoderDecoder.Factory())
+                } else {
+                    add(GifDecoder.Factory())
+                }
             }
             .crossfade(true)
             .build()

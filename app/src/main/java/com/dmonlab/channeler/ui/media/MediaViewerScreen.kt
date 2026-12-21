@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -98,6 +99,7 @@ fun MediaViewerScreen(
     onMediaViewed: (ThreadMediaItem) -> Unit = {},
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val view = LocalView.current
     val activity = remember(view) { view.context.findActivity() }
     val configuration = LocalConfiguration.current
@@ -189,10 +191,10 @@ fun MediaViewerScreen(
         downloadViewModel.consumeSingleEvent(event.id)
         val message = when (event.kind) {
             SingleDownloadEventKind.SUCCESS ->
-                context.getString(R.string.media_download_saved, event.fileName)
+                resources.getString(R.string.media_download_saved, event.fileName)
 
             SingleDownloadEventKind.FAILURE ->
-                context.getString(
+                resources.getString(
                     R.string.media_download_failed,
                     event.fileName,
                     event.message.orEmpty(),
@@ -201,9 +203,9 @@ fun MediaViewerScreen(
             SingleDownloadEventKind.SKIPPED -> {
                 val reason = event.message
                 if (reason.isNullOrBlank()) {
-                    context.getString(R.string.media_download_skipped, event.fileName)
+                    resources.getString(R.string.media_download_skipped, event.fileName)
                 } else {
-                    context.getString(
+                    resources.getString(
                         R.string.media_download_skipped_reason,
                         event.fileName,
                         reason,
@@ -230,7 +232,7 @@ fun MediaViewerScreen(
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
-                beyondBoundsPageCount = 1,
+                beyondViewportPageCount = 1,
             ) { page ->
                 val item = items[page]
                 val isActive = currentPage == page

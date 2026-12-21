@@ -34,6 +34,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -124,6 +125,7 @@ fun ArchivedThreadScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val motionSpecs = LocalMotionSpecs.current
     val chrome = LocalShellChromeInsets.current
     var highlightedPostId by remember { mutableStateOf<Long?>(null) }
@@ -216,7 +218,7 @@ fun ArchivedThreadScreen(
             val referencedBoard = reference.boardCode
             if (referencedBoard != null && referencedBoard != currentBoardCode) {
                 snackbarHostState.showSnackbar(
-                    context.getString(
+                    resources.getString(
                         R.string.thread_cross_board_quote,
                         referencedBoard,
                         reference.postId,
@@ -228,7 +230,7 @@ fun ArchivedThreadScreen(
                 val target = filteredPosts.firstOrNull { it.post.postId == reference.postId }
                 if (target == null) {
                     snackbarHostState.showSnackbar(
-                        context.getString(R.string.thread_quote_not_found, reference.postId),
+                        resources.getString(R.string.thread_quote_not_found, reference.postId),
                     )
                 } else {
                     val index = ThreadFilterResolver.listIndexForPost(
@@ -248,8 +250,8 @@ fun ArchivedThreadScreen(
                             R.string.thread_collapsed_post_notice
                         }
                         val result = snackbarHostState.showSnackbar(
-                            message = context.getString(messageRes, reference.postId),
-                            actionLabel = context.getString(R.string.thread_action_scroll_to_it),
+                            message = resources.getString(messageRes, reference.postId),
+                            actionLabel = resources.getString(R.string.thread_action_scroll_to_it),
                             withDismissAction = true,
                             duration = SnackbarDuration.Long,
                         )

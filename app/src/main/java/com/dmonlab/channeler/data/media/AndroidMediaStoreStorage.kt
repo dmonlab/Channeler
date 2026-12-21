@@ -29,9 +29,9 @@ import java.io.InputStream
  *   subfolder `4Chan`) with `IS_PENDING` set while the bytes stream in. That avoids
  *   legacy `WRITE_EXTERNAL_STORAGE` permissions entirely and keeps partially written
  *   files hidden from gallery apps.
- * - On API 28 (the app's minSdk) MediaStore inserts into shared collections still
- *   require a runtime permission, so the file is written to the app-specific external
- *   directory instead, which needs none.
+ * - On API 28 and older MediaStore inserts into shared collections still require a
+ *   runtime permission, so the file is written to the app-specific external directory
+ *   instead, which needs none.
  */
 class AndroidMediaStoreStorage(
     private val context: Context,

@@ -1,7 +1,7 @@
 package com.dmonlab.channeler.ui.components
 
-import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -9,22 +9,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import com.dmonlab.channeler.data.comment.CommentSpanKind
 import com.dmonlab.channeler.data.comment.ParsedComment
 import com.dmonlab.channeler.data.comment.QuoteReference
-
-private const val QUOTE_TAG = "quote"
-private const val LINK_TAG = "link"
-private const val SPOILER_TAG = "spoiler"
 
 /**
  * Renders a [ParsedComment] as safe Compose text with greentext, quote links and
@@ -43,12 +42,10 @@ fun CommentText(
 
     val uriHandler = LocalUriHandler.current
     val colorScheme = MaterialTheme.colorScheme
-    val isDarkTheme = colorScheme.onSurface.luminance() > 0.5f
     val quoteColor = colorScheme.primary
     val quoteBackground = colorScheme.secondaryContainer
     val linkColor = colorScheme.tertiary
-    // High-contrast greentext tuned for the active light/dark surface.
-    val greentextColor = if (isDarkTheme) Color(0xFFA6D96A) else Color(0xFF3F6A12)
+    val greentextColor = colorScheme.secondary
     val deadLinkColor = colorScheme.onSurfaceVariant
     val baseColor = colorScheme.onSurface
     var revealedSpoilers by remember(comment) { mutableStateOf(emptySet<String>()) }
@@ -99,7 +96,7 @@ fun CommentText(
                     if (span.isUnderline) decoration = TextDecoration.Underline
 
                     val spanBackground = when {
-                        span.isSpoiler && !spoilerRevealed -> Color.Black
+                        span.isSpoiler && !spoilerRevealed -> colorScheme.onSurface
                         span.kind == CommentSpanKind.QUOTE_LINK -> quoteBackground
                         else -> Color.Unspecified
                     }
@@ -115,10 +112,19 @@ fun CommentText(
                         CommentSpanKind.QUOTE_LINK, CommentSpanKind.DEAD_LINK -> {
                             val quote = span.quote
                             if (quote != null) {
-                                val value = "${quote.boardCode.orEmpty()}|${quote.postId}"
-                                pushStringAnnotation(QUOTE_TAG, value)
-                                withStyle(spanStyle) { append(span.text) }
-                                pop()
+                                val link = LinkAnnotation.Clickable(
+                                    tag = "quote:${quote.boardCode.orEmpty()}|${quote.postId}",
+                                    styles = TextLinkStyles(style = spanStyle),
+                                    linkInteractionListener = LinkInteractionListener {
+                                        onQuoteClick(
+                                            QuoteReference(
+                                                postId = quote.postId,
+                                                boardCode = quote.boardCode,
+                                            ),
+                                        )
+                                    },
+                                )
+                                withLink(link) { append(span.text) }
                             } else {
                                 withStyle(spanStyle) { append(span.text) }
                             }
@@ -127,9 +133,14 @@ fun CommentText(
                         CommentSpanKind.LINK -> {
                             val url = span.url
                             if (url != null) {
-                                pushStringAnnotation(LINK_TAG, url)
-                                withStyle(spanStyle) { append(span.text) }
-                                pop()
+                                val link = LinkAnnotation.Url(
+                                    url = url,
+                                    styles = TextLinkStyles(style = spanStyle),
+                                    linkInteractionListener = LinkInteractionListener {
+                                        uriHandler.openUri(url)
+                                    },
+                                )
+                                withLink(link) { append(span.text) }
                             } else {
                                 withStyle(spanStyle) { append(span.text) }
                             }
@@ -137,9 +148,18 @@ fun CommentText(
 
                         else -> {
                             if (span.isSpoiler) {
-                                pushStringAnnotation(SPOILER_TAG, spoilerId)
-                                withStyle(spanStyle) { append(span.text) }
-                                pop()
+                                val link = LinkAnnotation.Clickable(
+                                    tag = spoilerId,
+                                    styles = TextLinkStyles(style = spanStyle),
+                                    linkInteractionListener = LinkInteractionListener {
+                                        revealedSpoilers = if (spoilerId in revealedSpoilers) {
+                                            revealedSpoilers - spoilerId
+                                        } else {
+                                            revealedSpoilers + spoilerId
+                                        }
+                                    },
+                                )
+                                withLink(link) { append(span.text) }
                             } else {
                                 withStyle(spanStyle) { append(span.text) }
                             }
@@ -150,43 +170,9 @@ fun CommentText(
         }
     }
 
-    ClickableText(
+    Text(
         text = annotatedText,
         modifier = modifier,
         style = style,
-        onClick = { offset ->
-            val quoteAnnotation = annotatedText
-                .getStringAnnotations(QUOTE_TAG, offset, offset)
-                .firstOrNull()
-            if (quoteAnnotation != null) {
-                val parts = quoteAnnotation.item.split("|")
-                val board = parts.getOrNull(0)?.takeIf { it.isNotEmpty() }
-                val postId = parts.getOrNull(1)?.toLongOrNull()
-                if (postId != null) {
-                    onQuoteClick(QuoteReference(postId = postId, boardCode = board))
-                }
-                return@ClickableText
-            }
-
-            val linkAnnotation = annotatedText
-                .getStringAnnotations(LINK_TAG, offset, offset)
-                .firstOrNull()
-            if (linkAnnotation != null) {
-                uriHandler.openUri(linkAnnotation.item)
-                return@ClickableText
-            }
-
-            val spoilerAnnotation = annotatedText
-                .getStringAnnotations(SPOILER_TAG, offset, offset)
-                .firstOrNull()
-            if (spoilerAnnotation != null) {
-                val id = spoilerAnnotation.item
-                revealedSpoilers = if (id in revealedSpoilers) {
-                    revealedSpoilers - id
-                } else {
-                    revealedSpoilers + id
-                }
-            }
-        },
     )
 }

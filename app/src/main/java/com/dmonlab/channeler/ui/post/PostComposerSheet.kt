@@ -33,7 +33,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -81,7 +82,10 @@ fun PostComposerSheet(
     onSubmitted: (PostSubmitted) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
     val motion = LocalMotionSpecs.current
     val currentOnSubmitted = rememberUpdatedState(onSubmitted)
     val focusManager = LocalFocusManager.current
@@ -102,7 +106,7 @@ fun PostComposerSheet(
         modifier = modifier,
         sheetState = sheetState,
         shape = ExpressiveShapes.sheet,
-        windowInsets = WindowInsets.safeDrawing,
+        contentWindowInsets = { WindowInsets.safeDrawing },
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(

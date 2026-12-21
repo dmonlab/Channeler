@@ -101,7 +101,7 @@ fun CaptchaStatusPill(
                     )
 
                     session.isWaiting -> CircularProgressIndicator(
-                        progress = progress,
+                        progress = { progress },
                         modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp,
                         color = content,

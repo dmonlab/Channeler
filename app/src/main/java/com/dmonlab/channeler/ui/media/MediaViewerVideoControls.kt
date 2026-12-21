@@ -14,11 +14,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -211,16 +213,21 @@ internal fun MediaVideoControlsOverlay(
                         )
                     }
                 }
+                val sliderValue = displayedPosition.coerceIn(
+                    0L,
+                    durationMs.coerceAtLeast(0L),
+                ).toFloat()
+                val sliderRange = 0f..durationMs.coerceAtLeast(1L).toFloat()
+                val sliderState = remember(sliderRange) {
+                    SliderState(value = sliderValue, steps = 0, trackRange = sliderRange)
+                }
+                sliderState.value = sliderValue
                 Slider(
-                    value = displayedPosition.coerceIn(
-                        0L,
-                        durationMs.coerceAtLeast(0L),
-                    ).toFloat(),
+                    state = sliderState,
                     onValueChange = { value ->
                         state.onScrubValueChange(value.toLong())
                     },
                     onValueChangeFinished = { state.onScrubFinished() },
-                    valueRange = 0f..durationMs.coerceAtLeast(1L).toFloat(),
                     enabled = durationMs > 0L,
                     colors = SliderDefaults.colors(
                         thumbColor = scheme.primary,

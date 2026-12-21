@@ -9,12 +9,12 @@ enum class ThemeMode {
     DARK,
 }
 
-/** Colour mode: the complete static Multicolor palette, or OS wallpaper colours. */
+/** Colour mode: dynamic wallpaper colours (default) or the standard M3E palette. */
 enum class ThemePalette {
-    /** Complete static Multicolor palette (default, dynamic off). */
+    /** Standard Material 3 Expressive light/dark scheme (no wallpaper colours). */
     MULTICOLOR,
 
-    /** Direct OS/wallpaper color roles on Android 12+ (Wallpaper colors, off by default). */
+    /** Direct OS/wallpaper color roles on Android 12+ (default; template fallback below 12). */
     DYNAMIC,
 }
 
@@ -76,7 +76,7 @@ enum class CardLayout {
  */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val themePalette: ThemePalette = ThemePalette.MULTICOLOR,
+    val themePalette: ThemePalette = ThemePalette.DYNAMIC,
     val uiScale: Float = DEFAULT_UI_SCALE,
     val cardLayout: CardLayout = CardLayout.CLASSIC,
     val fontSizeScale: Float = DEFAULT_FONT_SCALE,

@@ -39,7 +39,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -47,13 +48,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -114,6 +113,7 @@ fun CatalogRoute(
     var composerOpen by remember { mutableStateOf(false) }
     val composerState by composerViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val appContainer = remember(context) {
         (context.applicationContext as? ChannelerApplication)?.container
     }
@@ -249,8 +249,9 @@ fun CatalogScreen(
         }
     }
     val context = LocalContext.current
+    val resources = LocalResources.current
     val actionMessageText = uiState.actionMessage?.let { message ->
-        context.getString(message.messageRes, *message.formatArgs.toTypedArray())
+        resources.getString(message.messageRes, *message.formatArgs.toTypedArray())
     }
     LaunchedEffect(uiState.actionMessage) {
         if (actionMessageText != null) {
@@ -567,12 +568,8 @@ private fun CatalogGrid(
     modifier: Modifier = Modifier,
 ) {
     val chrome = LocalShellChromeInsets.current
-    val canPullState = rememberUpdatedState(
-        uiState.hasContent && !uiState.isRefreshing && !uiState.isLoading,
-    )
-    val pullEnabled = remember { { canPullState.value } }
-    val pullState = rememberPullToRefreshState(enabled = pullEnabled)
-    val loadCompletedState = rememberUpdatedState(uiState.loadCompletedVersion)
+    val pullEnabled = uiState.hasContent && !uiState.isRefreshing && !uiState.isLoading
+    val pullState = rememberPullToRefreshState()
     val settings = LocalAppSettings.current
     val cardLayout = settings.cardLayout
     val blurPreviews = settings.blurNsfwMediaPreviews && uiState.isNsfwBoard
@@ -586,20 +583,25 @@ private fun CatalogGrid(
         bottom = bottomPadding,
     )
 
-    LaunchedEffect(pullState.isRefreshing) {
-        if (pullState.isRefreshing) {
-            val startVersion = loadCompletedState.value
-            onRefresh()
-            snapshotFlow { loadCompletedState.value }.first { it > startVersion }
-            pullState.endRefresh()
-        }
-    }
-
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .nestedScroll(pullState.nestedScrollConnection),
+    PullToRefreshBox(
+        isRefreshing = uiState.isRefreshing,
+        onRefresh = onRefresh,
+        modifier = modifier.fillMaxSize(),
+        state = pullState,
+        enabled = pullEnabled,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = pullState,
+                isRefreshing = uiState.isRefreshing,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = chrome.top),
+            )
+        },
     ) {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize(),
+        ) {
         val gridColumns = AdaptiveLayout.cardColumns(
             cardLayout,
             density.fontScale,
@@ -654,11 +656,6 @@ private fun CatalogGrid(
                 )
             }
         }
-        PullToRefreshContainer(
-            state = pullState,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = chrome.top),
-        )
+        }
     }
 }
