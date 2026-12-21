@@ -72,27 +72,19 @@ class SignatureShimmerShaderTest {
     }
 
     @Test
-    fun signaturePillWiresShaderWithAnimatedFallbackAndForceToggle() {
+    fun signaturePillUsesStockMaterialExpressiveButtons() {
         val roots = listOf(
             File("src/main/java/com/dmonlab/channeler/ui/components"),
             File("app/src/main/java/com/dmonlab/channeler/ui/components"),
         )
         val root = roots.firstOrNull { it.isDirectory } ?: error("components source root not found")
         val pill = File(root, "SignaturePill.kt").readText()
-        assertTrue(pill.contains("drawWithAgslIfAvailable"))
-        assertTrue(pill.contains("if (!shaderDrew)"))
-        assertTrue(pill.contains("drawPillFillAndShimmer"))
-        assertTrue(pill.contains("LocalForceFallbackRenderer.current"))
-        assertTrue(pill.contains("Build.VERSION_CODES.TIRAMISU"))
-        assertTrue(pill.contains("fillLayers = 14"))
-        // Fallback mirrors the shader's bell-curve bubbles and full star fade.
-        assertTrue(pill.contains("BUBBLE_COUNT"))
-        assertTrue(pill.contains("BUBBLE_STRETCH"))
-        assertTrue(pill.contains("BUBBLE_ENERGY_LOW"))
-        assertTrue(pill.contains("STAR_VISIBILITY_FADE"))
-        assertTrue(pill.contains("kotlin.math.exp(-r2)"))
-        assertTrue(pill.contains("smoothstep("))
-        // The fallback remains animated (shimmer clock driven by withFrameNanos).
-        assertTrue(pill.contains("withFrameNanos"))
+        assertTrue(pill.contains("ExperimentalMaterial3ExpressiveApi"))
+        assertTrue(pill.contains("Button("))
+        assertTrue(pill.contains("FilledTonalButton("))
+        assertTrue(pill.contains("ButtonDefaults.shapes()"))
+        assertTrue(pill.contains("MonochromeSparkleGlyph"))
+        assertFalse(pill.contains("Canvas("))
+        assertFalse(pill.contains("drawWithAgslIfAvailable"))
     }
 }

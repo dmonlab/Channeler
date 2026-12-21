@@ -19,14 +19,10 @@ object ExpressiveMotionTokens {
 }
 
 /**
- * Centralised Material 3 Expressive spring motion.
- *
- * Spatial surfaces (chips, toggles, selection pills, buttons) use snappy springs, larger
- * overlays (sheets, dialogs, the media viewer) use emphasized springs, and color/elevation
- * shifts use smooth non-bouncy springs. Stiffness scales with the square of the user's
- * animation speed multiplier (spring period ∝ 1/√stiffness), and turning animation effects
- * off resolves every transition with [snap] so state changes happen immediately without
- * leaving half-animated states behind.
+ * Material 3 Expressive motion specs mirroring the stock MotionScheme.expressive() spring
+ * tokens (fast/default spatial and fast/default effects). Stiffness scales with the
+ * square of the user's animation speed multiplier, and disabling animation effects
+ * resolves every transition to [snap].
  */
 @Immutable
 data class MotionSpecs(
@@ -44,83 +40,83 @@ data class MotionSpecs(
 
     private val speedSquared: Float = resolvedSpeed * resolvedSpeed
 
-    /** Quick lightly bouncy press spring: scale 0.95 on press/release. */
+    /** M3E fast spatial press spring (scale 0.95 on press/release). */
     fun <T> press(): FiniteAnimationSpec<T> =
         if (!enabled) {
             snap()
         } else {
             spring(
-                dampingRatio = 0.75f,
-                stiffness = 300f * speedSquared,
+                dampingRatio = 0.6f,
+                stiffness = 800f * speedSquared,
             )
         }
 
-    /** Medium-bouncy reveal spring for sheets, cards and overlays. */
+    /** M3E default spatial reveal spring for sheets, cards and overlays. */
     fun <T> expressiveReveal(): FiniteAnimationSpec<T> =
         if (!enabled) {
             snap()
         } else {
             spring(
-                dampingRatio = 0.55f,
-                stiffness = 260f * speedSquared,
+                dampingRatio = 0.8f,
+                stiffness = 380f * speedSquared,
             )
         }
 
-    /** Non-bouncy standard state/progress/colour change spring. */
+    /** M3E default effects spring for progress/colour changes. */
     fun <T> standard(): FiniteAnimationSpec<T> =
         if (!enabled) {
             snap()
         } else {
             spring(
                 dampingRatio = 1f,
-                stiffness = 420f * speedSquared,
+                stiffness = 1600f * speedSquared,
             )
         }
 
     /** Quick 180ms fade for small content swaps. */
     fun <T> quickFade(): FiniteAnimationSpec<T> = fade(180)
 
-    /** Snappy spatial spring for chips, toggles, buttons and selection indicators. */
+    /** M3E fast spatial spring for chips, toggles, buttons and selection indicators. */
     fun <T> snappy(): FiniteAnimationSpec<T> =
         if (!enabled) {
             snap()
         } else {
             spring(
-                dampingRatio = 0.72f,
-                stiffness = 1400f * speedSquared,
+                dampingRatio = 0.6f,
+                stiffness = 800f * speedSquared,
             )
         }
 
-    /** Emphasized spring for sheets, dialogs, overlays and navigation transitions. */
+    /** M3E default spatial spring for sheets, dialogs and overlays. */
     fun <T> emphasized(): FiniteAnimationSpec<T> =
         if (!enabled) {
             snap()
         } else {
             spring(
-                dampingRatio = 0.82f,
+                dampingRatio = 0.8f,
                 stiffness = 380f * speedSquared,
             )
         }
 
-    /** Smooth non-bouncy spring for color, elevation and alpha shifts. */
+    /** M3E default effects spring for color, elevation and alpha shifts. */
     fun <T> smooth(): FiniteAnimationSpec<T> =
         if (!enabled) {
             snap()
         } else {
             spring(
                 dampingRatio = 1f,
-                stiffness = 620f * speedSquared,
+                stiffness = 1600f * speedSquared,
             )
         }
 
-    /** Fast spring for small icon/tint state changes. */
+    /** M3E fast effects spring for small icon/tint state changes. */
     fun <T> quick(): FiniteAnimationSpec<T> =
         if (!enabled) {
             snap()
         } else {
             spring(
-                dampingRatio = 0.68f,
-                stiffness = 1900f * speedSquared,
+                dampingRatio = 1f,
+                stiffness = 3800f * speedSquared,
             )
         }
 

@@ -17,7 +17,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,35 +52,14 @@ fun <T> ExpressiveSortPill(
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val motion = LocalMotionSpecs.current
     val scheme = MaterialTheme.colorScheme
-    val containerColor by animateColorAsState(
-        targetValue = if (expanded) scheme.primaryContainer else scheme.surfaceContainerHigh,
-        animationSpec = motion.smooth(),
-        label = "sortPillContainer",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (expanded) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-        animationSpec = motion.smooth(),
-        label = "sortPillContent",
-    )
-    val borderColor by animateColorAsState(
-        targetValue = if (expanded) scheme.primary else scheme.outlineVariant,
-        animationSpec = motion.smooth(),
-        label = "sortPillBorder",
-    )
-
     Box(modifier = modifier) {
-        Surface(
+        FilledTonalButton(
             onClick = { expanded = true },
             shape = ExpressiveShapes.pill,
-            color = containerColor,
-            contentColor = contentColor,
-            border = null,
-            tonalElevation = 0.dp,
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {

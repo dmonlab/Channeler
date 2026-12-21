@@ -14,8 +14,8 @@ class MotionSpecsTest {
         val normal = MotionSpecs(enabled = true, speed = 1f).snappy<Float>()
         assertTrue(normal is SpringSpec<*>)
         val normalSpring = normal as SpringSpec<Float>
-        assertEquals(0.72f, normalSpring.dampingRatio, 0.0001f)
-        assertEquals(1400f, normalSpring.stiffness, 0.01f)
+        assertEquals(0.6f, normalSpring.dampingRatio, 0.0001f)
+        assertEquals(800f, normalSpring.stiffness, 0.01f)
 
         val fast = MotionSpecs(enabled = true, speed = 2f).snappy<Float>() as SpringSpec<Float>
         assertEquals(normalSpring.dampingRatio, fast.dampingRatio, 0.0001f)
@@ -32,9 +32,9 @@ class MotionSpecsTest {
         val smooth = specs.smooth<Float>() as SpringSpec<Float>
         val quick = specs.quick<Float>() as SpringSpec<Float>
 
-        assertEquals(0.82f, emphasized.dampingRatio, 0.0001f)
+        assertEquals(0.8f, emphasized.dampingRatio, 0.0001f)
         assertEquals(1f, smooth.dampingRatio, 0.0001f)
-        assertEquals(0.68f, quick.dampingRatio, 0.0001f)
+        assertEquals(1f, quick.dampingRatio, 0.0001f)
         assertNotEquals(emphasized.stiffness, smooth.stiffness)
         assertNotEquals(smooth.stiffness, quick.stiffness)
         // Emphasized overlays are slower than snappy spatial controls.

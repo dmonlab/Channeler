@@ -377,7 +377,7 @@
     <string name="settings_about_offline">An open-source 4chan client. Archived threads work offline; there is no analytics, tracking or remote font fetching.</string>
     <string name="settings_about_license">Licensed under GPL-3.0-or-later.</string>
     <string name="gallery_title">Component gallery</string>
-    <string formatted="false" name="gallery_help">Preview design tokens, components and 200% text reflow. Debug builds only.</string>
+    <string formatted="false" name="gallery_help">Preview Material 3 Expressive components and 200% text reflow. Debug builds only.</string>
     <string name="gallery_open">Open</string>
     <string name="gallery_dynamic_off">Dynamic off</string>
     <string name="gallery_dynamic_on">Dynamic on</string>
@@ -401,14 +401,14 @@
     <string name="gallery_section_categories">Category grid</string>
     <string name="gallery_section_chips">Chips</string>
     <string name="gallery_section_rows">Rows &amp; panels</string>
-    <string formatted="false" name="gallery_controls_note">Top-bar chips stay at normal scale. Dynamic color is on by default for previews. Large text applies 200% only to the component stage. Shimmer fallback forces the non-AGSL renderer.</string>
-    <string name="gallery_pills_help">Signature shimmer pills carry a monochrome leading sparkle or magic-pencil glyph, fine ambient halftone dots, and a clean label zone. Tonal and disabled pills stay plain, static labels. Shimmer never reacts to taps; buttons keep their 0.95 press squish and haptic.</string>
+    <string formatted="false" name="gallery_controls_note">Top-bar chips stay at normal scale. Dynamic color is on by default for previews. Large text applies 200% only to the component stage.</string>
+    <string name="gallery_pills_help">Primary and secondary action pills use stock Material 3 Expressive Button and FilledTonalButton with shape-morphing ButtonShapes and an optional monochrome leading sparkle or magic-pencil glyph.</string>
     <string name="gallery_badges_help">Scheme-derived disc and four-lobe sparkle using surfaceContainerLowest, primary, tertiary, secondary and onSurfaceVariant roles. Samples at 24, 32 and 48dp.</string>
-    <string name="gallery_hero_help">Two-stop primaryContainer to secondaryContainer hero with a passing scheme on-role; pills use direct scheme roles.</string>
-    <string formatted="false" name="gallery_summary_help">Tonal card with an active-scheme progress bar; the mock data reads 128 GB (68% used) with 68% fill.</string>
+    <string name="gallery_hero_help">Tonal primaryContainer hero surface using stock Material 3 Card with scheme on-role content.</string>
+    <string formatted="false" name="gallery_summary_help">Tonal card with the stock Material 3 linear progress indicator; the mock data reads 128 GB (68% used) with 68% fill.</string>
     <string formatted="false" name="gallery_categories_help">Adaptive grid: 3 to 2 to 1 columns, switching to horizontal tiles at high font scale. Disabled category cards render at 50% alpha and ignore input.</string>
     <string name="gallery_folders_help">Adaptive grid: 2 to 1 columns at high font scale. Normal, pinned, tagged, selected and disabled states.</string>
-    <string formatted="false" name="gallery_bottom_nav_help">Included in the 200% stage; labels cap at 1.3x so all four destination names stay intact. Tap a destination to move the tonal active indicator.</string>
+    <string formatted="false" name="gallery_bottom_nav_help">Included in the 200% stage and rendered with the stock Material 3 Expressive ShortNavigationBar; tap a destination to move the active indicator.</string>
     <string name="gallery_section_folders">Folders</string>
     <string name="gallery_section_bottom_nav">Bottom navigation</string>
     <string name="gallery_pill_auto_organize">Auto-Organize</string>

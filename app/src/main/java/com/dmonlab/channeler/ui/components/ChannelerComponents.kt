@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -51,7 +50,18 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.ShortNavigationBarDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -122,7 +132,7 @@ internal fun rememberSyncedTextFieldState(
     return state
 }
 
-/** Pill search bar: 56dp visual minimum, tonal fill, subtle leading icon, 16dp padding. */
+/** Stock Material 3 tonal search bar: 56dp visual minimum, pill shape, leading icon. */
 @Composable
 fun SearchPillBar(
     value: String,
@@ -132,55 +142,40 @@ fun SearchPillBar(
     trailingIcon: @Composable (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val interactionSource = remember { MutableInteractionSource() }
-    val focused by interactionSource.collectIsFocusedAsState()
-    val shape = ExpressiveShapes.pill
-    val container = if (focused) scheme.surfaceContainerHighest else scheme.surfaceContainerHigh
-    val content = scheme.onSurface
     val textState = rememberSyncedTextFieldState(value, onValueChange)
-    BasicTextField(
+    TextField(
         state = textState,
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = ChannelerSpacing.searchBarHeight)
-            .clip(shape)
-            .background(container)
-            .padding(horizontal = ChannelerSpacing.screenPadding, vertical = 6.dp),
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = content),
-        cursorBrush = SolidColor(scheme.primary),
-        interactionSource = interactionSource,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        lineLimits = TextFieldLineLimits.SingleLine,
-        decorator = { innerTextField ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.sm),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Search,
-                    contentDescription = null,
-                    tint = scheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
-                )
-                Box(modifier = Modifier.weight(1f)) {
-                    if (value.isEmpty()) {
-                        Text(
-                            text = placeholder,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = scheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    innerTextField()
-                }
-                trailingIcon?.invoke()
-            }
+        modifier = modifier.fillMaxWidth(),
+        placeholder = {
+            Text(
+                text = placeholder,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         },
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Filled.Search,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
+        },
+        trailingIcon = trailingIcon,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        shape = ExpressiveShapes.pill,
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = scheme.surfaceContainerHighest,
+            unfocusedContainerColor = scheme.surfaceContainerHigh,
+            disabledContainerColor = scheme.surfaceContainer,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            disabledIndicatorColor = Color.Transparent,
+            errorIndicatorColor = Color.Transparent,
+        ),
     )
 }
 
-/** Hero/banner card: static gradient with live status line and wrapping signature pills. */
+/** Hero/banner card built on the stock Material 3 tonal Card surface. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HeroCard(
@@ -190,54 +185,59 @@ fun HeroCard(
     eyebrow: String? = null,
     actions: (@Composable () -> Unit)? = null,
 ) {
-    val palette = LocalSignaturePalette.current
-    val shape = ExpressiveShapes.hero
-    Column(
+    val scheme = MaterialTheme.colorScheme
+    Card(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = ChannelerSpacing.heroMinHeight)
-            .clip(shape)
-            .background(Brush.linearGradient(colors = palette.heroStops))
-            .padding(ChannelerSpacing.xl),
-        verticalArrangement = Arrangement.spacedBy(ChannelerSpacing.sm),
+            .heightIn(min = ChannelerSpacing.heroMinHeight),
+        shape = ExpressiveShapes.hero,
+        colors = CardDefaults.cardColors(
+            containerColor = scheme.primaryContainer,
+            contentColor = scheme.onPrimaryContainer,
+        ),
     ) {
-        if (!eyebrow.isNullOrBlank()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                SparkleGlyph(size = 16.dp)
+        Column(
+            modifier = Modifier.padding(ChannelerSpacing.xl),
+            verticalArrangement = Arrangement.spacedBy(ChannelerSpacing.sm),
+        ) {
+            if (!eyebrow.isNullOrBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    SparkleGlyph(size = 16.dp)
+                    Text(
+                        text = eyebrow,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.onPrimaryContainer,
+                    )
+                }
+            }
+            Text(
+                text = statusLine,
+                style = MaterialTheme.typography.titleLarge,
+                color = scheme.onPrimaryContainer,
+            )
+            if (!supportingText.isNullOrBlank()) {
                 Text(
-                    text = eyebrow,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.heroContent,
+                    text = supportingText,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onPrimaryContainer.copy(alpha = 0.86f),
                 )
             }
-        }
-        Text(
-            text = statusLine,
-            style = MaterialTheme.typography.titleLarge,
-            color = palette.heroContent,
-        )
-        if (!supportingText.isNullOrBlank()) {
-            Text(
-                text = supportingText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.heroContent.copy(alpha = 0.86f),
-            )
-        }
-        if (actions != null) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs),
-                verticalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs),
-            ) {
-                actions()
+            if (actions != null) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs),
+                ) {
+                    actions()
+                }
             }
         }
     }
 }
 
-/** Gradient progress bar: primary -> tertiary on surfaceContainerHighest, rounded caps. */
+/** Stock Material 3 linear progress indicator. */
 @Composable
 fun ChannelerProgressBar(
     progress: Float,
@@ -245,37 +245,17 @@ fun ChannelerProgressBar(
     height: Dp = 8.dp,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val motion = LocalMotionSpecs.current
     val clamped = if (progress.isNaN()) 0f else progress.coerceIn(0f, 1f)
-    val animated by animateFloatAsState(
-        targetValue = clamped,
-        animationSpec = motion.standard(),
-        label = "channelerProgressFraction",
-    )
-    androidx.compose.foundation.Canvas(
+    LinearProgressIndicator(
+        progress = { clamped },
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
-            .semantics { contentDescription = "${(clamped * 100).toInt()}%" },
-    ) {
-        val radius = CornerRadius(size.height / 2f, size.height / 2f)
-        drawRoundRect(
-            color = scheme.surfaceContainerHighest,
-            cornerRadius = radius,
-        )
-        if (animated > 0f) {
-            val fillWidth = size.width * animated
-            drawRoundRect(
-                brush = Brush.horizontalGradient(
-                    colors = listOf(scheme.primary, scheme.tertiary),
-                    startX = 0f,
-                    endX = size.width.coerceAtLeast(1f),
-                ),
-                size = Size(fillWidth, size.height),
-                cornerRadius = radius,
-            )
-        }
-    }
+            .height(height),
+        color = scheme.primary,
+        trackColor = scheme.surfaceContainerHighest,
+        gapSize = 0.dp,
+        drawStopIndicator = {},
+    )
 }
 
 /** Summary/metric card: 76dp minimum, wrapping title/value, real progress fraction. */
@@ -667,7 +647,8 @@ fun ChannelerListRow(
     }
 }
 
-/** Filter chip: 32dp visual pill inside a 48dp touch target. */
+/** Stock Material 3 Expressive filter chip with corner-morphing shapes. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ChannelerFilterChip(
     selected: Boolean,
@@ -676,124 +657,60 @@ fun ChannelerFilterChip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val container = if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh
-    val content = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant
-    val interactionSource = remember { MutableInteractionSource() }
-    Box(
-        modifier = modifier
-            .heightIn(min = ChannelerSpacing.minTouchTarget)
-            .semantics {
-                role = Role.Checkbox
-                this.selected = selected
-                contentDescription = label
-            }
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled,
-                role = Role.Checkbox,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            modifier = Modifier
-                .heightIn(min = ChannelerSpacing.chipVisualHeight)
-                .clip(ExpressiveShapes.pill)
-                .background(if (enabled) container else scheme.surfaceVariant)
-                .indication(interactionSource, LocalIndication.current)
-                .padding(horizontal = ChannelerSpacing.sm, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (selected) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(text = label, maxLines = 1, softWrap = false) },
+        shapes = FilterChipDefaults.shapes(),
+        modifier = modifier,
+        enabled = enabled,
+        leadingIcon = if (selected) {
+            {
                 Icon(
                     imageVector = Icons.Filled.Check,
                     contentDescription = null,
-                    tint = if (enabled) content else scheme.onSurface.copy(alpha = 0.38f),
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (enabled) content else scheme.onSurface.copy(alpha = 0.38f),
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
-    }
+        } else {
+            null
+        },
+    )
 }
 
-/**
- * Category tag chip: one uniform scheme-derived neutral style, with the selected filter
- * highlighted by primaryContainer and a check.
- */
+/** Category tag chip using the stock Material 3 Expressive filter chip. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CategoryTagChip(
     selected: Boolean,
     onClick: () -> Unit,
     label: String,
-    slot: CategorySlot,
+    @Suppress("UNUSED_PARAMETER") slot: CategorySlot,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val palette = LocalSignaturePalette.current
-    val category = palette.category(slot)
-    val dynamicSelected = palette.dynamic && selected
-    val container = if (dynamicSelected) scheme.primaryContainer else category.container
-    val content = if (dynamicSelected) scheme.onPrimaryContainer else category.onContainer
-    val interactionSource = remember { MutableInteractionSource() }
-    Box(
-        modifier = modifier
-            .heightIn(min = ChannelerSpacing.minTouchTarget)
-            .semantics {
-                role = Role.Checkbox
-                this.selected = selected
-                contentDescription = label
-            }
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled,
-                role = Role.Checkbox,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            modifier = Modifier
-                .heightIn(min = ChannelerSpacing.chipVisualHeight)
-                .clip(ExpressiveShapes.pill)
-                .background(if (enabled) container else scheme.surfaceVariant)
-                .indication(interactionSource, LocalIndication.current)
-                .padding(horizontal = ChannelerSpacing.sm, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (selected) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(text = label, maxLines = 1, softWrap = false) },
+        shapes = FilterChipDefaults.shapes(),
+        modifier = modifier,
+        enabled = enabled,
+        leadingIcon = if (selected) {
+            {
                 Icon(
                     imageVector = Icons.Filled.Check,
                     contentDescription = null,
-                    tint = if (enabled) content else scheme.onSurface.copy(alpha = 0.38f),
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.SemiBold else null,
-                color = if (enabled) content else scheme.onSurface.copy(alpha = 0.38f),
-                maxLines = 1,
-                softWrap = false,
-            )
-        }
-    }
+        } else {
+            null
+        },
+    )
 }
 
-/** Collection/shortcut pill chip with 48dp touch height. */
+/** Collection/shortcut chip using the stock Material 3 assist chip. */
 @Composable
 fun CollectionChip(
     label: String,
@@ -801,32 +718,29 @@ fun CollectionChip(
     modifier: Modifier = Modifier,
     count: Int? = null,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier = modifier
-            .heightIn(min = ChannelerSpacing.minTouchTarget)
-            .clip(ExpressiveShapes.pill)
-            .background(scheme.surfaceContainerHigh)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = ChannelerSpacing.md, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = scheme.onSurface,
-            maxLines = 1,
-        )
-        if (count != null) {
-            Text(
-                text = count.toString(),
-                style = MaterialTheme.typography.labelMedium,
-                color = scheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-        }
-    }
+    AssistChip(
+        onClick = onClick,
+        modifier = modifier,
+        label = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                )
+                if (count != null) {
+                    Text(
+                        text = count.toString(),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                    )
+                }
+            }
+        },
+    )
 }
 
 data class BottomBarDestination(
@@ -835,7 +749,8 @@ data class BottomBarDestination(
     val icon: ImageVector,
 )
 
-/** Bottom navigation: up to four destinations, tonal active indicator, capped labels. */
+/** Stock Material 3 Expressive short navigation bar with up to four destinations. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ChannelerBottomBar(
     destinations: List<BottomBarDestination>,
@@ -844,89 +759,34 @@ fun ChannelerBottomBar(
     modifier: Modifier = Modifier,
     applyNavigationInsets: Boolean = true,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val density = LocalDensity.current
-    val labelDensity = Density(
-        density = density.density,
-        fontScale = AdaptiveLayout.bottomBarLabelFontScale(density.fontScale),
-    )
-    Surface(
+    ShortNavigationBar(
         modifier = modifier.fillMaxWidth(),
-        color = scheme.surfaceContainerLow,
-        contentColor = scheme.onSurface,
-        tonalElevation = 0.dp,
+        windowInsets = if (applyNavigationInsets) {
+            ShortNavigationBarDefaults.windowInsets
+        } else {
+            WindowInsets(0, 0, 0, 0)
+        },
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (applyNavigationInsets) {
-                        Modifier.windowInsetsPadding(
-                            WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
-                        )
-                    } else {
-                        Modifier
-                    },
-                )
-                .heightIn(min = ChannelerSpacing.bottomBarHeight)
-                .padding(horizontal = ChannelerSpacing.xs, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.xxs),
-        ) {
-            destinations.forEach { destination ->
-                val selected = destination.route == activeRoute
-                val content = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant
-                val interactionSource = remember(destination.route) { MutableInteractionSource() }
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 64.dp)
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            role = Role.Tab,
-                        ) { onSelect(destination.route) }
-                        .semantics {
-                            role = Role.Tab
-                            contentDescription = destination.label
-                            this.selected = selected
-                        }
-                        .padding(vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .heightIn(min = 32.dp)
-                            .widthIn(min = 56.dp)
-                            .clip(ExpressiveShapes.pill)
-                            .background(
-                                if (selected) scheme.primaryContainer else Color.Transparent,
-                            )
-                            .indication(interactionSource, LocalIndication.current)
-                            .padding(horizontal = ChannelerSpacing.md, vertical = 4.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = destination.icon,
-                            contentDescription = null,
-                            tint = content,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                    Spacer(Modifier.height(2.dp))
-                    CompositionLocalProvider(LocalDensity provides labelDensity) {
-                        Text(
-                            text = destination.label,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = content,
-                            maxLines = 1,
-                            softWrap = false,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-            }
+        destinations.forEach { destination ->
+            ShortNavigationBarItem(
+                selected = destination.route == activeRoute,
+                onClick = { onSelect(destination.route) },
+                icon = {
+                    Icon(
+                        imageVector = destination.icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                    )
+                },
+                label = {
+                    Text(
+                        text = destination.label,
+                        maxLines = 1,
+                        softWrap = false,
+                        textAlign = TextAlign.Center,
+                    )
+                },
+            )
         }
     }
 }
@@ -1386,7 +1246,7 @@ fun TonalTextField(
     }
 }
 
-/** Borderless tonal pill button used for secondary sheet/dialog actions. */
+/** Stock Material 3 filled tonal button used for secondary sheet/dialog actions. */
 @Composable
 fun ChannelerTonalButton(
     onClick: () -> Unit,
@@ -1394,21 +1254,10 @@ fun ChannelerTonalButton(
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
+    FilledTonalButton(
         onClick = onClick,
+        modifier = modifier,
         enabled = enabled,
-        modifier = modifier.heightIn(min = ChannelerSpacing.minTouchTarget),
-        shape = ExpressiveShapes.pill,
-        color = if (enabled) scheme.surfaceContainerHigh else scheme.surfaceVariant,
-        contentColor = if (enabled) scheme.onSurface else scheme.onSurface.copy(alpha = 0.38f),
-        tonalElevation = 0.dp,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = ChannelerSpacing.md, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.xs),
-            content = content,
-        )
-    }
+        content = content,
+    )
 }

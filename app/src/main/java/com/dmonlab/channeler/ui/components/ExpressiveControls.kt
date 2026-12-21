@@ -29,9 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -40,6 +38,20 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledIconToggleButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -76,7 +88,8 @@ import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.FrostedSurface
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 
-/** Tonal segmented selector: selected segment uses primaryContainer/onPrimaryContainer. */
+/** Stock Material 3 Expressive single-choice segmented button row. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun <T> PillSegmentedSelector(
     options: List<T>,
@@ -86,60 +99,28 @@ fun <T> PillSegmentedSelector(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val motion = LocalMotionSpecs.current
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(ExpressiveShapes.pill)
-            .background(scheme.surfaceContainerHigh)
-            .padding(4.dp)
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        options.forEach { option ->
-            val isSelected = option == selected
-            val containerColor by animateColorAsState(
-                targetValue = if (isSelected) scheme.primaryContainer else Color.Transparent,
-                animationSpec = motion.standard(),
-                label = "pillSegmentContainer",
-            )
-            val contentColor by animateColorAsState(
-                targetValue = if (isSelected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-                animationSpec = motion.standard(),
-                label = "pillSegmentContent",
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = ChannelerSpacing.minTouchTarget)
-                    .clip(ExpressiveShapes.pill)
-                    .background(containerColor)
-                    .selectable(
-                        selected = isSelected,
-                        enabled = enabled,
-                        role = Role.RadioButton,
-                        onClick = { onSelect(option) },
+    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
+        options.forEachIndexed { index, option ->
+            SegmentedButton(
+                selected = option == selected,
+                onClick = { onSelect(option) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                enabled = enabled,
+                label = {
+                    Text(
+                        text = label(option),
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label(option),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (enabled) contentColor else contentColor.copy(alpha = 0.4f),
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+                },
+            )
         }
     }
 }
 
-/** Circular tonal icon control with a 48dp touch target and subtle active state. */
+/** Stock Material 3 Expressive filled icon toggle button. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExpressiveCircleIconChip(
     icon: ImageVector,
@@ -149,54 +130,22 @@ fun ExpressiveCircleIconChip(
     active: Boolean = false,
     enabled: Boolean = true,
 ) {
-    val motion = LocalMotionSpecs.current
-    val scheme = MaterialTheme.colorScheme
-    val containerColor by animateColorAsState(
-        targetValue = if (active) scheme.primaryContainer else scheme.surfaceContainerHigh,
-        animationSpec = motion.standard(),
-        label = "circleChipContainer",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (active) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
-        animationSpec = motion.standard(),
-        label = "circleChipContent",
-    )
-    val interactionSource = remember { MutableInteractionSource() }
-    Box(
-        modifier = modifier
-            .size(ChannelerSpacing.minTouchTarget)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .semantics {
-                this.contentDescription = contentDescription
-                this.selected = active
-            },
-        contentAlignment = Alignment.Center,
+    FilledIconToggleButton(
+        checked = active,
+        onCheckedChange = { onClick() },
+        shapes = IconButtonDefaults.toggleableShapes(),
+        modifier = modifier,
+        enabled = enabled,
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(containerColor)
-                .indication(interactionSource, LocalIndication.current),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (enabled) contentColor else contentColor.copy(alpha = 0.38f),
-                modifier = Modifier.size(20.dp),
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(24.dp),
+        )
     }
 }
 
-/** Tonal switch with clear disabled states. */
+/** Stock Material 3 switch with default Material color roles. */
 @Composable
 fun ExpressiveSwitch(
     checked: Boolean,
@@ -204,34 +153,16 @@ fun ExpressiveSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val scheme = MaterialTheme.colorScheme
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
         modifier = modifier,
         enabled = enabled,
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = scheme.onPrimary,
-            checkedTrackColor = scheme.primary,
-            checkedBorderColor = scheme.primary,
-            checkedIconColor = scheme.primary,
-            uncheckedThumbColor = scheme.outline,
-            uncheckedTrackColor = scheme.surfaceContainerHighest,
-            uncheckedBorderColor = scheme.outline,
-            uncheckedIconColor = scheme.onSurfaceVariant,
-            disabledCheckedThumbColor = scheme.onSurface.copy(alpha = 0.55f),
-            disabledCheckedTrackColor = scheme.onSurface.copy(alpha = 0.12f),
-            disabledCheckedBorderColor = scheme.onSurface.copy(alpha = 0.12f),
-            disabledCheckedIconColor = scheme.surface.copy(alpha = 0.7f),
-            disabledUncheckedThumbColor = scheme.onSurface.copy(alpha = 0.38f),
-            disabledUncheckedTrackColor = scheme.surfaceVariant.copy(alpha = 0.6f),
-            disabledUncheckedBorderColor = scheme.onSurface.copy(alpha = 0.12f),
-            disabledUncheckedIconColor = scheme.onSurfaceVariant.copy(alpha = 0.5f),
-        ),
     )
 }
 
-/** Filter chip: 32dp visual pill inside a 48dp touch target, tonal selected state + check. */
+/** Stock Material 3 Expressive filter chip with corner-morphing shapes. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ExpressiveFilterChip(
     selected: Boolean,
@@ -240,49 +171,25 @@ fun ExpressiveFilterChip(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val container = if (selected) scheme.primaryContainer else scheme.surfaceContainerHigh
-    val content = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant
-    val interactionSource = remember { MutableInteractionSource() }
-    Box(
-        modifier = modifier
-            .heightIn(min = ChannelerSpacing.minTouchTarget)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled,
-                role = Role.Checkbox,
-                onClick = onClick,
-            )
-            .semantics { this.selected = selected },
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            modifier = Modifier
-                .heightIn(min = ChannelerSpacing.chipVisualHeight)
-                .clip(ExpressiveShapes.pill)
-                .background(if (enabled) container else scheme.surfaceVariant)
-                .indication(interactionSource, LocalIndication.current)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (selected) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = label,
+        shapes = FilterChipDefaults.shapes(),
+        modifier = modifier,
+        enabled = enabled,
+        leadingIcon = if (selected) {
+            {
                 Icon(
                     imageVector = Icons.Filled.Check,
                     contentDescription = null,
-                    tint = if (enabled) content else scheme.onSurface.copy(alpha = 0.38f),
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
-            androidx.compose.runtime.CompositionLocalProvider(
-                androidx.compose.material3.LocalContentColor provides
-                    if (enabled) content else scheme.onSurface.copy(alpha = 0.38f),
-            ) {
-                label()
-            }
-        }
-    }
+        } else {
+            null
+        },
+    )
 }
 
 /** Grouped tonal section card with header icon and collapsible content. */
@@ -368,7 +275,7 @@ fun ExpressiveSectionCard(
     }
 }
 
-/** Tonal pill search field used by Boards, Catalog and other list surfaces. */
+/** Stock Material 3 tonal search field used by Boards, Catalog and list surfaces. */
 @Composable
 fun ExpressiveSearchField(
     value: String,
@@ -378,112 +285,51 @@ fun ExpressiveSearchField(
     leadingIcon: ImageVector = Icons.Filled.Search,
     trailingIcon: @Composable (() -> Unit)? = null,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val focused by interactionSource.collectIsFocusedAsState()
     val scheme = MaterialTheme.colorScheme
-    val shape = ExpressiveShapes.pill
-    val containerColor = if (focused) scheme.surfaceContainerHighest else scheme.surfaceContainerHigh
     val textState = rememberSyncedTextFieldState(value, onValueChange)
-    BasicTextField(
+    TextField(
         state = textState,
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = ChannelerSpacing.searchBarHeight)
-            .clip(shape)
-            .background(containerColor)
-            .padding(horizontal = ChannelerSpacing.screenPadding, vertical = 6.dp),
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
-        cursorBrush = SolidColor(scheme.primary),
-        interactionSource = interactionSource,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        lineLimits = TextFieldLineLimits.SingleLine,
-        decorator = { innerTextField ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(ChannelerSpacing.sm),
-            ) {
-                Icon(
-                    imageVector = leadingIcon,
-                    contentDescription = null,
-                    tint = if (focused) scheme.primary else scheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
-                )
-                Box(modifier = Modifier.weight(1f)) {
-                    if (value.isEmpty()) {
-                        Text(
-                            text = placeholder,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = scheme.onSurfaceVariant,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    innerTextField()
-                }
-                trailingIcon?.invoke()
-            }
+        modifier = modifier.fillMaxWidth(),
+        placeholder = {
+            Text(
+                text = placeholder,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
         },
+        leadingIcon = {
+            Icon(
+                imageVector = leadingIcon,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
+        },
+        trailingIcon = trailingIcon,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        shape = ExpressiveShapes.pill,
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = scheme.surfaceContainerHighest,
+            unfocusedContainerColor = scheme.surfaceContainerHigh,
+            disabledContainerColor = scheme.surfaceContainer,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            disabledIndicatorColor = Color.Transparent,
+            errorIndicatorColor = Color.Transparent,
+        ),
     )
 }
 
-/** Floating tonal snackbar with standard non-bouncy styling and action. */
+/** Stock Material 3 snackbar. */
 @Composable
 fun ExpressiveSnackbar(
     data: SnackbarData,
     modifier: Modifier = Modifier,
 ) {
-    val shape = ExpressiveShapes.floatingBar
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        modifier = modifier
-            .padding(horizontal = 12.dp)
-            .fillMaxWidth(),
-    ) {
-        FrostedSurface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = shape,
-            containerColor = scheme.surfaceContainerHigh,
-            contentColor = scheme.onSurface,
-            borderColor = null,
-        ) {
-            Row(
-                modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = data.visuals.message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = scheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-                val actionLabel = data.visuals.actionLabel
-                if (actionLabel != null) {
-                    TextButton(onClick = { data.performAction() }) {
-                        Text(
-                            text = actionLabel,
-                            color = scheme.primary,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                        )
-                    }
-                }
-                if (data.visuals.withDismissAction) {
-                    IconButton(
-                        onClick = { data.dismiss() },
-                        modifier = Modifier.size(40.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = stringResource(R.string.action_close),
-                            tint = scheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-    }
+    Snackbar(
+        snackbarData = data,
+        modifier = modifier,
+    )
 }
 
 enum class RefreshButtonState {
@@ -492,7 +338,8 @@ enum class RefreshButtonState {
     SUCCEEDED,
 }
 
-/** Tonal floating refresh control with 48dp+ target and no border/shadow. */
+/** Stock Material 3 Expressive tonal icon button with Material loading indicator. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FloatingRefreshButton(
     onClick: () -> Unit,
@@ -500,54 +347,34 @@ fun FloatingRefreshButton(
     modifier: Modifier = Modifier,
     state: RefreshButtonState = RefreshButtonState.IDLE,
 ) {
-    val shape = ExpressiveShapes.pill
-    val scheme = MaterialTheme.colorScheme
-    val container = when (state) {
-        RefreshButtonState.SUCCEEDED -> scheme.tertiaryContainer
-        else -> scheme.primaryContainer
-    }
-    val content = when (state) {
-        RefreshButtonState.SUCCEEDED -> scheme.onTertiaryContainer
-        else -> scheme.onPrimaryContainer
-    }
-    Box(
-        modifier = modifier
-            .size(FloatingRefreshLayout.ButtonSize)
-            .clip(shape)
-            .background(container)
-            .clickable(
-                enabled = state != RefreshButtonState.REFRESHING,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .semantics { this.contentDescription = contentDescription },
-        contentAlignment = Alignment.Center,
+    FilledTonalIconButton(
+        onClick = onClick,
+        modifier = modifier,
+        enabled = state != RefreshButtonState.REFRESHING,
+        shapes = IconButtonDefaults.shapes(),
     ) {
         when (state) {
-            RefreshButtonState.REFRESHING -> CircularProgressIndicator(
+            RefreshButtonState.REFRESHING -> LoadingIndicator(
                 modifier = Modifier.size(22.dp),
-                strokeWidth = 2.dp,
-                color = content,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
 
             RefreshButtonState.SUCCEEDED -> Icon(
                 imageVector = Icons.Filled.Check,
                 contentDescription = stringResource(R.string.refresh_complete),
-                tint = content,
                 modifier = Modifier.size(24.dp),
             )
 
             RefreshButtonState.IDLE -> Icon(
                 imageVector = Icons.Filled.Refresh,
-                contentDescription = null,
-                tint = content,
+                contentDescription = contentDescription,
                 modifier = Modifier.size(24.dp),
             )
         }
     }
 }
 
-/** Primary floating action now wraps the shared SignaturePill (Solid style). */
+/** Primary action using the stock Material 3 Extended Floating Action Button. */
 @Composable
 fun FloatingPillButton(
     onClick: () -> Unit,
@@ -556,12 +383,15 @@ fun FloatingPillButton(
     modifier: Modifier = Modifier,
     @Suppress("UNUSED_PARAMETER") contentDescription: String? = null,
 ) {
-    SignaturePill(
-        text = text,
+    ExtendedFloatingActionButton(
         onClick = onClick,
         modifier = modifier,
-        style = SignaturePillStyle.SOLID,
-        compact = false,
-        visualHeight = FloatingRefreshLayout.ButtonSize,
+        icon = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+            )
+        },
+        text = { Text(text = text, maxLines = 1) },
     )
 }
