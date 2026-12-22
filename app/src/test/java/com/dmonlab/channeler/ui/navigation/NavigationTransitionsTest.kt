@@ -2,7 +2,7 @@ package com.dmonlab.channeler.ui.navigation
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import com.dmonlab.channeler.ui.theme.ExpressiveMotionTokens
+import androidx.compose.ui.unit.LayoutDirection
 import com.dmonlab.channeler.ui.theme.MotionSpecs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -12,60 +12,44 @@ import org.junit.Test
 class NavigationTransitionsTest {
 
     @Test
-    fun disabledAnimationsResolveImmediatelyWithoutFade() {
+    fun disabledAnimationsResolveImmediately() {
         val off = MotionSpecs(enabled = false, speed = 2f)
-        assertEquals(0, NavigationTransitions.durationMillis(AppRoutes.BOARDS, AppRoutes.ARCHIVES, off))
-        assertEquals(EnterTransition.None, NavigationTransitions.enter(AppRoutes.BOARDS, AppRoutes.ARCHIVES, off))
-        assertEquals(ExitTransition.None, NavigationTransitions.exit(AppRoutes.BOARDS, AppRoutes.ARCHIVES, off))
-        assertEquals(EnterTransition.None, NavigationTransitions.popEnter(AppRoutes.ARCHIVES, AppRoutes.BOARDS, off))
-        assertEquals(ExitTransition.None, NavigationTransitions.popExit(AppRoutes.ARCHIVES, AppRoutes.BOARDS, off))
+        assertEquals(0, NavigationTransitions.durationMillis(off))
+        assertEquals(0, NavigationTransitions.predictiveBackExitFadeMillis(off))
+        assertEquals(0, NavigationTransitions.predictiveBackEnterFadeMillis(off))
+        assertEquals(EnterTransition.None, NavigationTransitions.enter(1f, off))
+        assertEquals(ExitTransition.None, NavigationTransitions.exit(1f, off))
+        assertEquals(EnterTransition.None, NavigationTransitions.popEnter(off))
+        assertEquals(ExitTransition.None, NavigationTransitions.popExit(off))
     }
 
     @Test
-    fun enabledTransitionsUseSharedAxisSlidesAndAreSpeedScaled() {
+    fun enabledTransitionsUseTemplateDurationsAndAreSpeedScaled() {
         val normal = MotionSpecs(enabled = true, speed = 1f)
-        val enter = NavigationTransitions.enter(AppRoutes.BOARDS, AppRoutes.ARCHIVES, normal)
-        val exit = NavigationTransitions.exit(AppRoutes.BOARDS, AppRoutes.ARCHIVES, normal)
-        val popEnter = NavigationTransitions.popEnter(AppRoutes.ARCHIVES, AppRoutes.BOARDS, normal)
-        val popExit = NavigationTransitions.popExit(AppRoutes.ARCHIVES, AppRoutes.BOARDS, normal)
-        assertNotEquals(EnterTransition.None, enter)
-        assertNotEquals(ExitTransition.None, exit)
-        assertNotEquals(EnterTransition.None, popEnter)
-        assertNotEquals(ExitTransition.None, popExit)
-        assertEquals(
-            ExpressiveMotionTokens.SHORT_MILLIS,
-            NavigationTransitions.durationMillis(AppRoutes.BOARDS, AppRoutes.ARCHIVES, normal),
-        )
+        assertNotEquals(EnterTransition.None, NavigationTransitions.enter(1f, normal))
+        assertNotEquals(ExitTransition.None, NavigationTransitions.exit(1f, normal))
+        assertNotEquals(EnterTransition.None, NavigationTransitions.popEnter(normal))
+        assertNotEquals(ExitTransition.None, NavigationTransitions.popExit(normal))
+
+        assertEquals(280, NavigationTransitions.durationMillis(normal))
+        assertEquals(105, NavigationTransitions.predictiveBackExitFadeMillis(normal))
+        assertEquals(195, NavigationTransitions.predictiveBackEnterFadeMillis(normal))
 
         val fast = MotionSpecs(enabled = true, speed = 2f)
-        assertEquals(
-            ExpressiveMotionTokens.SHORT_MILLIS / 2,
-            NavigationTransitions.durationMillis(AppRoutes.BOARDS, AppRoutes.ARCHIVES, fast),
-        )
+        assertEquals(140, NavigationTransitions.durationMillis(fast))
+        assertEquals(52, NavigationTransitions.predictiveBackExitFadeMillis(fast))
+        assertEquals(98, NavigationTransitions.predictiveBackEnterFadeMillis(fast))
+
         val slow = MotionSpecs(enabled = true, speed = 0.5f)
-        assertEquals(
-            ExpressiveMotionTokens.SHORT_MILLIS * 2,
-            NavigationTransitions.durationMillis(AppRoutes.BOARDS, AppRoutes.ARCHIVES, slow),
-        )
+        assertEquals(560, NavigationTransitions.durationMillis(slow))
+        assertEquals(210, NavigationTransitions.predictiveBackExitFadeMillis(slow))
+        assertEquals(390, NavigationTransitions.predictiveBackEnterFadeMillis(slow))
     }
 
     @Test
-    fun archivesAndSettingsPairsUseMatchedCompactDuration() {
-        val millis = AppRoutes.navigationTransitionMillis(AppRoutes.BOARDS, AppRoutes.SETTINGS)
-        assertEquals(ExpressiveMotionTokens.SHORT_MILLIS, millis)
-        assertEquals(
-            millis,
-            AppRoutes.navigationTransitionMillis(AppRoutes.SETTINGS, AppRoutes.BOARDS),
-        )
-        assertEquals(
-            ExpressiveMotionTokens.SHORT_MILLIS,
-            AppRoutes.navigationTransitionMillis(AppRoutes.ARCHIVES, AppRoutes.SETTINGS),
-        )
-        // Other route pairs keep the regular navigation fade.
-        assertEquals(
-            ExpressiveMotionTokens.FADE_MILLIS,
-            AppRoutes.navigationTransitionMillis(AppRoutes.BOARDS, AppRoutes.THREAD_LIST),
-        )
+    fun forwardSlideDirectionIsRtlAware() {
+        assertEquals(1f, NavigationTransitions.direction(LayoutDirection.Ltr), 0f)
+        assertEquals(-1f, NavigationTransitions.direction(LayoutDirection.Rtl), 0f)
     }
 
     @Test

@@ -60,7 +60,7 @@ python3 scripts/check_fastlane_metadata.py
 
 ## Design system
 
-The UI follows the Material 3 Expressive template design (`MaterialExpressiveTheme` with `MotionScheme.expressive()`, stock Material 3 Expressive typography/shapes, and scheme-derived component colours): dynamic Material You colours on Android 12+ by default with the template `expressiveLightColorScheme`/`darkColorScheme` fallback, an explicit **Wallpaper colors** setting to switch to the standard palette, a calm surface canvas, a signature four-point sparkle motif retained as a decorative emblem, adaptive browse layouts, 48dp touch targets and 200% text reflow. Controls use stock Material 3 Expressive components: buttons and filled/tonal buttons with shape-morphing `ButtonShapes`, `FilterChip` and `AssistChip`, `SingleChoiceSegmentedButtonRow`, `ShortNavigationBar`, `AlertDialog`, `Snackbar`, `TextField`/`SecureTextField`, `LinearProgressIndicator`, `LoadingIndicator`, and `ExtendedFloatingActionButton`. The Home app-bar brand mark and launcher icon use the Channeler knot artwork recoloured with the `primary → secondary` gradient while preserving the original ribbon shading; the in-app mark follows OS wallpaper colours when dynamic mode is enabled. Route transitions use shared-axis horizontal slides wired into predictive back, with opaque destination surfaces so the back-gesture preview slides cleanly instead of cross-fading.
+The UI follows the Material 3 Expressive template design (`MaterialExpressiveTheme` with `MotionScheme.expressive()`, stock Material 3 Expressive typography/shapes, and scheme-derived component colours): dynamic Material You colours on Android 12+ by default with the template `expressiveLightColorScheme`/`darkColorScheme` fallback, an explicit **Wallpaper colors** setting to switch to the standard palette, a calm surface canvas, a signature four-point sparkle motif retained as a decorative emblem, adaptive browse layouts, 48dp touch targets and 200% text reflow. Controls use stock Material 3 Expressive components: buttons and filled/tonal buttons with shape-morphing `ButtonShapes`, `FilterChip` and `AssistChip`, `SingleChoiceSegmentedButtonRow`, `ShortNavigationBar`, `AlertDialog`, `Snackbar`, `TextField`/`SecureTextField`, `LinearProgressIndicator`, `LoadingIndicator`, and `ExtendedFloatingActionButton`. The Home app-bar brand mark and launcher icon use the Channeler knot artwork recoloured with the `primary → secondary` gradient while preserving the original ribbon shading; the in-app mark follows OS wallpaper colours when dynamic mode is enabled. Route transitions use an RTL-aware 280 ms shared-axis forward slide, with pop and predictive back following the Material 3 Expressive full-screen surface scale/fade spec over 300 ms, opaque destination surfaces and `enableOnBackInvokedCallback`.
 
 **Card layout:** Settings → Display & motion offers Classic, Compact, Gallery and List layouts for Catalog, Archive and Watcher cards, with miniature option previews. Classic/Compact use the adaptive content grid, Gallery is a large artwork-first single column on phones (two on wide windows), and List is a single-column row with a thumbnail or board monogram beside the text. Legacy Grid/List preferences migrate to Classic/List automatically.
 
@@ -93,6 +93,28 @@ app/src/main/java/com/dmonlab/channeler/
 ## F-Droid readiness
 
 Channeler is maintained to be F-Droid-friendly: GPL-3.0-or-later, no proprietary dependencies or tracking libraries, reproducible tag-driven releases with developer-signed reference APKs, and Fastlane text metadata, listing icon and feature graphic under `fastlane/metadata/android/en-US/` (listing screenshots are currently omitted). The future listing will carry the `NonFreeNet` anti-feature because 4chan is a third-party service. Submission is deferred until the project has a sufficient public development history; metadata and validation tooling are kept ready in the meantime.
+
+## M3E template check
+
+This app is built on mechanics from [`m3e-template`](https://github.com/dmonlab/m3e-template) (local: `~/projects/m3e-template`; see its `CHANGELOG.md`). **Baseline reviewed:** `378ebc6` (2026-12-22).
+
+When working on Channeler, do a quick check for template changes newer than the baseline:
+
+```bash
+git -C ~/projects/m3e-template log --oneline 378ebc6..HEAD
+```
+
+If any commits or changelog entries are new, summarize the targeted mechanics relevant to Channeler and notify the user to decide whether to integrate them. Do not integrate template changes silently or advance the baseline until the user decides; after integrating or consciously skipping them, update this section with the new baseline and status.
+
+| Template mechanic | Status |
+|---|---|
+| Shared-element predictive back and back compliance (`95b25f6`, `2867f17`) | Not applicable — no shared element in current navigation. |
+| Edge-to-edge safe drawing insets (`2867f17`) | Integrated — shell and screen scaffolds consume `WindowInsets.safeDrawing`. |
+| Predictive-back page motion (`672aa05`, `82b60f0`, `47b0ffe`) | Integrated — 280 ms RTL-aware forward slide; pop/predictive-pop follow the 300 ms cubic-bezier scale/fade full-screen surface spec (90% exit scale with 35% fade, 110% enter scale); opaque destination surfaces and `enableOnBackInvokedCallback`. Drawer behavior is N/A (no navigation drawer). |
+| Predictive-back test harness (`672aa05`) | Not applicable — template-only placeholder routes. |
+| Signing-secret ignore rules (`4021760`) | Integrated — `.gitignore` excludes signing properties and keystores. |
+| Debug identity, APK handoff and per-app release signing (`162a758`) | Integrated — `.debug` suffix/label, own `channeler.properties`, shared APK copy finalizers. |
+| Minimal M3E scaffold (`94c54e2`) | Integrated — `MaterialExpressiveTheme`, `MotionScheme.expressive()`, dynamic colours and expressive fallback. |
 
 ## License
 

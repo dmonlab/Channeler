@@ -52,24 +52,6 @@ class NavigationChromeTest {
     }
 
     @Test
-    fun archivesAndSettingsUseShorterNavigationFadeThanOtherRoutes() {
-        val shortFade = AppRoutes.navigationFadeMillis(AppRoutes.ARCHIVES)
-        assertEquals(shortFade, AppRoutes.navigationFadeMillis(AppRoutes.SETTINGS))
-        assertTrue(shortFade > 0)
-        assertTrue(AppRoutes.navigationFadeMillis(AppRoutes.BOARDS) > shortFade)
-        assertTrue(AppRoutes.navigationFadeMillis(AppRoutes.FILTERS) > shortFade)
-    }
-
-    @Test
-    fun compactFadeRouteOnlyMatchesArchivesAndSettings() {
-        assertTrue(AppRoutes.isCompactFadeRoute(AppRoutes.ARCHIVES))
-        assertTrue(AppRoutes.isCompactFadeRoute(AppRoutes.SETTINGS))
-        assertFalse(AppRoutes.isCompactFadeRoute(AppRoutes.BOARDS))
-        assertFalse(AppRoutes.isCompactFadeRoute(AppRoutes.FILTERS))
-        assertFalse(AppRoutes.isCompactFadeRoute(null))
-    }
-
-    @Test
     fun routeBuildersEncodeBoardCodesAndThreadIds() {
         assertEquals("threads/g", AppRoutes.threadList("g"))
         assertEquals("thread/g/123", AppRoutes.threadDetail("g", 123L))

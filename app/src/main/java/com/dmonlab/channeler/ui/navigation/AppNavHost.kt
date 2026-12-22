@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -32,6 +33,7 @@ fun AppNavHost(
     modifier: Modifier = Modifier,
 ) {
     val motionSpecs = LocalMotionSpecs.current
+    val direction = NavigationTransitions.direction(LocalLayoutDirection.current)
 
     Box(modifier = modifier.fillMaxSize()) {
         NavHost(
@@ -40,45 +42,27 @@ fun AppNavHost(
             modifier = Modifier.fillMaxSize(),
             enterTransition = {
                 NavigationTransitions.enter(
-                    initialRoute = initialState.destination.route,
-                    targetRoute = targetState.destination.route,
+                    direction = direction,
                     motionSpecs = motionSpecs,
                 )
             },
             exitTransition = {
                 NavigationTransitions.exit(
-                    initialRoute = initialState.destination.route,
-                    targetRoute = targetState.destination.route,
+                    direction = direction,
                     motionSpecs = motionSpecs,
                 )
             },
             popEnterTransition = {
-                NavigationTransitions.popEnter(
-                    initialRoute = initialState.destination.route,
-                    targetRoute = targetState.destination.route,
-                    motionSpecs = motionSpecs,
-                )
+                NavigationTransitions.popEnter(motionSpecs = motionSpecs)
             },
             popExitTransition = {
-                NavigationTransitions.popExit(
-                    initialRoute = initialState.destination.route,
-                    targetRoute = targetState.destination.route,
-                    motionSpecs = motionSpecs,
-                )
+                NavigationTransitions.popExit(motionSpecs = motionSpecs)
             },
             predictivePopEnterTransition = {
-                NavigationTransitions.popEnter(
-                    initialRoute = initialState.destination.route,
-                    targetRoute = targetState.destination.route,
-                    motionSpecs = motionSpecs,
-                )
+                NavigationTransitions.popEnter(motionSpecs = motionSpecs)
             },
             predictivePopExitTransition = {
-                NavigationTransitions.popExit(
-                    initialRoute = initialState.destination.route,
-                    targetRoute = targetState.destination.route,
-                    motionSpecs = motionSpecs,
-                )
+                NavigationTransitions.popExit(motionSpecs = motionSpecs)
             },
         ) {
             composable(AppRoutes.BOARDS) {

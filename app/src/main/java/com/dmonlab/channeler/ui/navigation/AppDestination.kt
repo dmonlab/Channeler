@@ -72,17 +72,6 @@ object AppRoutes {
     private fun encodeBoardCode(boardCode: String): String =
         java.net.URLEncoder.encode(boardCode, "UTF-8").replace("+", "%20")
 
-    fun isCompactFadeRoute(route: String?): Boolean = route == ARCHIVES || route == SETTINGS
-
-    fun navigationFadeMillis(route: String?): Int = if (isCompactFadeRoute(route)) {
-        com.dmonlab.channeler.ui.theme.ExpressiveMotionTokens.SHORT_MILLIS
-    } else {
-        com.dmonlab.channeler.ui.theme.ExpressiveMotionTokens.FADE_MILLIS
-    }
-
-    fun navigationTransitionMillis(initialRoute: String?, targetRoute: String?): Int =
-        minOf(navigationFadeMillis(initialRoute), navigationFadeMillis(targetRoute))
-
     fun isTopLevel(route: String?): Boolean =
         TopLevelDestination.entries.any { it.route == route }
 }
