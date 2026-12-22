@@ -1,0 +1,4 @@
+Channeler 1.6.1 release.
+
+• Refined navigation motion: RTL-aware shared-axis slides forward, with Material 3 Expressive full-screen surface scale/fade for back and predictive back.
+• Aligned with the updated m3e-template baseline and hardened edge-to-edge safe drawing.
