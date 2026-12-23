@@ -1,0 +1,4 @@
+Channeler 1.6.4 release.
+
+• Bottom navigation destination switches now use the Material 3 top-level fade-through transition instead of a lateral slide.
+• Back and predictive-back keep the Material 3 Expressive full-screen surface scale/fade behavior.
