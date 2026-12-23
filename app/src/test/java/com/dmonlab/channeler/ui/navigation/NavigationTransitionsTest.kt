@@ -5,6 +5,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.ui.unit.LayoutDirection
 import com.dmonlab.channeler.ui.theme.MotionSpecs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,6 +51,126 @@ class NavigationTransitionsTest {
     fun forwardSlideDirectionIsRtlAware() {
         assertEquals(1f, NavigationTransitions.direction(LayoutDirection.Ltr), 0f)
         assertEquals(-1f, NavigationTransitions.direction(LayoutDirection.Rtl), 0f)
+    }
+
+    @Test
+    fun tabTransitionsFollowTabOrderInBothLayoutDirections() {
+        assertEquals(
+            1f,
+            NavigationTransitions.direction(AppRoutes.BOARDS, AppRoutes.ARCHIVES, LayoutDirection.Ltr),
+            0f,
+        )
+        assertEquals(
+            1f,
+            NavigationTransitions.direction(AppRoutes.ARCHIVES, AppRoutes.FILTERS, LayoutDirection.Ltr),
+            0f,
+        )
+        assertEquals(
+            -1f,
+            NavigationTransitions.direction(AppRoutes.SETTINGS, AppRoutes.FILTERS, LayoutDirection.Ltr),
+            0f,
+        )
+        assertEquals(
+            -1f,
+            NavigationTransitions.direction(AppRoutes.SETTINGS, AppRoutes.BOARDS, LayoutDirection.Ltr),
+            0f,
+        )
+        assertEquals(
+            -1f,
+            NavigationTransitions.direction(AppRoutes.BOARDS, AppRoutes.ARCHIVES, LayoutDirection.Rtl),
+            0f,
+        )
+        assertEquals(
+            1f,
+            NavigationTransitions.direction(AppRoutes.SETTINGS, AppRoutes.BOARDS, LayoutDirection.Rtl),
+            0f,
+        )
+        assertEquals(
+            1f,
+            NavigationTransitions.direction(AppRoutes.BOARDS, AppRoutes.THREAD_LIST, LayoutDirection.Ltr),
+            0f,
+        )
+        assertEquals(
+            -1f,
+            NavigationTransitions.direction(AppRoutes.BOARDS, AppRoutes.THREAD_LIST, LayoutDirection.Rtl),
+            0f,
+        )
+    }
+
+    @Test
+    fun onlyDistinctTopLevelDestinationsAreTabSwitches() {
+        assertTrue(NavigationTransitions.isTabSwitch(AppRoutes.BOARDS, AppRoutes.ARCHIVES))
+        assertTrue(NavigationTransitions.isTabSwitch(AppRoutes.SETTINGS, AppRoutes.BOARDS))
+        assertFalse(NavigationTransitions.isTabSwitch(AppRoutes.BOARDS, AppRoutes.BOARDS))
+        assertFalse(NavigationTransitions.isTabSwitch(AppRoutes.BOARDS, AppRoutes.THREAD_LIST))
+        assertFalse(NavigationTransitions.isTabSwitch(AppRoutes.THREAD_LIST, AppRoutes.BOARDS))
+        assertFalse(
+            NavigationTransitions.isTabSwitch(AppRoutes.SETTINGS, AppRoutes.SETTINGS_SECTION),
+        )
+    }
+
+    @Test
+    fun tabPopsSlideInReverseTabOrderInsteadOfFading() {
+        assertEquals(
+            -1f,
+            NavigationTransitions.popSlideDirection(
+                AppRoutes.SETTINGS,
+                AppRoutes.BOARDS,
+                LayoutDirection.Ltr,
+            ),
+        )
+        assertEquals(
+            1f,
+            NavigationTransitions.popSlideDirection(
+                AppRoutes.SETTINGS,
+                AppRoutes.BOARDS,
+                LayoutDirection.Rtl,
+            ),
+        )
+        assertEquals(
+            1f,
+            NavigationTransitions.popSlideDirection(
+                AppRoutes.ARCHIVES,
+                AppRoutes.SETTINGS,
+                LayoutDirection.Ltr,
+            ),
+        )
+        assertEquals(
+            null,
+            NavigationTransitions.popSlideDirection(
+                AppRoutes.THREAD_LIST,
+                AppRoutes.BOARDS,
+                LayoutDirection.Ltr,
+            ),
+        )
+        assertEquals(
+            null,
+            NavigationTransitions.popSlideDirection(
+                AppRoutes.SETTINGS_SECTION,
+                AppRoutes.SETTINGS,
+                LayoutDirection.Ltr,
+            ),
+        )
+
+        val normal = MotionSpecs(enabled = true, speed = 1f)
+        assertNotEquals(
+            EnterTransition.None,
+            NavigationTransitions.popEnter(
+                AppRoutes.SETTINGS,
+                AppRoutes.BOARDS,
+                LayoutDirection.Ltr,
+                normal,
+            ),
+        )
+        assertNotEquals(
+            ExitTransition.None,
+            NavigationTransitions.popExit(
+                AppRoutes.SETTINGS,
+                AppRoutes.BOARDS,
+                LayoutDirection.Ltr,
+                normal,
+            ),
+        )
     }
 
     @Test

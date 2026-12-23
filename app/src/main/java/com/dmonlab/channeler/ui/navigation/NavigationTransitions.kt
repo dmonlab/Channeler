@@ -20,8 +20,12 @@ import com.dmonlab.channeler.ui.theme.MotionSpecs
  * Material 3 Expressive navigation motion following the m3e-template spec.
  *
  * Forward navigation uses an RTL-aware edge-to-edge horizontal slide (280 ms,
- * FastOutSlowIn). Pop and predictive-pop transitions follow the Android full-screen
- * surface predictive back spec over 300 ms with cubic-bezier (0.1, 0.1, 0, 1):
+ * FastOutSlowIn). Channeler app-specific override: bottom-navigation destinations
+ * also slide laterally by tab order instead of M3's top-level fade-through, so
+ * moving to a later tab slides forward and returning to an earlier tab — including
+ * Home — slides in reverse. Pop and predictive-pop transitions for pushed screens
+ * follow the Android full-screen surface predictive back spec over 300 ms with
+ * cubic-bezier (0.1, 0.1, 0, 1):
  * - exiting page scales 100% -> 90% and fades out over the first 35% of progress
  * - entering page scales 110% -> 100% and fades in after the 35% progress threshold
  *
@@ -39,6 +43,46 @@ object NavigationTransitions {
 
     fun direction(layoutDirection: LayoutDirection): Float =
         if (layoutDirection == LayoutDirection.Ltr) 1f else -1f
+
+    /**
+     * Transition direction for a route pair. Lateral moves between bottom-bar destinations
+     * follow the tab order; hierarchical navigation keeps the layout's forward direction.
+     */
+    fun direction(
+        initialRoute: String?,
+        targetRoute: String?,
+        layoutDirection: LayoutDirection,
+    ): Float {
+        val base = direction(layoutDirection)
+        return if (isReverseTabSwitch(initialRoute, targetRoute)) -base else base
+    }
+
+    fun isTabSwitch(initialRoute: String?, targetRoute: String?): Boolean {
+        val initialIndex = tabIndex(initialRoute)
+        val targetIndex = tabIndex(targetRoute)
+        return initialIndex >= 0 && targetIndex >= 0 && initialIndex != targetIndex
+    }
+
+    /** Slide direction for a pop between top-level tabs, or null for hierarchical pops. */
+    fun popSlideDirection(
+        initialRoute: String?,
+        targetRoute: String?,
+        layoutDirection: LayoutDirection,
+    ): Float? =
+        if (isTabSwitch(initialRoute, targetRoute)) {
+            direction(initialRoute, targetRoute, layoutDirection)
+        } else {
+            null
+        }
+
+    private fun isReverseTabSwitch(initialRoute: String?, targetRoute: String?): Boolean {
+        val initialIndex = tabIndex(initialRoute)
+        val targetIndex = tabIndex(targetRoute)
+        return initialIndex >= 0 && targetIndex >= 0 && targetIndex < initialIndex
+    }
+
+    private fun tabIndex(route: String?): Int =
+        TopLevelDestination.entries.indexOfFirst { it.route == route }
 
     fun durationMillis(motionSpecs: MotionSpecs): Int =
         motionSpecs.durationMillis(FORWARD_DURATION_MILLIS)
@@ -118,5 +162,38 @@ object NavigationTransitions {
             animationSpec = predictiveBackScaleSpec(motionSpecs),
             targetScale = 0.9f,
         ) + fadeOut(animationSpec = predictiveBackExitFadeSpec(motionSpecs))
+    }
+
+    /**
+     * Pop between top-level tabs slides laterally in tab order (e.g. selecting Home from
+     * another tab or returning to an earlier tab), while pushed-screen pops keep the
+     * full-screen surface scale/fade spec.
+     */
+    fun popEnter(
+        initialRoute: String?,
+        targetRoute: String?,
+        layoutDirection: LayoutDirection,
+        motionSpecs: MotionSpecs,
+    ): EnterTransition {
+        val slideDirection = popSlideDirection(initialRoute, targetRoute, layoutDirection)
+        return if (slideDirection != null) {
+            enter(direction = slideDirection, motionSpecs = motionSpecs)
+        } else {
+            popEnter(motionSpecs)
+        }
+    }
+
+    fun popExit(
+        initialRoute: String?,
+        targetRoute: String?,
+        layoutDirection: LayoutDirection,
+        motionSpecs: MotionSpecs,
+    ): ExitTransition {
+        val slideDirection = popSlideDirection(initialRoute, targetRoute, layoutDirection)
+        return if (slideDirection != null) {
+            exit(direction = slideDirection, motionSpecs = motionSpecs)
+        } else {
+            popExit(motionSpecs)
+        }
     }
 }
