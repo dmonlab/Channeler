@@ -16,8 +16,13 @@ class NavigationTransitionsTest {
     fun disabledAnimationsResolveImmediately() {
         val off = MotionSpecs(enabled = false, speed = 2f)
         assertEquals(0, NavigationTransitions.durationMillis(off))
+        assertEquals(0, NavigationTransitions.topLevelExitMillis(off))
+        assertEquals(0, NavigationTransitions.topLevelEnterMillis(off))
+        assertEquals(0, NavigationTransitions.topLevelEnterDelayMillis(off))
         assertEquals(0, NavigationTransitions.predictiveBackExitFadeMillis(off))
         assertEquals(0, NavigationTransitions.predictiveBackEnterFadeMillis(off))
+        assertEquals(EnterTransition.None, NavigationTransitions.topLevelEnter(off))
+        assertEquals(ExitTransition.None, NavigationTransitions.topLevelExit(off))
         assertEquals(EnterTransition.None, NavigationTransitions.enter(1f, off))
         assertEquals(ExitTransition.None, NavigationTransitions.exit(1f, off))
         assertEquals(EnterTransition.None, NavigationTransitions.popEnter(off))
@@ -27,22 +32,33 @@ class NavigationTransitionsTest {
     @Test
     fun enabledTransitionsUseTemplateDurationsAndAreSpeedScaled() {
         val normal = MotionSpecs(enabled = true, speed = 1f)
+        assertNotEquals(EnterTransition.None, NavigationTransitions.topLevelEnter(normal))
+        assertNotEquals(ExitTransition.None, NavigationTransitions.topLevelExit(normal))
         assertNotEquals(EnterTransition.None, NavigationTransitions.enter(1f, normal))
         assertNotEquals(ExitTransition.None, NavigationTransitions.exit(1f, normal))
         assertNotEquals(EnterTransition.None, NavigationTransitions.popEnter(normal))
         assertNotEquals(ExitTransition.None, NavigationTransitions.popExit(normal))
 
         assertEquals(280, NavigationTransitions.durationMillis(normal))
+        assertEquals(90, NavigationTransitions.topLevelExitMillis(normal))
+        assertEquals(210, NavigationTransitions.topLevelEnterMillis(normal))
+        assertEquals(90, NavigationTransitions.topLevelEnterDelayMillis(normal))
         assertEquals(105, NavigationTransitions.predictiveBackExitFadeMillis(normal))
         assertEquals(195, NavigationTransitions.predictiveBackEnterFadeMillis(normal))
 
         val fast = MotionSpecs(enabled = true, speed = 2f)
         assertEquals(140, NavigationTransitions.durationMillis(fast))
+        assertEquals(45, NavigationTransitions.topLevelExitMillis(fast))
+        assertEquals(105, NavigationTransitions.topLevelEnterMillis(fast))
+        assertEquals(45, NavigationTransitions.topLevelEnterDelayMillis(fast))
         assertEquals(52, NavigationTransitions.predictiveBackExitFadeMillis(fast))
         assertEquals(98, NavigationTransitions.predictiveBackEnterFadeMillis(fast))
 
         val slow = MotionSpecs(enabled = true, speed = 0.5f)
         assertEquals(560, NavigationTransitions.durationMillis(slow))
+        assertEquals(180, NavigationTransitions.topLevelExitMillis(slow))
+        assertEquals(420, NavigationTransitions.topLevelEnterMillis(slow))
+        assertEquals(180, NavigationTransitions.topLevelEnterDelayMillis(slow))
         assertEquals(210, NavigationTransitions.predictiveBackExitFadeMillis(slow))
         assertEquals(390, NavigationTransitions.predictiveBackEnterFadeMillis(slow))
     }
@@ -54,123 +70,27 @@ class NavigationTransitionsTest {
     }
 
     @Test
-    fun tabTransitionsFollowTabOrderInBothLayoutDirections() {
-        assertEquals(
-            1f,
-            NavigationTransitions.direction(AppRoutes.BOARDS, AppRoutes.ARCHIVES, LayoutDirection.Ltr),
-            0f,
-        )
-        assertEquals(
-            1f,
-            NavigationTransitions.direction(AppRoutes.ARCHIVES, AppRoutes.FILTERS, LayoutDirection.Ltr),
-            0f,
-        )
-        assertEquals(
-            -1f,
-            NavigationTransitions.direction(AppRoutes.SETTINGS, AppRoutes.FILTERS, LayoutDirection.Ltr),
-            0f,
-        )
-        assertEquals(
-            -1f,
-            NavigationTransitions.direction(AppRoutes.SETTINGS, AppRoutes.BOARDS, LayoutDirection.Ltr),
-            0f,
-        )
-        assertEquals(
-            -1f,
-            NavigationTransitions.direction(AppRoutes.BOARDS, AppRoutes.ARCHIVES, LayoutDirection.Rtl),
-            0f,
-        )
-        assertEquals(
-            1f,
-            NavigationTransitions.direction(AppRoutes.SETTINGS, AppRoutes.BOARDS, LayoutDirection.Rtl),
-            0f,
-        )
-        assertEquals(
-            1f,
-            NavigationTransitions.direction(AppRoutes.BOARDS, AppRoutes.THREAD_LIST, LayoutDirection.Ltr),
-            0f,
-        )
-        assertEquals(
-            -1f,
-            NavigationTransitions.direction(AppRoutes.BOARDS, AppRoutes.THREAD_LIST, LayoutDirection.Rtl),
-            0f,
-        )
+    fun topLevelFadeThroughMatchesMaterial3Spec() {
+        assertEquals(0.8f, NavigationTransitions.TOP_LEVEL_ENTER_START_SCALE, 0f)
+        assertEquals(1.05f, NavigationTransitions.TOP_LEVEL_EXIT_TARGET_SCALE, 0f)
+        assertEquals(90, NavigationTransitions.TOP_LEVEL_EXIT_DURATION_MILLIS)
+        assertEquals(210, NavigationTransitions.TOP_LEVEL_ENTER_DURATION_MILLIS)
+        assertEquals(90, NavigationTransitions.TOP_LEVEL_ENTER_DELAY_MILLIS)
     }
 
     @Test
-    fun onlyDistinctTopLevelDestinationsAreTabSwitches() {
-        assertTrue(NavigationTransitions.isTabSwitch(AppRoutes.BOARDS, AppRoutes.ARCHIVES))
-        assertTrue(NavigationTransitions.isTabSwitch(AppRoutes.SETTINGS, AppRoutes.BOARDS))
-        assertFalse(NavigationTransitions.isTabSwitch(AppRoutes.BOARDS, AppRoutes.BOARDS))
-        assertFalse(NavigationTransitions.isTabSwitch(AppRoutes.BOARDS, AppRoutes.THREAD_LIST))
-        assertFalse(NavigationTransitions.isTabSwitch(AppRoutes.THREAD_LIST, AppRoutes.BOARDS))
+    fun onlyDistinctTopLevelDestinationsAreTopLevelSwitches() {
+        assertTrue(NavigationTransitions.isTopLevelSwitch(AppRoutes.BOARDS, AppRoutes.ARCHIVES))
+        assertTrue(NavigationTransitions.isTopLevelSwitch(AppRoutes.ARCHIVES, AppRoutes.FILTERS))
+        assertTrue(NavigationTransitions.isTopLevelSwitch(AppRoutes.SETTINGS, AppRoutes.BOARDS))
+        assertFalse(NavigationTransitions.isTopLevelSwitch(AppRoutes.BOARDS, AppRoutes.BOARDS))
+        assertFalse(NavigationTransitions.isTopLevelSwitch(AppRoutes.BOARDS, AppRoutes.THREAD_LIST))
+        assertFalse(NavigationTransitions.isTopLevelSwitch(AppRoutes.THREAD_LIST, AppRoutes.BOARDS))
         assertFalse(
-            NavigationTransitions.isTabSwitch(AppRoutes.SETTINGS, AppRoutes.SETTINGS_SECTION),
+            NavigationTransitions.isTopLevelSwitch(AppRoutes.SETTINGS, AppRoutes.SETTINGS_SECTION),
         )
-    }
-
-    @Test
-    fun tabPopsSlideInReverseTabOrderInsteadOfFading() {
-        assertEquals(
-            -1f,
-            NavigationTransitions.popSlideDirection(
-                AppRoutes.SETTINGS,
-                AppRoutes.BOARDS,
-                LayoutDirection.Ltr,
-            ),
-        )
-        assertEquals(
-            1f,
-            NavigationTransitions.popSlideDirection(
-                AppRoutes.SETTINGS,
-                AppRoutes.BOARDS,
-                LayoutDirection.Rtl,
-            ),
-        )
-        assertEquals(
-            1f,
-            NavigationTransitions.popSlideDirection(
-                AppRoutes.ARCHIVES,
-                AppRoutes.SETTINGS,
-                LayoutDirection.Ltr,
-            ),
-        )
-        assertEquals(
-            null,
-            NavigationTransitions.popSlideDirection(
-                AppRoutes.THREAD_LIST,
-                AppRoutes.BOARDS,
-                LayoutDirection.Ltr,
-            ),
-        )
-        assertEquals(
-            null,
-            NavigationTransitions.popSlideDirection(
-                AppRoutes.SETTINGS_SECTION,
-                AppRoutes.SETTINGS,
-                LayoutDirection.Ltr,
-            ),
-        )
-
-        val normal = MotionSpecs(enabled = true, speed = 1f)
-        assertNotEquals(
-            EnterTransition.None,
-            NavigationTransitions.popEnter(
-                AppRoutes.SETTINGS,
-                AppRoutes.BOARDS,
-                LayoutDirection.Ltr,
-                normal,
-            ),
-        )
-        assertNotEquals(
-            ExitTransition.None,
-            NavigationTransitions.popExit(
-                AppRoutes.SETTINGS,
-                AppRoutes.BOARDS,
-                LayoutDirection.Ltr,
-                normal,
-            ),
-        )
+        assertFalse(NavigationTransitions.isTopLevelSwitch(null, AppRoutes.BOARDS))
+        assertFalse(NavigationTransitions.isTopLevelSwitch(AppRoutes.BOARDS, null))
     }
 
     @Test
