@@ -31,10 +31,21 @@ object CaptchaNavigationPolicy {
             val target = uri.schemeSpecificPart?.lowercase(Locale.US) ?: return false
             return target == "blank" || target == "srcdoc"
         }
-        if (scheme != "http" && scheme != "https") return false
+        if (scheme != "https") return false
         val host = uri.host?.lowercase(Locale.US) ?: return false
         return allowedHosts.any { allowed ->
             host == allowed || host.endsWith(".$allowed")
         }
+    }
+
+    fun isCleartextHttp(url: String?): Boolean {
+        val raw = url?.trim().orEmpty()
+        if (raw.isEmpty()) return false
+        val uri = try {
+            URI(raw)
+        } catch (_: URISyntaxException) {
+            return false
+        }
+        return uri.scheme?.equals("http", ignoreCase = true) == true
     }
 }

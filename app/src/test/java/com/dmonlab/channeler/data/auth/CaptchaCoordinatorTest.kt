@@ -9,6 +9,9 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CaptchaCoordinatorTest {
@@ -135,5 +138,48 @@ class CaptchaCoordinatorTest {
         coordinator.cancel()
         assertTrue(cancelled)
         assertNull(coordinator.session.value)
+    }
+
+    @Test
+    fun cancellingQueuedSessionPreservesActiveCountdown() = runTest {
+        val coordinator = CaptchaCoordinator(this)
+        val firstId = coordinator.start(CaptchaRequest("g"), onSolved = {})
+        coordinator.reportWait(10)
+        val secondId = coordinator.start(CaptchaRequest("biz"), onSolved = {})
+
+        coordinator.cancel(secondId)
+
+        advanceTimeBy(3_000L)
+        runCurrent()
+        assertEquals(firstId, coordinator.session.value?.id)
+        assertEquals(CaptchaPhase.WAITING, coordinator.session.value?.phase)
+        assertEquals(7, coordinator.session.value?.waitRemainingSeconds)
+    }
+
+    @Test
+    fun concurrentSubmitAndCancelInvokesAtMostOneCallback() = runTest {
+        val coordinator = CaptchaCoordinator(this)
+        repeat(50) {
+            val callbacks = AtomicInteger(0)
+            val id = coordinator.start(
+                request = CaptchaRequest("g"),
+                onSolved = { callbacks.incrementAndGet() },
+                onCancel = { callbacks.incrementAndGet() },
+            )
+            val gate = CountDownLatch(1)
+            val t1 = thread {
+                gate.await()
+                coordinator.submitToken(CaptchaToken("c", "r"), id)
+            }
+            val t2 = thread {
+                gate.await()
+                coordinator.cancel(id)
+            }
+            gate.countDown()
+            t1.join(2_000L)
+            t2.join(2_000L)
+            assertEquals(1, callbacks.get())
+            assertNull(coordinator.session.value)
+        }
     }
 }

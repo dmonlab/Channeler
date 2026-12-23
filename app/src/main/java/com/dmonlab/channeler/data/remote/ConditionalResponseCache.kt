@@ -6,14 +6,18 @@ import com.dmonlab.channeler.data.model.FetchResult
 import kotlinx.coroutines.CancellationException
 import retrofit2.Response
 import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
 
 /**
- * In-memory store of the last successful payload + `Last-Modified` header for each
- * read-only endpoint. It powers `If-Modified-Since` requests and `304 Not Modified`
+ * Bounded in-memory LRU store of the last successful payload + `Last-Modified` header for
+ * each read-only endpoint. It powers `If-Modified-Since` requests and `304 Not Modified`
  * reuse, plus graceful offline fallback, without Room (Milestone 3).
  */
-class ConditionalResponseCache {
+class ConditionalResponseCache(
+    private val maxEntries: Int = DEFAULT_MAX_ENTRIES,
+) {
+    init {
+        require(maxEntries > 0) { "maxEntries must be positive" }
+    }
 
     data class Entry(
         val lastModified: String?,
@@ -21,9 +25,13 @@ class ConditionalResponseCache {
         val storedAtMillis: Long,
     )
 
-    private val entries = ConcurrentHashMap<String, Entry>()
+    private val lock = Any()
+    private val entries = object : LinkedHashMap<String, Entry>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>?): Boolean =
+            size > maxEntries
+    }
 
-    fun get(key: String): Entry? = entries[key]
+    fun get(key: String): Entry? = synchronized(lock) { entries[key] }
 
     fun put(
         key: String,
@@ -31,15 +39,31 @@ class ConditionalResponseCache {
         value: Any,
         storedAtMillis: Long = System.currentTimeMillis(),
     ) {
-        entries[key] = Entry(lastModified = lastModified, value = value, storedAtMillis = storedAtMillis)
+        synchronized(lock) {
+            entries[key] = Entry(
+                lastModified = lastModified,
+                value = value,
+                storedAtMillis = storedAtMillis,
+            )
+        }
     }
 
     fun remove(key: String) {
-        entries.remove(key)
+        synchronized(lock) {
+            entries.remove(key)
+        }
     }
 
     fun clear() {
-        entries.clear()
+        synchronized(lock) {
+            entries.clear()
+        }
+    }
+
+    internal fun size(): Int = synchronized(lock) { entries.size }
+
+    companion object {
+        const val DEFAULT_MAX_ENTRIES = 64
     }
 }
 

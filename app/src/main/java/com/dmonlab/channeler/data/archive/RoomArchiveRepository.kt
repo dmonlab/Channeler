@@ -1,5 +1,7 @@
 package com.dmonlab.channeler.data.archive
 
+import androidx.room.RoomDatabase
+import androidx.room.withTransaction
 import com.dmonlab.channeler.data.media.DownloadedMediaItem
 import com.dmonlab.channeler.data.model.ChanThread
 import com.dmonlab.channeler.data.model.DataErrorKind
@@ -11,6 +13,26 @@ import com.dmonlab.channeler.data.repository.ArchiveSyncSummary
 import com.dmonlab.channeler.data.repository.ThreadRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+
+/**
+ * Transaction boundary seam so [RoomArchiveRepository] runs multi-table mutations inside a
+ * real Room transaction in production while remaining testable with in-memory fake DAOs.
+ */
+interface ArchiveTransactionRunner {
+    suspend fun <T> runInTransaction(block: suspend () -> T): T
+
+    companion object {
+        val Direct: ArchiveTransactionRunner = object : ArchiveTransactionRunner {
+            override suspend fun <T> runInTransaction(block: suspend () -> T): T = block()
+        }
+
+        fun forDatabase(database: RoomDatabase): ArchiveTransactionRunner =
+            object : ArchiveTransactionRunner {
+                override suspend fun <T> runInTransaction(block: suspend () -> T): T =
+                    database.withTransaction(block)
+            }
+    }
+}
 
 /**
  * Room-backed [ArchiveRepository].
@@ -26,6 +48,7 @@ class RoomArchiveRepository(
     private val threadRepository: ThreadRepository,
     private val clock: () -> Long = System::currentTimeMillis,
     private val maxArchivedThreads: () -> Int = { 0 },
+    private val transactionRunner: ArchiveTransactionRunner = ArchiveTransactionRunner.Direct,
 ) : ArchiveRepository {
 
     override val threads: Flow<List<ArchivedThread>> =
@@ -98,9 +121,9 @@ class RoomArchiveRepository(
 
     override suspend fun unwatchThread(boardCode: String, threadId: Long) {
         val board = ArchiveThreadKey.normalizeBoardCode(boardCode)
-        postDao.deleteForThread(board, threadId)
-        mediaDao.deleteForThread(board, threadId)
-        threadDao.delete(board, threadId)
+        transactionRunner.runInTransaction {
+            deleteThreadRecords(board, threadId)
+        }
     }
 
     override suspend fun syncThread(boardCode: String, threadId: Long): ArchiveSyncResult {
@@ -209,19 +232,28 @@ class RoomArchiveRepository(
     override suspend fun recordDownloadedMedia(item: DownloadedMediaItem) {
         val board = ArchiveThreadKey.normalizeBoardCode(item.boardCode)
         val entity = item.toArchivedMediaEntity().copy(boardCode = board)
-        mediaDao.upsert(entity)
-        val threadId = item.threadId ?: return
-        val existing = threadDao.getThread(board, threadId) ?: return
-        val savedCount = mediaDao.countForThread(board, threadId)
-        threadDao.upsert(
-            existing.copy(
-                savedMediaCount = savedCount,
-                updatedAtMillis = clock(),
-            ),
-        )
+        transactionRunner.runInTransaction {
+            mediaDao.upsert(entity)
+            val threadId = item.threadId ?: return@runInTransaction
+            val existing = threadDao.getThread(board, threadId) ?: return@runInTransaction
+            val savedCount = mediaDao.countForThread(board, threadId)
+            threadDao.upsert(
+                existing.copy(
+                    savedMediaCount = savedCount,
+                    updatedAtMillis = clock(),
+                ),
+            )
+        }
     }
 
     override suspend fun pruneToLimit(maxThreads: Int): Int {
+        if (maxThreads <= 0) return 0
+        return transactionRunner.runInTransaction {
+            pruneToLimitLocked(maxThreads)
+        }
+    }
+
+    private suspend fun pruneToLimitLocked(maxThreads: Int): Int {
         if (maxThreads <= 0) return 0
         val all = threadDao.getAll()
         if (all.size <= maxThreads) return 0
@@ -234,8 +266,14 @@ class RoomArchiveRepository(
                     .thenBy { it.threadId },
             )
             .take(excess)
-        candidates.forEach { entity -> unwatchThread(entity.boardCode, entity.threadId) }
+        candidates.forEach { entity -> deleteThreadRecords(entity.boardCode, entity.threadId) }
         return candidates.size
+    }
+
+    private suspend fun deleteThreadRecords(board: String, threadId: Long) {
+        postDao.deleteForThread(board, threadId)
+        mediaDao.deleteForThread(board, threadId)
+        threadDao.delete(board, threadId)
     }
 
     private fun prunePriority(status: String): Int = when (status) {
@@ -251,8 +289,9 @@ class RoomArchiveRepository(
         existing: ArchivedThreadEntity?,
         notModified: Boolean = false,
         servedFromCache: Boolean = false,
-    ): ArchiveSyncResult.Success {
+    ): ArchiveSyncResult.Success = transactionRunner.runInTransaction {
         val now = clock()
+        val currentExisting = threadDao.getThread(board, threadId) ?: existing
         val existingPostIds = postDao.getPostIds(board, threadId)
         val diff = PostSnapshotDiffer.diff(existingPostIds, snapshot.posts)
         val sortIndexByPostId = snapshot.posts
@@ -275,8 +314,8 @@ class RoomArchiveRepository(
         val savedMediaCount = mediaDao.countForThread(board, threadId)
         val op = snapshot.op
         val nextStatus = when {
-            existing == null -> ArchivedThreadStatus.ACTIVE
-            existing.status == ArchivedThreadStatus.PAUSED.name -> ArchivedThreadStatus.PAUSED
+            currentExisting == null -> ArchivedThreadStatus.ACTIVE
+            currentExisting.status == ArchivedThreadStatus.PAUSED.name -> ArchivedThreadStatus.PAUSED
             else -> ArchivedThreadStatus.ACTIVE
         }
         val updated = ArchivedThreadEntity(
@@ -288,7 +327,7 @@ class RoomArchiveRepository(
             lastCheckedAtMillis = now,
             lastSyncedAtMillis = now,
             lastModifiedSeconds = snapshot.lastModifiedSeconds,
-            lastModifiedHeader = existing?.lastModifiedHeader,
+            lastModifiedHeader = currentExisting?.lastModifiedHeader,
             postCount = postCount,
             mediaCount = mediaCount,
             savedMediaCount = savedMediaCount,
@@ -296,18 +335,18 @@ class RoomArchiveRepository(
             isSticky = snapshot.isSticky,
             isClosed = snapshot.isClosed,
             isThreadArchived = snapshot.isArchived,
-            wifiOnly = existing?.wifiOnly ?: false,
-            syncIntervalMinutes = existing?.syncIntervalMinutes
+            wifiOnly = currentExisting?.wifiOnly ?: false,
+            syncIntervalMinutes = currentExisting?.syncIntervalMinutes
                 ?: ArchiveThreadKey.DEFAULT_SYNC_INTERVAL_MINUTES,
-            addedAtMillis = existing?.addedAtMillis ?: now,
+            addedAtMillis = currentExisting?.addedAtMillis ?: now,
             updatedAtMillis = now,
         )
         threadDao.upsert(updated)
         val limit = maxArchivedThreads()
         if (limit > 0) {
-            pruneToLimit(limit)
+            pruneToLimitLocked(limit)
         }
-        return ArchiveSyncResult.Success(
+        ArchiveSyncResult.Success(
             thread = updated.toDomain(),
             addedPosts = diff.addedCount,
             notModified = notModified,

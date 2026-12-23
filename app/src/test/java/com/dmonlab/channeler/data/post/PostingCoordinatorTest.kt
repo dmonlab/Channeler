@@ -22,6 +22,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PostingCoordinatorTest {
@@ -255,5 +258,60 @@ class PostingCoordinatorTest {
         coordinator.dismiss(id)
         assertNull(coordinator.active.value.firstOrNull())
         assertTrue(watch.receipts.isEmpty())
+    }
+
+    @Test
+    fun concurrentRetryInvokesActionOnlyOnce() = runTest {
+        val watch = FakeWatchRepository()
+        val coordinator = PostingCoordinator(FakeThreadRepository(listOf(post(1L))), watch, this)
+        repeat(50) {
+            val invocations = AtomicInteger(0)
+            val id = coordinator.beginPosting("g", isNewThread = false, excerpt = "hello", threadId = 42L)
+            coordinator.failPosting(id, "network") { invocations.incrementAndGet() }
+
+            val gate = CountDownLatch(1)
+            val t1 = thread {
+                gate.await()
+                coordinator.retry(id)
+            }
+            val t2 = thread {
+                gate.await()
+                coordinator.retry(id)
+            }
+            gate.countDown()
+            t1.join(2_000L)
+            t2.join(2_000L)
+
+            assertEquals(1, invocations.get())
+            assertEquals(PostingPhase.POSTING, coordinator.active.value.single().phase)
+            coordinator.dismiss(id)
+        }
+    }
+
+    @Test
+    fun confirmFromThreadIsIdempotentAndRecordsOwnPostOnce() = runTest {
+        val watch = FakeWatchRepository()
+        val coordinator = PostingCoordinator(
+            FakeThreadRepository(listOf(post(42L)), notFoundResponses = 10),
+            watch,
+            this,
+            confirmationDelaysMillis = listOf(10_000L),
+        )
+        coordinator.setVisibleThread("g", 42L)
+        val id = coordinator.beginPosting("g", isNewThread = false, excerpt = "", threadId = 42L)
+        coordinator.accepted(id, "g", 42L, postId = 0L, excerpt = "")
+
+        val threadSnapshot = ChanThread(
+            boardCode = "g",
+            threadId = 42L,
+            op = post(42L),
+            replies = listOf(post(100L)),
+        )
+        coordinator.confirmFromThread("g", threadSnapshot)
+        coordinator.confirmFromThread("g", threadSnapshot)
+        advanceUntilIdle()
+
+        assertEquals(PostingPhase.CONFIRMED, coordinator.active.value.single().phase)
+        assertEquals(listOf(100L), watch.ownPosts)
     }
 }

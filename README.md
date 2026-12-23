@@ -26,7 +26,7 @@ Channeler is an open-source Android 4chan client built with Kotlin, Jetpack Comp
 
 ## Build
 
-Requirements: JDK 17, Android SDK 37.1 (`minSdk 24`), Gradle wrapper 9.6.0, AGP 9.5.3, Kotlin/Compose plugin 2.2.10 and Compose BOM 2026.12.00 (Material 3 1.5.0).
+Requirements: JDK 21 (Java 17 bytecode target), Android SDK 37.1 (`minSdk 24`), Gradle wrapper 9.6.0, AGP 9.5.3, Kotlin/Compose plugin 2.2.10 and Compose BOM 2026.12.00 (Material 3 1.5.0).
 
 ```bash
 # Debug build

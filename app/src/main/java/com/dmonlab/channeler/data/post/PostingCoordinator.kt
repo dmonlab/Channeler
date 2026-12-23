@@ -49,27 +49,31 @@ class PostingCoordinator(
     private val scope: CoroutineScope,
     private val confirmationDelaysMillis: List<Long> = DEFAULT_CONFIRMATION_DELAYS_MILLIS,
 ) {
+    private val stateLock = Any()
     private val nextId = AtomicLong(1L)
     private val _active = MutableStateFlow<List<ActivePosting>>(emptyList())
     val active: StateFlow<List<ActivePosting>> = _active.asStateFlow()
 
-    @Volatile
     private var visibleThread: Pair<String, Long>? = null
     private val confirmJobs = mutableMapOf<Long, Job>()
     private val retryActions = mutableMapOf<Long, () -> Unit>()
 
     fun setVisibleThread(boardCode: String?, threadId: Long?) {
-        visibleThread = if (!boardCode.isNullOrBlank() && threadId != null && threadId > 0L) {
-            normalizeBoard(boardCode) to threadId
-        } else {
-            null
+        synchronized(stateLock) {
+            visibleThread = if (!boardCode.isNullOrBlank() && threadId != null && threadId > 0L) {
+                normalizeBoard(boardCode) to threadId
+            } else {
+                null
+            }
         }
     }
 
     /** Clears visibility only if this thread is still the one on screen. */
     fun clearVisibleThread(boardCode: String, threadId: Long) {
-        if (visibleThread == normalizeBoard(boardCode) to threadId) {
-            visibleThread = null
+        synchronized(stateLock) {
+            if (visibleThread == normalizeBoard(boardCode) to threadId) {
+                visibleThread = null
+            }
         }
     }
 
@@ -78,7 +82,7 @@ class PostingCoordinator(
         isNewThread: Boolean,
         excerpt: String,
         threadId: Long? = null,
-    ): Long {
+    ): Long = synchronized(stateLock) {
         val id = nextId.getAndIncrement()
         _active.update { current ->
             current + ActivePosting(
@@ -90,7 +94,7 @@ class PostingCoordinator(
                 isNewThread = isNewThread,
             )
         }
-        return id
+        id
     }
 
     fun failPosting(
@@ -98,52 +102,76 @@ class PostingCoordinator(
         message: String,
         onRetry: (() -> Unit)? = null,
     ) {
-        if (onRetry != null) {
-            retryActions[id] = onRetry
-        } else {
-            retryActions.remove(id)
-        }
-        _active.update { list ->
-            list.map {
-                if (it.id == id) {
-                    it.copy(
-                        phase = PostingPhase.FAILED,
-                        error = message,
-                        canRetry = onRetry != null,
-                    )
-                } else {
-                    it
+        val jobToCancel = synchronized(stateLock) {
+            if (_active.value.none { it.id == id }) {
+                retryActions.remove(id)
+                return
+            }
+            if (onRetry != null) {
+                retryActions[id] = onRetry
+            } else {
+                retryActions.remove(id)
+            }
+            val job = confirmJobs.remove(id)
+            _active.update { list ->
+                list.map {
+                    if (it.id == id) {
+                        it.copy(
+                            phase = PostingPhase.FAILED,
+                            error = message,
+                            canRetry = onRetry != null,
+                        )
+                    } else {
+                        it
+                    }
                 }
             }
+            job
         }
+        jobToCancel?.cancel()
     }
 
     /** Re-queues a failed item and invokes the composer's app-scoped retry action. */
     fun retry(id: Long) {
-        val current = _active.value.firstOrNull { it.id == id } ?: return
-        if (current.phase != PostingPhase.FAILED) return
-        val action = retryActions[id] ?: return
-        _active.update { list ->
-            list.map {
-                if (it.id == id) {
-                    it.copy(
-                        phase = PostingPhase.POSTING,
-                        error = null,
-                        canRetry = false,
-                    )
-                } else {
-                    it
+        val action = synchronized(stateLock) {
+            val current = _active.value.firstOrNull { it.id == id } ?: return
+            if (current.phase != PostingPhase.FAILED) return
+            val retryAction = retryActions.remove(id) ?: return
+            _active.update { list ->
+                list.map {
+                    if (it.id == id) {
+                        it.copy(
+                            phase = PostingPhase.POSTING,
+                            error = null,
+                            canRetry = false,
+                        )
+                    } else {
+                        it
+                    }
                 }
             }
+            retryAction
         }
         action()
     }
 
     fun dismiss(id: Long) {
-        confirmJobs.remove(id)?.cancel()
-        retryActions.remove(id)
-        _active.update { list -> list.filterNot { it.id == id } }
+        val jobToCancel = synchronized(stateLock) {
+            retryActions.remove(id)
+            _active.update { list -> list.filterNot { it.id == id } }
+            confirmJobs.remove(id)
+        }
+        jobToCancel?.cancel()
     }
+
+    private data class AcceptedPlan(
+        val board: String,
+        val threadId: Long,
+        val resolvedPostId: Long?,
+        val isNewThread: Boolean,
+        val isAwayAtCompletion: Boolean,
+        val excerpt: String,
+    )
 
     fun accepted(
         id: Long,
@@ -153,67 +181,96 @@ class PostingCoordinator(
         excerpt: String,
     ) {
         val board = normalizeBoard(boardCode)
-        retryActions.remove(id)
-        val current = _active.value.firstOrNull { it.id == id } ?: return
-        if (threadId <= 0L) {
-            failPosting(id, "Post was accepted but no thread ID was returned.")
-            return
-        }
-        val isAwayAtCompletion = !current.isNewThread && visibleThread != (board to threadId)
-        val resolvedPostId = when {
-            postId > 0L -> postId
-            current.isNewThread -> threadId
-            else -> null
-        }
-        val receiptWhenConfirmed = isAwayAtCompletion && resolvedPostId == null
-        _active.update { list ->
-            list.map {
-                if (it.id == id) {
-                    it.copy(
-                        boardCode = board,
-                        threadId = threadId,
-                        postId = resolvedPostId,
-                        phase = PostingPhase.WAITING,
-                        error = null,
-                        ownPostRecorded = resolvedPostId != null,
-                        receiptWhenConfirmed = receiptWhenConfirmed,
-                    )
-                } else {
-                    it
+        val plan: AcceptedPlan = synchronized(stateLock) {
+            retryActions.remove(id)
+            val current = _active.value.firstOrNull { it.id == id } ?: return
+            if (threadId <= 0L) {
+                _active.update { list ->
+                    list.map {
+                        if (it.id == id) {
+                            it.copy(
+                                phase = PostingPhase.FAILED,
+                                error = "Post was accepted but no thread ID was returned.",
+                                canRetry = false,
+                            )
+                        } else {
+                            it
+                        }
+                    }
+                }
+                return
+            }
+            val isAwayAtCompletion = !current.isNewThread && visibleThread != (board to threadId)
+            val resolvedPostId = when {
+                postId > 0L -> postId
+                current.isNewThread -> threadId
+                else -> null
+            }
+            val receiptWhenConfirmed = isAwayAtCompletion && resolvedPostId == null
+            _active.update { list ->
+                list.map {
+                    if (it.id == id) {
+                        it.copy(
+                            boardCode = board,
+                            threadId = threadId,
+                            postId = resolvedPostId,
+                            phase = PostingPhase.WAITING,
+                            error = null,
+                            ownPostRecorded = resolvedPostId != null,
+                            receiptWhenConfirmed = receiptWhenConfirmed,
+                        )
+                    } else {
+                        it
+                    }
                 }
             }
+            AcceptedPlan(
+                board = board,
+                threadId = threadId,
+                resolvedPostId = resolvedPostId,
+                isNewThread = current.isNewThread,
+                isAwayAtCompletion = isAwayAtCompletion,
+                excerpt = excerpt,
+            )
         }
-        if (resolvedPostId != null) {
+        if (plan.resolvedPostId != null) {
             scope.launch {
                 watchRepository.recordOwnPost(
-                    boardCode = board,
-                    threadId = threadId,
-                    postId = resolvedPostId,
-                    isOp = current.isNewThread,
-                    excerpt = excerpt,
+                    boardCode = plan.board,
+                    threadId = plan.threadId,
+                    postId = plan.resolvedPostId,
+                    isOp = plan.isNewThread,
+                    excerpt = plan.excerpt,
                 )
-                if (isAwayAtCompletion) {
-                    watchRepository.recordPostReceipt(board, threadId, resolvedPostId, excerpt)
+                if (plan.isAwayAtCompletion) {
+                    watchRepository.recordPostReceipt(
+                        plan.board,
+                        plan.threadId,
+                        plan.resolvedPostId,
+                        plan.excerpt,
+                    )
                     dismiss(id)
                 }
             }
-            if (!isAwayAtCompletion) {
-                startConfirmation(id, board, threadId, resolvedPostId)
+            if (!plan.isAwayAtCompletion) {
+                startConfirmation(id, plan.board, plan.threadId, plan.resolvedPostId)
             }
         } else {
             // Some delayed responses omit the reply number. Wait until the thread
             // exposes it, then record the own-post entry, receipt and confirmation.
-            startConfirmation(id, board, threadId, postId = null)
+            startConfirmation(id, plan.board, plan.threadId, postId = null)
         }
     }
 
     /** Called by Thread Detail after a refresh so confirmation happens on real thread data. */
     fun confirmFromThread(boardCode: String, thread: ChanThread) {
         val board = normalizeBoard(boardCode)
-        val matched = _active.value.filter {
-            it.phase == PostingPhase.WAITING &&
-                it.boardCode == board &&
-                it.threadId == thread.threadId
+        val matched = synchronized(stateLock) {
+            _active.value.filter {
+                it.phase == PostingPhase.WAITING &&
+                    it.boardCode == board &&
+                    it.threadId == thread.threadId
+            }
         }
         for (posting in matched) {
             val resolvedPostId = resolvePostId(thread, posting) ?: continue
@@ -223,12 +280,14 @@ class PostingCoordinator(
 
     /** Persists the coordinator-owned View-your-post countdown progress. */
     fun updateCountdown(id: Long, remainingMillis: Long) {
-        _active.update { list ->
-            list.map {
-                if (it.id == id && it.phase == PostingPhase.CONFIRMED) {
-                    it.copy(countdownRemainingMillis = remainingMillis.coerceAtLeast(0L))
-                } else {
-                    it
+        synchronized(stateLock) {
+            _active.update { list ->
+                list.map {
+                    if (it.id == id && it.phase == PostingPhase.CONFIRMED) {
+                        it.copy(countdownRemainingMillis = remainingMillis.coerceAtLeast(0L))
+                    } else {
+                        it
+                    }
                 }
             }
         }
@@ -236,11 +295,13 @@ class PostingCoordinator(
 
     /** Manual refresh request from the waiting pill; also restarts background checks. */
     fun checkNow(id: Long) {
-        val posting = _active.value.firstOrNull { it.id == id } ?: return
-        val board = posting.boardCode
-        val threadId = posting.threadId ?: return
-        if (posting.phase != PostingPhase.WAITING) return
-        startConfirmation(id, board, threadId, posting.postId)
+        val target = synchronized(stateLock) {
+            val posting = _active.value.firstOrNull { it.id == id } ?: return
+            val threadId = posting.threadId ?: return
+            if (posting.phase != PostingPhase.WAITING) return
+            Triple(posting.boardCode, threadId, posting.postId)
+        }
+        startConfirmation(id, target.first, target.second, target.third)
     }
 
     private fun startConfirmation(
@@ -249,29 +310,49 @@ class PostingCoordinator(
         threadId: Long,
         postId: Long?,
     ) {
-        confirmJobs.remove(id)?.cancel()
-        confirmJobs[id] = scope.launch {
-            var attempt = 0
-            while (true) {
-                val posting = _active.value.firstOrNull {
-                    it.id == id && it.phase == PostingPhase.WAITING
-                } ?: return@launch
-                val fresh = threadRepository.getThreadFresh(board, threadId)
-                if (fresh is FetchResult.Success) {
-                    val resolvedPostId = resolvePostId(
-                        thread = fresh.data,
-                        posting = posting.copy(postId = postId ?: posting.postId),
-                    )
-                    if (resolvedPostId != null) {
-                        markConfirmed(id, resolvedPostId)
-                        return@launch
+        val previousJob = synchronized(stateLock) {
+            val isStillWaiting = _active.value.any {
+                it.id == id && it.phase == PostingPhase.WAITING
+            }
+            if (!isStillWaiting) return
+            val existing = confirmJobs.remove(id)
+            var launched: Job? = null
+            launched = scope.launch {
+                try {
+                    var attempt = 0
+                    while (true) {
+                        val posting = synchronized(stateLock) {
+                            _active.value.firstOrNull {
+                                it.id == id && it.phase == PostingPhase.WAITING
+                            }
+                        } ?: return@launch
+                        val fresh = threadRepository.getThreadFresh(board, threadId)
+                        if (fresh is FetchResult.Success) {
+                            val resolvedPostId = resolvePostId(
+                                thread = fresh.data,
+                                posting = posting.copy(postId = postId ?: posting.postId),
+                            )
+                            if (resolvedPostId != null) {
+                                markConfirmed(id, resolvedPostId)
+                                return@launch
+                            }
+                        }
+                        if (attempt >= confirmationDelaysMillis.size) return@launch
+                        delay(confirmationDelaysMillis[attempt])
+                        attempt++
+                    }
+                } finally {
+                    synchronized(stateLock) {
+                        if (confirmJobs[id] === launched) {
+                            confirmJobs.remove(id)
+                        }
                     }
                 }
-                if (attempt >= confirmationDelaysMillis.size) return@launch
-                delay(confirmationDelaysMillis[attempt])
-                attempt++
             }
+            confirmJobs[id] = launched
+            existing
         }
+        previousJob?.cancel()
     }
 
     private fun resolvePostId(thread: ChanThread, posting: ActivePosting): Long? {
@@ -295,48 +376,72 @@ class PostingCoordinator(
         return candidates.maxOfOrNull { it.postId }
     }
 
+    private data class ConfirmedPlan(
+        val board: String,
+        val threadId: Long,
+        val finalPostId: Long,
+        val isNewThread: Boolean,
+        val excerpt: String,
+        val shouldRecordOwnPost: Boolean,
+        val needsReceipt: Boolean,
+        val jobToCancel: Job?,
+    )
+
     private fun markConfirmed(id: Long, resolvedPostId: Long? = null) {
-        val posting = _active.value.firstOrNull { it.id == id } ?: return
-        val finalPostId = resolvedPostId?.takeIf { it > 0L }
-            ?: posting.postId?.takeIf { it > 0L }
-            ?: return
-        val board = posting.boardCode
-        val threadId = posting.threadId ?: return
-        val shouldRecordOwnPost = !posting.ownPostRecorded
-        val needsReceipt = posting.receiptWhenConfirmed
-        confirmJobs.remove(id)?.cancel()
-        _active.update { list ->
-            list.map {
-                if (it.id == id) {
-                    it.copy(
-                        postId = finalPostId,
-                        phase = PostingPhase.CONFIRMED,
-                        countdownRemainingMillis = CONFIRM_COUNTDOWN_MILLIS,
-                        error = null,
-                        ownPostRecorded = it.ownPostRecorded || shouldRecordOwnPost,
-                    )
-                } else {
-                    it
+        val plan = synchronized(stateLock) {
+            val posting = _active.value.firstOrNull { it.id == id } ?: return
+            if (posting.phase != PostingPhase.WAITING) return
+            val finalPostId = resolvedPostId?.takeIf { it > 0L }
+                ?: posting.postId?.takeIf { it > 0L }
+                ?: return
+            val threadId = posting.threadId ?: return
+            val shouldRecordOwnPost = !posting.ownPostRecorded
+            val needsReceipt = posting.receiptWhenConfirmed
+            val job = confirmJobs.remove(id)
+            _active.update { list ->
+                list.map {
+                    if (it.id == id) {
+                        it.copy(
+                            postId = finalPostId,
+                            phase = PostingPhase.CONFIRMED,
+                            countdownRemainingMillis = CONFIRM_COUNTDOWN_MILLIS,
+                            error = null,
+                            ownPostRecorded = it.ownPostRecorded || shouldRecordOwnPost,
+                        )
+                    } else {
+                        it
+                    }
                 }
             }
+            ConfirmedPlan(
+                board = posting.boardCode,
+                threadId = threadId,
+                finalPostId = finalPostId,
+                isNewThread = posting.isNewThread,
+                excerpt = posting.excerpt,
+                shouldRecordOwnPost = shouldRecordOwnPost,
+                needsReceipt = needsReceipt,
+                jobToCancel = job,
+            )
         }
-        if (shouldRecordOwnPost || needsReceipt) {
+        plan.jobToCancel?.cancel()
+        if (plan.shouldRecordOwnPost || plan.needsReceipt) {
             scope.launch {
-                if (shouldRecordOwnPost) {
+                if (plan.shouldRecordOwnPost) {
                     watchRepository.recordOwnPost(
-                        boardCode = board,
-                        threadId = threadId,
-                        postId = finalPostId,
-                        isOp = posting.isNewThread,
-                        excerpt = posting.excerpt,
+                        boardCode = plan.board,
+                        threadId = plan.threadId,
+                        postId = plan.finalPostId,
+                        isOp = plan.isNewThread,
+                        excerpt = plan.excerpt,
                     )
                 }
-                if (needsReceipt) {
+                if (plan.needsReceipt) {
                     watchRepository.recordPostReceipt(
-                        boardCode = board,
-                        threadId = threadId,
-                        postId = finalPostId,
-                        excerpt = posting.excerpt,
+                        boardCode = plan.board,
+                        threadId = plan.threadId,
+                        postId = plan.finalPostId,
+                        excerpt = plan.excerpt,
                     )
                     dismiss(id)
                 }

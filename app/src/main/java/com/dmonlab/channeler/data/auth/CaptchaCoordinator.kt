@@ -48,6 +48,7 @@ data class CaptchaSession(
 class CaptchaCoordinator(
     private val scope: CoroutineScope,
 ) {
+    private val stateLock = Any()
     private val nextId = AtomicLong(1L)
     private val _sessions = MutableStateFlow<List<CaptchaSession>>(emptyList())
     val sessions: StateFlow<List<CaptchaSession>> = _sessions.asStateFlow()
@@ -65,7 +66,7 @@ class CaptchaCoordinator(
         request: CaptchaRequest,
         onSolved: (CaptchaToken) -> Unit,
         onCancel: () -> Unit = {},
-    ): Long {
+    ): Long = synchronized(stateLock) {
         val id = nextId.getAndIncrement()
         onSolvedCallbacks[id] = onSolved
         onCancelCallbacks[id] = onCancel
@@ -76,47 +77,62 @@ class CaptchaCoordinator(
             phase = if (hasActive) CaptchaPhase.QUEUED else CaptchaPhase.LOADING,
         )
         _sessions.value = _sessions.value + newSession
-        publishActive()
-        return id
+        publishActiveLocked()
+        id
     }
 
     fun minimize(sessionId: Long? = null) {
-        updateActive(sessionId) { it.copy(minimized = true) }
+        synchronized(stateLock) {
+            updateActiveLocked(sessionId) { it.copy(minimized = true) }
+        }
     }
 
     fun expand(sessionId: Long? = null) {
-        updateActive(sessionId) { it.copy(minimized = false) }
+        synchronized(stateLock) {
+            updateActiveLocked(sessionId) { it.copy(minimized = false) }
+        }
     }
 
     fun cancel(sessionId: Long? = null) {
-        val targetId = sessionId ?: _session.value?.id ?: return
-        val callback = onCancelCallbacks[targetId]
-        removeSession(targetId)
+        val (callback, jobToCancel) = synchronized(stateLock) {
+            val targetId = sessionId ?: _session.value?.id ?: return
+            val cb = onCancelCallbacks[targetId]
+            val job = removeSessionLocked(targetId)
+            cb to job
+        }
+        jobToCancel?.cancel()
         callback?.invoke()
     }
 
     fun submitToken(token: CaptchaToken, sessionId: Long? = null) {
         if (!token.isValid()) return
-        val targetId = sessionId ?: _session.value?.id ?: return
-        val callback = onSolvedCallbacks[targetId]
-        removeSession(targetId)
+        val (callback, jobToCancel) = synchronized(stateLock) {
+            val targetId = sessionId ?: _session.value?.id ?: return
+            val cb = onSolvedCallbacks[targetId]
+            val job = removeSessionLocked(targetId)
+            cb to job
+        }
+        jobToCancel?.cancel()
         callback?.invoke(token)
     }
 
     /** Called by the WebView host when the widget page reports a cooldown. */
     fun reportWait(seconds: Int) {
         if (seconds <= 0) return
-        val current = _session.value ?: return
-        if (current.phase == CaptchaPhase.WAITING) return
-        val normalized = seconds.coerceIn(1, MAX_WAIT_SECONDS)
-        updateActive(current.id) {
-            it.copy(
-                phase = CaptchaPhase.WAITING,
-                waitTotalSeconds = normalized,
-                waitRemainingSeconds = normalized,
-            )
+        val jobToCancel = synchronized(stateLock) {
+            val current = _session.value ?: return
+            if (current.phase == CaptchaPhase.WAITING) return
+            val normalized = seconds.coerceIn(1, MAX_WAIT_SECONDS)
+            updateActiveLocked(current.id) {
+                it.copy(
+                    phase = CaptchaPhase.WAITING,
+                    waitTotalSeconds = normalized,
+                    waitRemainingSeconds = normalized,
+                )
+            }
+            startCountdownLocked(current.id)
         }
-        startCountdown(current.id)
+        jobToCancel?.cancel()
     }
 
     /**
@@ -125,20 +141,24 @@ class CaptchaCoordinator(
      * refresh cooldown, not a generation blocker.
      */
     fun reportPageReady() {
-        val current = _session.value ?: return
-        if (current.phase == CaptchaPhase.READY) return
-        countdownJob?.cancel()
-        countdownJob = null
-        updateActive(current.id) {
-            it.copy(
-                phase = CaptchaPhase.READY,
-                waitTotalSeconds = 0,
-                waitRemainingSeconds = 0,
-            )
+        val jobToCancel = synchronized(stateLock) {
+            val current = _session.value ?: return
+            if (current.phase == CaptchaPhase.READY) return
+            val job = countdownJob
+            countdownJob = null
+            updateActiveLocked(current.id) {
+                it.copy(
+                    phase = CaptchaPhase.READY,
+                    waitTotalSeconds = 0,
+                    waitRemainingSeconds = 0,
+                )
+            }
+            job
         }
+        jobToCancel?.cancel()
     }
 
-    private fun updateActive(
+    private fun updateActiveLocked(
         sessionId: Long?,
         transform: (CaptchaSession) -> CaptchaSession,
     ) {
@@ -146,38 +166,53 @@ class CaptchaCoordinator(
         _sessions.value = _sessions.value.map { session ->
             if (session.id == activeId && !session.isQueued) transform(session) else session
         }
-        publishActive()
+        publishActiveLocked()
     }
 
-    private fun startCountdown(sessionId: Long) {
-        countdownJob?.cancel()
-        countdownJob = scope.launch {
+    private fun startCountdownLocked(sessionId: Long): Job? {
+        val previous = countdownJob
+        var launched: Job? = null
+        launched = scope.launch {
             while (true) {
                 delay(1_000L)
-                val current = _session.value ?: return@launch
-                if (current.id != sessionId || current.phase != CaptchaPhase.WAITING) {
-                    return@launch
-                }
-                val next = (current.waitRemainingSeconds - 1).coerceAtLeast(0)
-                if (next > 0) {
-                    updateActive(sessionId) { it.copy(waitRemainingSeconds = next) }
-                } else {
-                    updateActive(sessionId) {
-                        it.copy(
-                            phase = CaptchaPhase.PREPARING,
-                            waitRemainingSeconds = 0,
-                            reloadNonce = it.reloadNonce + 1,
-                        )
+                val keepRunning = synchronized(stateLock) {
+                    if (countdownJob !== launched) return@synchronized false
+                    val current = _session.value ?: return@synchronized false
+                    if (current.id != sessionId || current.phase != CaptchaPhase.WAITING) {
+                        return@synchronized false
                     }
-                    return@launch
+                    val next = (current.waitRemainingSeconds - 1).coerceAtLeast(0)
+                    if (next > 0) {
+                        updateActiveLocked(sessionId) { it.copy(waitRemainingSeconds = next) }
+                        true
+                    } else {
+                        updateActiveLocked(sessionId) {
+                            it.copy(
+                                phase = CaptchaPhase.PREPARING,
+                                waitRemainingSeconds = 0,
+                                reloadNonce = it.reloadNonce + 1,
+                            )
+                        }
+                        countdownJob = null
+                        false
+                    }
                 }
+                if (!keepRunning) return@launch
             }
         }
+        countdownJob = launched
+        return previous
     }
 
-    private fun removeSession(sessionId: Long) {
-        countdownJob?.cancel()
-        countdownJob = null
+    private fun removeSessionLocked(sessionId: Long): Job? {
+        val wasActive = _session.value?.id == sessionId
+        val jobToCancel = if (wasActive) {
+            val job = countdownJob
+            countdownJob = null
+            job
+        } else {
+            null
+        }
         onSolvedCallbacks.remove(sessionId)
         onCancelCallbacks.remove(sessionId)
         var remaining = _sessions.value.filterNot { it.id == sessionId }
@@ -199,10 +234,11 @@ class CaptchaCoordinator(
             }
         }
         _sessions.value = remaining
-        publishActive()
+        publishActiveLocked()
+        return jobToCancel
     }
 
-    private fun publishActive() {
+    private fun publishActiveLocked() {
         _session.value = _sessions.value.firstOrNull { !it.isQueued }
     }
 

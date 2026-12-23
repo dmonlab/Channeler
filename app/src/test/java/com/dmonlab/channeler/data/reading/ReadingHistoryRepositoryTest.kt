@@ -122,4 +122,66 @@ class ReadingHistoryRepositoryTest {
         assertFalse(repo.viewedThreads.value.isEmpty())
         assertEquals(2, repo.viewedThreads.value.size)
     }
+
+    @Test
+    fun capsAndPrunesOldestViewedEntriesAndReadPositions() {
+        val store = InMemorySettingsKeyValueStore()
+        val repo = SharedPreferencesReadingHistoryRepository(
+            store = store,
+            maxViewedThreads = 2,
+            maxViewedMedia = 2,
+            maxViewedPosts = 3,
+            maxReadPositions = 2,
+        )
+
+        repo.markThreadViewed("g", 1L)
+        repo.markThreadViewed("g", 2L)
+        repo.markThreadViewed("g", 3L)
+        assertEquals(setOf("g/2", "g/3"), repo.viewedThreads.value)
+
+        repo.markMediaViewed("g", 10L)
+        repo.markMediaViewed("g", 20L)
+        repo.markMediaViewed("g", 30L)
+        assertEquals(setOf("g/20", "g/30"), repo.viewedMedia.value)
+
+        repo.markPostsViewed("g", 100L, listOf(1L, 2L, 3L, 4L))
+        assertEquals(setOf("g/100/2", "g/100/3", "g/100/4"), repo.viewedPosts.value)
+
+        repo.saveReadPosition("g", 1L, 10)
+        repo.saveReadPosition("g", 2L, 20)
+        // Updating thread 1 refreshes its recency so thread 2 is evicted next.
+        repo.saveReadPosition("g", 1L, 15)
+        repo.saveReadPosition("g", 3L, 30)
+        assertEquals(15, repo.readPosition("g", 1L))
+        assertNull(repo.readPosition("g", 2L))
+        assertEquals(30, repo.readPosition("g", 3L))
+
+        val reloaded = SharedPreferencesReadingHistoryRepository(
+            store = store,
+            maxViewedThreads = 2,
+            maxViewedMedia = 2,
+            maxViewedPosts = 3,
+            maxReadPositions = 2,
+        )
+        assertEquals(setOf("g/2", "g/3"), reloaded.viewedThreads.value)
+        assertEquals(setOf("g/20", "g/30"), reloaded.viewedMedia.value)
+        assertEquals(setOf("g/100/2", "g/100/3", "g/100/4"), reloaded.viewedPosts.value)
+        assertEquals(15, reloaded.readPosition("g", 1L))
+        assertNull(reloaded.readPosition("g", 2L))
+        assertEquals(30, reloaded.readPosition("g", 3L))
+    }
+
+    @Test
+    fun migratesAndPrunesOversizedLegacyStringSetData() {
+        val store = InMemorySettingsKeyValueStore()
+        store.putStringSet("viewed_threads", setOf("g/1", "g/2", "g/3", "g/4"))
+
+        val repo = SharedPreferencesReadingHistoryRepository(
+            store = store,
+            maxViewedThreads = 2,
+        )
+
+        assertEquals(2, repo.viewedThreads.value.size)
+        assertNull(store.getStringSet("viewed_threads"))
+    }
 }

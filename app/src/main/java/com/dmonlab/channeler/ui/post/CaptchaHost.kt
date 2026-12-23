@@ -188,6 +188,16 @@ private fun CaptchaSessionHost(
                 view: WebView?,
                 request: WebResourceRequest?,
             ): Boolean = !CaptchaNavigationPolicy.shouldAllow(request?.url?.toString())
+
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                request: WebResourceRequest?,
+            ): WebResourceResponse? {
+                if (CaptchaNavigationPolicy.isCleartextHttp(request?.url?.toString())) {
+                    return blockedCleartextResponse()
+                }
+                return super.shouldInterceptRequest(view, request)
+            }
         }
         view.loadDataWithBaseURL(
             CaptchaChallengePage.BASE_URL,

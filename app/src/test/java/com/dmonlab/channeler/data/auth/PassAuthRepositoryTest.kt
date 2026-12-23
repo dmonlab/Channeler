@@ -1,6 +1,7 @@
 package com.dmonlab.channeler.data.auth
 
 import kotlinx.coroutines.test.runTest
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -103,5 +104,152 @@ class PassAuthRepositoryTest {
         assertEquals(PassLoginResult.InvalidCredentials, result)
         assertEquals(PassAuthState.SignedOut, repository.authState.value)
         assertTrue(keyValue.values.isEmpty())
+    }
+
+    @Test
+    fun rejectsCookieFromUnexpectedRedirectHost() = runTest {
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val prior = Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(302)
+                    .message("Found")
+                    .header("Location", "https://evil.example/auth")
+                    .build()
+                val redirectedRequest = Request.Builder()
+                    .url("https://evil.example/auth")
+                    .build()
+                Response.Builder()
+                    .request(redirectedRequest)
+                    .priorResponse(prior)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .header(
+                        "Set-Cookie",
+                        "pass_id=attacker-cookie; Max-Age=3600; Path=/; Secure; HttpOnly",
+                    )
+                    .body("<html><body>OK</body></html>".toResponseBody("text/html".toMediaType()))
+                    .build()
+            }
+            .build()
+        val keyValue = InMemorySettingsKeyValueStore()
+        val store = KeystorePassSessionStore(keyValue, FakePassSessionCipher(), { now })
+        val repository = PassAuthRepository(client, store, clock = { now })
+
+        val result = repository.login("TOKEN-1234", "9876")
+
+        assertTrue(result is PassLoginResult.NetworkError)
+        assertEquals(PassAuthState.SignedOut, repository.authState.value)
+        assertTrue(keyValue.values.isEmpty())
+    }
+
+    @Test
+    fun rejectsCookieFromPlaintextHttpRedirectOrigin() = runTest {
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val prior = Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(302)
+                    .message("Found")
+                    .header("Location", "http://sys.4chan.org/auth")
+                    .build()
+                val downgradedRequest = Request.Builder()
+                    .url("http://sys.4chan.org/auth")
+                    .build()
+                Response.Builder()
+                    .request(downgradedRequest)
+                    .priorResponse(prior)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .header(
+                        "Set-Cookie",
+                        "pass_id=downgraded-cookie; Max-Age=3600; Path=/",
+                    )
+                    .body("<html><body>OK</body></html>".toResponseBody("text/html".toMediaType()))
+                    .build()
+            }
+            .build()
+        val keyValue = InMemorySettingsKeyValueStore()
+        val store = KeystorePassSessionStore(keyValue, FakePassSessionCipher(), { now })
+        val repository = PassAuthRepository(client, store, clock = { now })
+
+        val result = repository.login("TOKEN-1234", "9876")
+
+        assertTrue(result is PassLoginResult.NetworkError)
+        assertEquals(PassAuthState.SignedOut, repository.authState.value)
+        assertTrue(keyValue.values.isEmpty())
+    }
+
+    @Test
+    fun acceptsCookieFromExpectedHttpsAuthOriginBeforeRedirectToDifferentHost() = runTest {
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val prior = Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(302)
+                    .message("Found")
+                    .header(
+                        "Set-Cookie",
+                        "pass_id=trusted-cookie; Max-Age=3600; Path=/; Secure; HttpOnly",
+                    )
+                    .header("Location", "https://www.4chan.org/pass")
+                    .build()
+                val landingRequest = Request.Builder()
+                    .url("https://www.4chan.org/pass")
+                    .build()
+                Response.Builder()
+                    .request(landingRequest)
+                    .priorResponse(prior)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .header(
+                        "Set-Cookie",
+                        "pass_id=ignored-cookie; Max-Age=3600; Path=/; Secure; HttpOnly",
+                    )
+                    .body("<html><body>Logged in</body></html>".toResponseBody("text/html".toMediaType()))
+                    .build()
+            }
+            .build()
+        val keyValue = InMemorySettingsKeyValueStore()
+        val store = KeystorePassSessionStore(keyValue, FakePassSessionCipher(), { now })
+        val repository = PassAuthRepository(client, store, clock = { now })
+
+        val result = repository.login("TOKEN-1234", "9876")
+
+        assertTrue(result is PassLoginResult.Success)
+        result as PassLoginResult.Success
+        assertEquals("pass_id=trusted-cookie", result.cookieHeader)
+        assertEquals("pass_id=trusted-cookie", store.getSessionCookie())
+    }
+
+    @Test
+    fun rejectsNonHttpsAuthEndpoint() = runTest {
+        var executed = false
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                executed = true
+                chain.proceed(chain.request())
+            }
+            .build()
+        val keyValue = InMemorySettingsKeyValueStore()
+        val store = KeystorePassSessionStore(keyValue, FakePassSessionCipher(), { now })
+        val repository = PassAuthRepository(
+            client = client,
+            sessionStore = store,
+            authUrl = "http://sys.4chan.org/auth".toHttpUrl(),
+            clock = { now },
+        )
+
+        val result = repository.login("TOKEN-1234", "9876")
+
+        assertTrue(result is PassLoginResult.NetworkError)
+        assertFalse(executed)
+        assertEquals(PassAuthState.SignedOut, repository.authState.value)
     }
 }

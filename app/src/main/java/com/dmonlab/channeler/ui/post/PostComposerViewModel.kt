@@ -30,6 +30,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.random.Random
 
 /**
@@ -40,18 +43,18 @@ import kotlin.random.Random
  * retained in state beyond the in-flight request.
  */
 class PostComposerViewModel(
-    private val postRepository: PostRepository,
+    postRepository: PostRepository,
     private val uploadMediaPreparer: UploadMediaPreparer,
     mode: ComposerMode,
     private val passAuthState: StateFlow<PassAuthState> = MutableStateFlow(PassAuthState.SignedOut),
     initialComment: String = "",
-    private val clock: () -> Long = System::currentTimeMillis,
-    private val captchaUseDelayMillis: () -> Long = {
+    clock: () -> Long = System::currentTimeMillis,
+    captchaUseDelayMillis: () -> Long = {
         1_000L + Random.nextLong(0L, 1_000L)
     },
-    private val submissionScope: CoroutineScope? = null,
-    private val postingCoordinator: PostingCoordinator? = null,
-    private val captchaCoordinator: CaptchaCoordinator? = null,
+    submissionScope: CoroutineScope? = null,
+    postingCoordinator: PostingCoordinator? = null,
+    captchaCoordinator: CaptchaCoordinator? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -66,8 +69,27 @@ class PostComposerViewModel(
     private val _events = Channel<PostSubmitted>(Channel.BUFFERED)
     val events: Flow<PostSubmitted> = _events.receiveAsFlow()
 
-    private var cooldownJob: Job? = null
-    private var captchaRequestedAtMillis: Long? = null
+    private val submissionController = ComposerSubmissionController(
+        postRepository = postRepository,
+        uploadMediaPreparer = uploadMediaPreparer,
+        clock = clock,
+        captchaUseDelayMillis = captchaUseDelayMillis,
+        submissionScope = submissionScope ?: viewModelScope,
+        postingCoordinator = postingCoordinator,
+        captchaCoordinator = captchaCoordinator,
+        callbacks = object : ComposerUiCallbacks {
+            override fun currentDraft(): DraftSnapshot? =
+                _uiState.value.toDraftSnapshot().takeIf { it.hasContent }
+
+            override fun updateUiState(transform: (PostComposerState) -> PostComposerState) {
+                _uiState.update(transform)
+            }
+
+            override suspend fun emitSubmitted(event: PostSubmitted) {
+                _events.send(event)
+            }
+        },
+    )
 
     init {
         viewModelScope.launch {
@@ -75,6 +97,11 @@ class PostComposerViewModel(
                 _uiState.update { it.copy(authState = auth) }
             }
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        submissionController.detachViewModel()
     }
 
     fun onNameChange(value: String) {
@@ -129,276 +156,16 @@ class PostComposerViewModel(
     fun onCaptchaSolved(token: CaptchaToken) {
         if (!token.isValid()) return
         // The challenge is single-use; drop the request before retrying with the token.
+        val draft = _uiState.value.toDraftSnapshot()
         _uiState.update { it.copy(pendingCaptcha = null) }
-        (submissionScope ?: viewModelScope).launch { submitInternal(token) }
+        submissionController.submitWithCaptcha(draft = draft, token = token)
     }
 
     fun submit() {
-        (submissionScope ?: viewModelScope).launch { submitInternal(captchaToken = null) }
+        submissionController.submitFresh(_uiState.value.toDraftSnapshot())
     }
 
-    private fun launchRetry(postingId: Long) {
-        (submissionScope ?: viewModelScope).launch {
-            submitInternal(captchaToken = null, existingPostingId = postingId)
-        }
-    }
-
-    private fun markFailed(
-        postingId: Long?,
-        message: String,
-        retryable: Boolean = true,
-    ) {
-        val id = postingId ?: return
-        postingCoordinator?.failPosting(
-            id = id,
-            message = message,
-            onRetry = if (retryable) ({ launchRetry(id) }) else null,
-        )
-    }
-
-    private suspend fun submitInternal(
-        captchaToken: CaptchaToken?,
-        existingPostingId: Long? = null,
-    ) {
-        val current = _uiState.value
-        if (current.isSubmitting || current.cooldownSeconds > 0L) return
-        if (!current.hasContent) {
-            _uiState.update {
-                it.copy(error = ComposerError.Validation("Add a comment or attachment before posting."))
-            }
-            return
-        }
-
-        val draftForPosting = current
-        val postingId = existingPostingId ?: postingCoordinator?.beginPosting(
-            boardCode = draftForPosting.mode.boardCode,
-            isNewThread = draftForPosting.isNewThread,
-            excerpt = draftForPosting.comment.ifBlank { draftForPosting.subject },
-            threadId = (draftForPosting.mode as? ComposerMode.Reply)?.threadId,
-        )
-
-        _uiState.update {
-            it.copy(isSubmitting = true, error = null, pendingCaptcha = null)
-        }
-
-        var preparedAttachment: PostAttachment? = null
-        try {
-            if (captchaToken != null) {
-                awaitCaptchaUseDelay()
-            }
-            val draft = _uiState.value
-            val attachment = if (draft.attachment != null) {
-                when (
-                    val prepared = uploadMediaPreparer.prepareFromUri(
-                        uri = draft.attachment.uri,
-                        displayName = draft.attachment.displayName,
-                        mimeType = draft.attachment.mimeType,
-                    )
-                ) {
-                    is UploadPreparationResult.Invalid -> {
-                        markFailed(postingId, prepared.reason, retryable = false)
-                        _uiState.update {
-                            it.copy(
-                                isSubmitting = false,
-                                error = ComposerError.Attachment(prepared.reason),
-                            )
-                        }
-                        return
-                    }
-
-                    is UploadPreparationResult.Ready -> prepared.attachment.also {
-                        preparedAttachment = it
-                    }
-                }
-            } else {
-                null
-            }
-
-            val result = when (val mode = draft.mode) {
-                is ComposerMode.Reply -> postRepository.submitReply(
-                    ReplyRequest(
-                        boardCode = mode.boardCode,
-                        threadId = mode.threadId,
-                        comment = draft.comment,
-                        name = draft.name.trim().takeIf { it.isNotEmpty() },
-                        attachment = attachment,
-                        captchaToken = captchaToken,
-                    ),
-                )
-
-                is ComposerMode.NewThread -> postRepository.submitThread(
-                    NewThreadRequest(
-                        boardCode = mode.boardCode,
-                        comment = draft.comment,
-                        subject = draft.subject.trim().takeIf { it.isNotEmpty() },
-                        name = draft.name.trim().takeIf { it.isNotEmpty() },
-                        attachment = attachment,
-                        captchaToken = captchaToken,
-                    ),
-                )
-            }
-            handleResult(draft.mode, result, postingId, draft.comment.ifBlank { draft.subject })
-        } catch (cancellation: CancellationException) {
-            postingId?.let { postingCoordinator?.dismiss(it) }
-            _uiState.update { it.copy(isSubmitting = false) }
-            throw cancellation
-        } catch (error: Exception) {
-            markFailed(postingId, error.message ?: "Posting failed.")
-            _uiState.update {
-                it.copy(
-                    isSubmitting = false,
-                    error = ComposerError.NetworkError(
-                        error.message ?: "Posting failed.",
-                    ),
-                )
-            }
-        } finally {
-            preparedAttachment?.let { attachment ->
-                try {
-                    uploadMediaPreparer.cleanup(attachment)
-                } catch (_: Exception) {
-                    // Best-effort staging cleanup; never hide the posting result.
-                }
-            }
-        }
-    }
-
-    private suspend fun handleResult(
-        mode: ComposerMode,
-        result: PostResult,
-        postingId: Long?,
-        excerpt: String,
-    ) {
-        when (result) {
-            is PostResult.Success -> {
-                cooldownJob?.cancel()
-                _uiState.update { state ->
-                    state.copy(
-                        isSubmitting = false,
-                        name = "",
-                        subject = "",
-                        comment = "",
-                        attachment = null,
-                        error = null,
-                        pendingCaptcha = null,
-                        cooldownSeconds = 0L,
-                    )
-                }
-                // The board code comes from the server response/request echo; fall back to
-                // the composer mode when the response omitted it.
-                val boardCode = result.boardCode.ifBlank { mode.boardCode }
-                postingId?.let {
-                    postingCoordinator?.accepted(
-                        id = it,
-                        boardCode = boardCode,
-                        threadId = result.threadId,
-                        postId = result.postId,
-                        excerpt = excerpt,
-                    )
-                }
-                _events.send(
-                    PostSubmitted(
-                        boardCode = boardCode,
-                        threadId = result.threadId,
-                        postId = result.postId,
-                    ),
-                )
-            }
-
-            PostResult.CaptchaRequired -> {
-                postingId?.let { postingCoordinator?.dismiss(it) }
-                captchaRequestedAtMillis = clock()
-                val request = CaptchaRequest(
-                    boardCode = mode.boardCode,
-                    threadId = (mode as? ComposerMode.Reply)?.threadId,
-                )
-                if (captchaCoordinator != null) {
-                    captchaCoordinator.start(
-                        request = request,
-                        onSolved = { token -> onCaptchaSolved(token) },
-                    )
-                    _uiState.update { state ->
-                        state.copy(isSubmitting = false, pendingCaptcha = null)
-                    }
-                } else {
-                    _uiState.update { state ->
-                        state.copy(isSubmitting = false, pendingCaptcha = request)
-                    }
-                }
-            }
-
-            PostResult.AuthExpired -> {
-                markFailed(postingId, "Posting failed.")
-                _uiState.update {
-                    it.copy(isSubmitting = false, error = ComposerError.AuthExpired)
-                }
-            }
-
-            PostResult.Banned -> {
-                markFailed(postingId, "Posting failed.")
-                _uiState.update {
-                    it.copy(isSubmitting = false, error = ComposerError.Banned)
-                }
-            }
-
-            is PostResult.Cooldown -> {
-                val seconds = result.secondsRemaining.coerceAtLeast(0L)
-                markFailed(postingId, "Posting rate-limited.")
-                _uiState.update {
-                    it.copy(isSubmitting = false, cooldownSeconds = seconds)
-                }
-                startCooldownCountdown(seconds)
-            }
-
-            is PostResult.Rejected -> {
-                markFailed(postingId, result.reason)
-                _uiState.update {
-                    it.copy(
-                        isSubmitting = false,
-                        error = ComposerError.Rejected(result.reason),
-                    )
-                }
-            }
-
-            is PostResult.NetworkError -> {
-                markFailed(postingId, result.message)
-                _uiState.update {
-                    it.copy(
-                        isSubmitting = false,
-                        error = ComposerError.NetworkError(result.message),
-                    )
-                }
-            }
-        }
-    }
-
-    /**
-     * 4chan's spam filter frequently rejects posts submitted immediately after a
-     * freshly acquired captcha. Chance waits ~1-2s after captcha acquisition before
-     * submitting; manual solving usually exceeds that, so this normally adds no wait.
-     */
-    private suspend fun awaitCaptchaUseDelay() {
-        val requestedAt = captchaRequestedAtMillis ?: return
-        captchaRequestedAtMillis = null
-        val elapsed = (clock() - requestedAt).coerceAtLeast(0L)
-        val remaining = captchaUseDelayMillis() - elapsed
-        if (remaining > 0L) {
-            delay(remaining)
-        }
-    }
-
-    private fun startCooldownCountdown(seconds: Long) {
-        cooldownJob?.cancel()
-        if (seconds <= 0L) return
-        cooldownJob = viewModelScope.launch {
-            var remaining = seconds
-            while (remaining > 0L) {
-                delay(1_000L)
-                remaining -= 1L
-                _uiState.update { it.copy(cooldownSeconds = remaining) }
-            }
-        }
-    }
+    internal fun isDetachedForTest(): Boolean = submissionController.isDetached()
 
     companion object {
         fun factory(
@@ -420,5 +187,413 @@ class PostComposerViewModel(
                 )
             }
         }
+    }
+}
+
+private data class DraftSnapshot(
+    val mode: ComposerMode,
+    val name: String,
+    val subject: String,
+    val comment: String,
+    val attachment: ComposerAttachment?,
+) {
+    val isNewThread: Boolean get() = mode.isNewThread
+    val hasContent: Boolean get() = comment.isNotBlank() || attachment != null
+    val excerpt: String get() = comment.ifBlank { subject }
+}
+
+private fun PostComposerState.toDraftSnapshot(): DraftSnapshot = DraftSnapshot(
+    mode = mode,
+    name = name,
+    subject = subject,
+    comment = comment,
+    attachment = attachment,
+)
+
+private interface ComposerUiCallbacks {
+    fun currentDraft(): DraftSnapshot?
+    fun updateUiState(transform: (PostComposerState) -> PostComposerState)
+    suspend fun emitSubmitted(event: PostSubmitted)
+}
+
+/**
+ * Owns app-scoped submission, retry, captcha follow-up and cooldown state independently of
+ * [PostComposerViewModel] so callbacks registered with app-scoped coordinators never retain a
+ * cleared ViewModel, and cooldown/retry flows remain functional after leaving the composer.
+ */
+private class ComposerSubmissionController(
+    private val postRepository: PostRepository,
+    private val uploadMediaPreparer: UploadMediaPreparer,
+    private val clock: () -> Long,
+    private val captchaUseDelayMillis: () -> Long,
+    private val submissionScope: CoroutineScope,
+    private val postingCoordinator: PostingCoordinator?,
+    private val captchaCoordinator: CaptchaCoordinator?,
+    callbacks: ComposerUiCallbacks,
+) {
+    private val uiCallbacks = AtomicReference<ComposerUiCallbacks?>(callbacks)
+    private val submitting = AtomicBoolean(false)
+    private val cooldownRemainingSeconds = AtomicLong(0L)
+    private val captchaRequestedAtMillis = AtomicReference<Long?>(null)
+    private val cooldownLock = Any()
+    private var cooldownJob: Job? = null
+
+    fun detachViewModel() {
+        uiCallbacks.set(null)
+    }
+
+    fun isDetached(): Boolean = uiCallbacks.get() == null
+
+    fun submitFresh(draft: DraftSnapshot) {
+        submissionScope.launch {
+            submitInternal(draft = draft, captchaToken = null, existingPostingId = null)
+        }
+    }
+
+    fun submitWithCaptcha(draft: DraftSnapshot, token: CaptchaToken) {
+        submissionScope.launch {
+            submitInternal(draft = draft, captchaToken = token, existingPostingId = null)
+        }
+    }
+
+    private fun launchRetry(postingId: Long, draft: DraftSnapshot) {
+        val remaining = cooldownRemainingSeconds.get()
+        if (remaining > 0L) {
+            markFailed(
+                postingId = postingId,
+                message = "Wait ${remaining}s before retrying.",
+                draft = draft,
+                retryable = true,
+            )
+            return
+        }
+        submissionScope.launch {
+            submitInternal(draft = draft, captchaToken = null, existingPostingId = postingId)
+        }
+    }
+
+    private fun markFailed(
+        postingId: Long?,
+        message: String,
+        draft: DraftSnapshot,
+        retryable: Boolean = true,
+    ) {
+        val id = postingId ?: return
+        postingCoordinator?.failPosting(
+            id = id,
+            message = message,
+            onRetry = if (retryable) ({ launchRetry(id, draft) }) else null,
+        )
+    }
+
+    private suspend fun submitInternal(
+        draft: DraftSnapshot,
+        captchaToken: CaptchaToken?,
+        existingPostingId: Long?,
+    ) {
+        val remainingCooldown = cooldownRemainingSeconds.get()
+        if (remainingCooldown > 0L) {
+            if (existingPostingId != null) {
+                markFailed(
+                    postingId = existingPostingId,
+                    message = "Wait ${remainingCooldown}s before retrying.",
+                    draft = draft,
+                    retryable = true,
+                )
+            }
+            return
+        }
+        if (!submitting.compareAndSet(false, true)) {
+            if (existingPostingId != null) {
+                markFailed(
+                    postingId = existingPostingId,
+                    message = "Another post is currently submitting.",
+                    draft = draft,
+                    retryable = true,
+                )
+            }
+            return
+        }
+
+        val effectiveDraft = if (existingPostingId != null || captchaToken != null) {
+            uiCallbacks.get()?.currentDraft() ?: draft
+        } else {
+            draft
+        }
+        if (!effectiveDraft.hasContent) {
+            submitting.set(false)
+            if (existingPostingId != null) {
+                postingCoordinator?.dismiss(existingPostingId)
+            }
+            uiCallbacks.get()?.updateUiState {
+                it.copy(error = ComposerError.Validation("Add a comment or attachment before posting."))
+            }
+            return
+        }
+
+        val postingId = existingPostingId ?: postingCoordinator?.beginPosting(
+            boardCode = effectiveDraft.mode.boardCode,
+            isNewThread = effectiveDraft.isNewThread,
+            excerpt = effectiveDraft.excerpt,
+            threadId = (effectiveDraft.mode as? ComposerMode.Reply)?.threadId,
+        )
+
+        uiCallbacks.get()?.updateUiState {
+            it.copy(isSubmitting = true, error = null, pendingCaptcha = null)
+        }
+
+        var preparedAttachment: PostAttachment? = null
+        var result: PostResult? = null
+        try {
+            if (captchaToken != null) {
+                awaitCaptchaUseDelay()
+            }
+            val attachment = if (effectiveDraft.attachment != null) {
+                when (
+                    val prepared = uploadMediaPreparer.prepareFromUri(
+                        uri = effectiveDraft.attachment.uri,
+                        displayName = effectiveDraft.attachment.displayName,
+                        mimeType = effectiveDraft.attachment.mimeType,
+                    )
+                ) {
+                    is UploadPreparationResult.Invalid -> {
+                        submitting.set(false)
+                        markFailed(postingId, prepared.reason, effectiveDraft, retryable = false)
+                        uiCallbacks.get()?.updateUiState {
+                            it.copy(
+                                isSubmitting = false,
+                                error = ComposerError.Attachment(prepared.reason),
+                            )
+                        }
+                        return
+                    }
+
+                    is UploadPreparationResult.Ready -> prepared.attachment.also {
+                        preparedAttachment = it
+                    }
+                }
+            } else {
+                null
+            }
+
+            result = when (val mode = effectiveDraft.mode) {
+                is ComposerMode.Reply -> postRepository.submitReply(
+                    ReplyRequest(
+                        boardCode = mode.boardCode,
+                        threadId = mode.threadId,
+                        comment = effectiveDraft.comment,
+                        name = effectiveDraft.name.trim().takeIf { it.isNotEmpty() },
+                        attachment = attachment,
+                        captchaToken = captchaToken,
+                    ),
+                )
+
+                is ComposerMode.NewThread -> postRepository.submitThread(
+                    NewThreadRequest(
+                        boardCode = mode.boardCode,
+                        comment = effectiveDraft.comment,
+                        subject = effectiveDraft.subject.trim().takeIf { it.isNotEmpty() },
+                        name = effectiveDraft.name.trim().takeIf { it.isNotEmpty() },
+                        attachment = attachment,
+                        captchaToken = captchaToken,
+                    ),
+                )
+            }
+        } catch (cancellation: CancellationException) {
+            submitting.set(false)
+            postingId?.let { postingCoordinator?.dismiss(it) }
+            uiCallbacks.get()?.updateUiState { it.copy(isSubmitting = false) }
+            throw cancellation
+        } catch (error: Exception) {
+            submitting.set(false)
+            val message = error.message ?: "Posting failed."
+            markFailed(postingId, message, effectiveDraft)
+            uiCallbacks.get()?.updateUiState {
+                it.copy(
+                    isSubmitting = false,
+                    error = ComposerError.NetworkError(message),
+                )
+            }
+            return
+        } finally {
+            preparedAttachment?.let { attachment ->
+                try {
+                    uploadMediaPreparer.cleanup(attachment)
+                } catch (_: Exception) {
+                    // Best-effort staging cleanup; never hide the posting result.
+                }
+            }
+        }
+
+        submitting.set(false)
+        result?.let { handleResult(effectiveDraft, it, postingId) }
+    }
+
+    private suspend fun handleResult(
+        draft: DraftSnapshot,
+        result: PostResult,
+        postingId: Long?,
+    ) {
+        val mode = draft.mode
+        when (result) {
+            is PostResult.Success -> {
+                cancelCooldown()
+                uiCallbacks.get()?.updateUiState { state ->
+                    state.copy(
+                        isSubmitting = false,
+                        name = "",
+                        subject = "",
+                        comment = "",
+                        attachment = null,
+                        error = null,
+                        pendingCaptcha = null,
+                        cooldownSeconds = 0L,
+                    )
+                }
+                // The board code comes from the server response/request echo; fall back to
+                // the composer mode when the response omitted it.
+                val boardCode = result.boardCode.ifBlank { mode.boardCode }
+                postingId?.let {
+                    postingCoordinator?.accepted(
+                        id = it,
+                        boardCode = boardCode,
+                        threadId = result.threadId,
+                        postId = result.postId,
+                        excerpt = draft.excerpt,
+                    )
+                }
+                uiCallbacks.get()?.emitSubmitted(
+                    PostSubmitted(
+                        boardCode = boardCode,
+                        threadId = result.threadId,
+                        postId = result.postId,
+                    ),
+                )
+            }
+
+            PostResult.CaptchaRequired -> {
+                postingId?.let { postingCoordinator?.dismiss(it) }
+                captchaRequestedAtMillis.set(clock())
+                val request = CaptchaRequest(
+                    boardCode = mode.boardCode,
+                    threadId = (mode as? ComposerMode.Reply)?.threadId,
+                )
+                if (captchaCoordinator != null) {
+                    captchaCoordinator.start(
+                        request = request,
+                        onSolved = { token ->
+                            if (token.isValid()) {
+                                uiCallbacks.get()?.updateUiState { it.copy(pendingCaptcha = null) }
+                                submitWithCaptcha(draft = draft, token = token)
+                            }
+                        },
+                    )
+                    uiCallbacks.get()?.updateUiState { state ->
+                        state.copy(isSubmitting = false, pendingCaptcha = null)
+                    }
+                } else {
+                    uiCallbacks.get()?.updateUiState { state ->
+                        state.copy(isSubmitting = false, pendingCaptcha = request)
+                    }
+                }
+            }
+
+            PostResult.AuthExpired -> {
+                markFailed(postingId, "Posting failed.", draft)
+                uiCallbacks.get()?.updateUiState {
+                    it.copy(isSubmitting = false, error = ComposerError.AuthExpired)
+                }
+            }
+
+            PostResult.Banned -> {
+                markFailed(postingId, "Posting failed.", draft)
+                uiCallbacks.get()?.updateUiState {
+                    it.copy(isSubmitting = false, error = ComposerError.Banned)
+                }
+            }
+
+            is PostResult.Cooldown -> {
+                val seconds = result.secondsRemaining.coerceAtLeast(0L)
+                startCooldownCountdown(seconds)
+                markFailed(postingId, "Posting rate-limited.", draft)
+                uiCallbacks.get()?.updateUiState {
+                    it.copy(isSubmitting = false, cooldownSeconds = seconds)
+                }
+            }
+
+            is PostResult.Rejected -> {
+                markFailed(postingId, result.reason, draft)
+                uiCallbacks.get()?.updateUiState {
+                    it.copy(
+                        isSubmitting = false,
+                        error = ComposerError.Rejected(result.reason),
+                    )
+                }
+            }
+
+            is PostResult.NetworkError -> {
+                markFailed(postingId, result.message, draft)
+                uiCallbacks.get()?.updateUiState {
+                    it.copy(
+                        isSubmitting = false,
+                        error = ComposerError.NetworkError(result.message),
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * 4chan's spam filter frequently rejects posts submitted immediately after a
+     * freshly acquired captcha. Chance waits ~1-2s after captcha acquisition before
+     * submitting; manual solving usually exceeds that, so this normally adds no wait.
+     */
+    private suspend fun awaitCaptchaUseDelay() {
+        val requestedAt = captchaRequestedAtMillis.getAndSet(null) ?: return
+        val elapsed = (clock() - requestedAt).coerceAtLeast(0L)
+        val remaining = captchaUseDelayMillis() - elapsed
+        if (remaining > 0L) {
+            delay(remaining)
+        }
+    }
+
+    private fun cancelCooldown() {
+        val jobToCancel = synchronized(cooldownLock) {
+            cooldownRemainingSeconds.set(0L)
+            val job = cooldownJob
+            cooldownJob = null
+            job
+        }
+        jobToCancel?.cancel()
+    }
+
+    private fun startCooldownCountdown(seconds: Long) {
+        val jobToCancel = synchronized(cooldownLock) {
+            val previous = cooldownJob
+            cooldownRemainingSeconds.set(seconds)
+            if (seconds <= 0L) {
+                cooldownJob = null
+                previous
+            } else {
+                var launched: Job? = null
+                launched = submissionScope.launch {
+                    var remaining = seconds
+                    while (remaining > 0L) {
+                        delay(1_000L)
+                        remaining -= 1L
+                        cooldownRemainingSeconds.set(remaining)
+                        uiCallbacks.get()?.updateUiState { it.copy(cooldownSeconds = remaining) }
+                    }
+                    synchronized(cooldownLock) {
+                        if (cooldownJob === launched) {
+                            cooldownJob = null
+                        }
+                    }
+                }
+                cooldownJob = launched
+                previous
+            }
+        }
+        jobToCancel?.cancel()
     }
 }

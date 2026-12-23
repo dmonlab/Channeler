@@ -267,13 +267,20 @@ class PassAuthRepository(
                 return@withContext PassLoginResult.InvalidCredentials
             }
 
+            if (!authUrl.isHttps) {
+                return@withContext PassLoginResult.NetworkError("4chan Pass login requires HTTPS.")
+            }
+
             val capturedRedirectCookies = Collections.synchronizedList(mutableListOf<String>())
-            // Capture Set-Cookie headers from intermediate redirects as well as the final
-            // response, since the posting client follows redirects.
+            // Capture Set-Cookie headers from intermediate redirects on the expected HTTPS
+            // auth origin only, and disallow cross-scheme (HTTPS -> HTTP) redirects.
             val authClient = client.newBuilder()
+                .followSslRedirects(false)
                 .addNetworkInterceptor { chain ->
                     val response = chain.proceed(chain.request())
-                    response.headers("Set-Cookie").forEach(capturedRedirectCookies::add)
+                    if (isExpectedAuthOrigin(response.request.url)) {
+                        response.headers("Set-Cookie").forEach(capturedRedirectCookies::add)
+                    }
                     response
                 }
                 .build()
@@ -292,8 +299,31 @@ class PassAuthRepository(
             try {
                 authClient.newCall(request).execute().use { response ->
                     val headers = buildList {
-                        capturedRedirectCookies.forEach { add("Set-Cookie" to it) }
-                        response.headers.forEach { (name, value) -> add(name to value) }
+                        val trustedCookies = LinkedHashSet<String>()
+                        val hops = ArrayDeque<okhttp3.Response>()
+                        var cursor = response.priorResponse
+                        while (cursor != null) {
+                            hops.addFirst(cursor)
+                            cursor = cursor.priorResponse
+                        }
+                        hops.forEach { hop ->
+                            if (isExpectedAuthOrigin(hop.request.url)) {
+                                trustedCookies.addAll(hop.headers("Set-Cookie"))
+                            }
+                        }
+                        synchronized(capturedRedirectCookies) {
+                            trustedCookies.addAll(capturedRedirectCookies)
+                        }
+                        val finalIsTrustedOrigin = isExpectedAuthOrigin(response.request.url)
+                        if (finalIsTrustedOrigin) {
+                            trustedCookies.addAll(response.headers("Set-Cookie"))
+                        }
+                        trustedCookies.forEach { add("Set-Cookie" to it) }
+                        response.headers.forEach { (name, value) ->
+                            if (!name.equals("Set-Cookie", ignoreCase = true)) {
+                                add(name to value)
+                            }
+                        }
                     }
                     val body = response.body?.string()
                     val now = clock()
@@ -317,6 +347,11 @@ class PassAuthRepository(
                 PassLoginResult.NetworkError("Could not reach 4chan Pass login.")
             }
         }
+
+    internal fun isExpectedAuthOrigin(url: HttpUrl): Boolean =
+        url.isHttps &&
+            url.host.equals(authUrl.host, ignoreCase = true) &&
+            url.port == authUrl.port
 
     suspend fun logout() {
         withContext(Dispatchers.IO) {

@@ -555,4 +555,54 @@ class RoomArchiveRepositoryTest {
         assertNotNull(limited.getThread("g", 200L))
         assertNotNull(limited.getThread("g", 300L))
     }
+
+    @Test
+    fun multiTableMutationsExecuteInsideTransactions() = runBlocking {
+        val harness = Harness()
+        var transactionCount = 0
+        val recordingRunner = object : ArchiveTransactionRunner {
+            override suspend fun <T> runInTransaction(block: suspend () -> T): T {
+                transactionCount++
+                return block()
+            }
+        }
+        val repo = RoomArchiveRepository(
+            threadDao = harness.threadDao,
+            postDao = harness.postDao,
+            mediaDao = harness.mediaDao,
+            threadRepository = harness.threadRepository,
+            clock = { harness.now },
+            transactionRunner = recordingRunner,
+        )
+
+        repo.watchThread("g", 100L, snapshot = thread(threadId = 100L, posts = listOf(post(10L, isOp = true))))
+        assertEquals(1, transactionCount)
+
+        repo.recordDownloadedMedia(
+            DownloadedMediaItem(
+                mediaUrl = "https://i.4cdn.org/g/55.png",
+                boardCode = "g",
+                threadId = 100L,
+                postId = 10L,
+                tim = 55L,
+                extension = ".png",
+                displayName = "g_55_pic.png",
+                mimeType = "image/png",
+                sizeBytes = 1024L,
+                contentUri = "content://media/external/images/media/1",
+                savedToGallery = true,
+                downloadedAtMillis = 500L,
+            ),
+        )
+        assertEquals(2, transactionCount)
+
+        repo.watchThread("g", 200L, snapshot = thread(threadId = 200L, posts = listOf(post(20L, threadId = 200L, isOp = true))))
+        assertEquals(3, transactionCount)
+
+        assertEquals(1, repo.pruneToLimit(1))
+        assertEquals(4, transactionCount)
+
+        repo.unwatchThread("g", 200L)
+        assertEquals(5, transactionCount)
+    }
 }

@@ -10,6 +10,7 @@ import com.dmonlab.channeler.data.remote.FourChanClientFactory
 import com.dmonlab.channeler.data.work.ArchiveSyncScheduler
 import com.dmonlab.channeler.data.work.WatchSyncScheduler
 import com.dmonlab.channeler.di.AppContainer
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -23,6 +24,9 @@ class ChannelerApplication : Application(), ImageLoaderFactory {
         // with UPDATE keeps the interval/constraints aligned with saved preferences.
         ArchiveSyncScheduler.schedulePeriodic(this, container.archiveSyncPreferences)
         WatchSyncScheduler.schedulePeriodic(this)
+        container.applicationScope.launch {
+            container.uploadMediaPreparer.cleanupOrphanedUploads(maxAgeMillis = 0L)
+        }
     }
 
     /**

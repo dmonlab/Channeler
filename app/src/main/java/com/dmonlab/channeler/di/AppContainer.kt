@@ -5,6 +5,7 @@ import android.webkit.WebSettings
 import com.dmonlab.channeler.data.archive.ArchiveDatabase
 import com.dmonlab.channeler.data.archive.ArchiveDownloadedMediaObserver
 import com.dmonlab.channeler.data.archive.ArchiveSyncPreferences
+import com.dmonlab.channeler.data.archive.ArchiveTransactionRunner
 import com.dmonlab.channeler.data.archive.RoomArchiveRepository
 import com.dmonlab.channeler.data.archive.SharedPreferencesArchiveSyncPreferences
 import com.dmonlab.channeler.data.auth.CaptchaCoordinator
@@ -173,6 +174,7 @@ class AppContainer(context: Context) {
         mediaDao = archiveDatabase.archiveMediaDao(),
         threadRepository = threadRepository,
         maxArchivedThreads = { archiveSyncPreferences.maxArchivedThreads.value },
+        transactionRunner = ArchiveTransactionRunner.forDatabase(archiveDatabase),
     )
 
     // Filter rules run first; text-only archive mode then skips attachment downloads for

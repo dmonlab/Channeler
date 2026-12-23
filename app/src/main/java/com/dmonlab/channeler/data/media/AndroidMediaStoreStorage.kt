@@ -130,15 +130,7 @@ class AndroidMediaStoreStorage(
                 MediaStorageFailure.UNAVAILABLE,
                 "Couldn't open the destination file.",
             )
-            val totalBytes = try {
-                copyStream(inputStream, output, expectedBytes, onProgress)
-            } finally {
-                try {
-                    output.close()
-                } catch (_: IOException) {
-                    // Best-effort close; the document is deleted on failure below.
-                }
-            }
+            val totalBytes = writeAndCloseMediaStream(inputStream, output, expectedBytes, onProgress)
             return StoredMediaFile(
                 uri = documentUri.toString(),
                 displayName = uniqueName,
@@ -258,15 +250,7 @@ class AndroidMediaStoreStorage(
                 "Couldn't open the destination file.",
             )
 
-            val totalBytes = try {
-                copyStream(inputStream, output, expectedBytes, onProgress)
-            } finally {
-                try {
-                    output.close()
-                } catch (_: IOException) {
-                    // Best-effort close; the pending MediaStore row is removed on failure.
-                }
-            }
+            val totalBytes = writeAndCloseMediaStream(inputStream, output, expectedBytes, onProgress)
 
             val finalized = ContentValues().apply {
                 put(MediaStore.MediaColumns.IS_PENDING, 0)
@@ -364,52 +348,10 @@ class AndroidMediaStoreStorage(
         output: java.io.OutputStream,
         expectedBytes: Long?,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
-    ): Long {
-        val buffer = ByteArray(CopyBufferSize)
-        var totalBytes = 0L
-        while (true) {
-            val read = try {
-                inputStream.read(buffer)
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (io: IOException) {
-                throw MediaStorageException(
-                    MediaStorageFailure.READ_FAILED,
-                    io.message ?: "The download was interrupted.",
-                    io,
-                )
-            }
-            if (read < 0) break
-            try {
-                output.write(buffer, 0, read)
-            } catch (io: IOException) {
-                throw writeFailure(io)
-            }
-            totalBytes += read
-            onProgress(totalBytes, expectedBytes)
-        }
-        return totalBytes
-    }
+    ): Long = copyMediaStream(inputStream, output, expectedBytes, onProgress)
 
-    private fun writeFailure(io: IOException): MediaStorageException {
-        val detail = io.message.orEmpty()
-        val outOfSpace = detail.contains("ENOSPC", ignoreCase = true) ||
-            detail.contains("No space left", ignoreCase = true) ||
-            detail.contains("Disk full", ignoreCase = true)
-        return if (outOfSpace) {
-            MediaStorageException(
-                MediaStorageFailure.OUT_OF_SPACE,
-                "Not enough storage space to save the file.",
-                io,
-            )
-        } else {
-            MediaStorageException(
-                MediaStorageFailure.WRITE_FAILED,
-                detail.ifBlank { "Couldn't write the file to storage." },
-                io,
-            )
-        }
-    }
+    private fun writeFailure(io: IOException): MediaStorageException =
+        mediaWriteFailure(io)
 
     private fun uniqueFile(directory: File, fileName: String): File {
         var candidate = File(directory, fileName)
@@ -424,8 +366,89 @@ class AndroidMediaStoreStorage(
         }
         return candidate
     }
+}
 
-    private companion object {
-        const val CopyBufferSize = 64 * 1024
+private const val CopyBufferSize = 64 * 1024
+
+internal fun writeAndCloseMediaStream(
+    inputStream: InputStream,
+    output: java.io.OutputStream,
+    expectedBytes: Long?,
+    onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+): Long {
+    var primaryFailure: Throwable? = null
+    return try {
+        val copied = copyMediaStream(inputStream, output, expectedBytes, onProgress)
+        try {
+            output.flush()
+        } catch (io: IOException) {
+            throw mediaWriteFailure(io)
+        }
+        copied
+    } catch (t: Throwable) {
+        primaryFailure = t
+        throw t
+    } finally {
+        try {
+            output.close()
+        } catch (io: IOException) {
+            if (primaryFailure == null) {
+                throw mediaWriteFailure(io)
+            } else {
+                primaryFailure.addSuppressed(io)
+            }
+        }
+    }
+}
+
+internal fun copyMediaStream(
+    inputStream: InputStream,
+    output: java.io.OutputStream,
+    expectedBytes: Long?,
+    onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+): Long {
+    val buffer = ByteArray(CopyBufferSize)
+    var totalBytes = 0L
+    while (true) {
+        val read = try {
+            inputStream.read(buffer)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (io: IOException) {
+            throw MediaStorageException(
+                MediaStorageFailure.READ_FAILED,
+                io.message ?: "The download was interrupted.",
+                io,
+            )
+        }
+        if (read < 0) break
+        try {
+            output.write(buffer, 0, read)
+        } catch (io: IOException) {
+            throw mediaWriteFailure(io)
+        }
+        totalBytes += read
+        onProgress(totalBytes, expectedBytes)
+    }
+    return totalBytes
+}
+
+internal fun mediaWriteFailure(io: IOException): MediaStorageException {
+    val detail = io.message.orEmpty()
+    val outOfSpace = detail.contains("ENOSPC", ignoreCase = true) ||
+        detail.contains("No space left", ignoreCase = true) ||
+        detail.contains("Disk full", ignoreCase = true)
+    return if (outOfSpace) {
+        MediaStorageException(
+            MediaStorageFailure.OUT_OF_SPACE,
+            "Not enough storage space to save the file.",
+            io,
+        )
+    } else {
+        MediaStorageException(
+            MediaStorageFailure.WRITE_FAILED,
+            detail.ifBlank { "Couldn't write the file to storage." },
+            io,
+        )
     }
 }

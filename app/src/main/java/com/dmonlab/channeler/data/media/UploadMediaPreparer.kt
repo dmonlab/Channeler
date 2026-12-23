@@ -8,7 +8,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.util.Collections
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /** Result of validating/copying a user-selected upload into the app cache. */
 sealed interface UploadPreparationResult {
@@ -34,6 +36,12 @@ interface UploadMediaPreparer {
     ): UploadPreparationResult
 
     fun cleanup(attachment: PostAttachment)
+
+    fun cleanupOrphanedUploads(maxAgeMillis: Long = DEFAULT_ORPHAN_MAX_AGE_MILLIS) = Unit
+
+    companion object {
+        const val DEFAULT_ORPHAN_MAX_AGE_MILLIS: Long = 60L * 60L * 1_000L
+    }
 }
 
 /** Pure validation helpers built on top of [MediaMimeTypes]. */
@@ -120,6 +128,8 @@ class AndroidUploadMediaPreparer(
 ) : UploadMediaPreparer {
 
     private val appContext = context.applicationContext
+    private val activeFiles: MutableSet<File> =
+        Collections.newSetFromMap(ConcurrentHashMap<File, Boolean>())
 
     override fun isAllowed(fileName: String, mimeType: String?): Boolean {
         val extension = UploadMediaValidation.resolveExtension(fileName, mimeType)
@@ -160,27 +170,43 @@ class AndroidUploadMediaPreparer(
         }
 
         val uploadDir = File(appContext.cacheDir, UPLOAD_DIR_NAME).apply { mkdirs() }
-        val tempFile = File(uploadDir, "upload_${System.nanoTime()}$extension")
+        pruneOrphanedUploadFiles(
+            uploadDir = uploadDir,
+            activeFiles = activeFiles,
+            nowMillis = System.currentTimeMillis(),
+            maxAgeMillis = UploadMediaPreparer.DEFAULT_ORPHAN_MAX_AGE_MILLIS,
+        )
+        val tempFile = File(uploadDir, "$UPLOAD_FILE_PREFIX${System.nanoTime()}$extension")
+        activeFiles.add(tempFile)
         try {
             val input = resolver.openInputStream(uri)
-                ?: return@withContext UploadPreparationResult.Invalid(
-                    "Couldn't open the selected file.",
-                )
+                ?: run {
+                    activeFiles.remove(tempFile)
+                    return@withContext UploadPreparationResult.Invalid(
+                        "Couldn't open the selected file.",
+                    )
+                }
             input.use { source ->
                 tempFile.outputStream().use { destination ->
                     source.copyTo(destination)
                 }
             }
         } catch (io: IOException) {
+            activeFiles.remove(tempFile)
             tempFile.delete()
             return@withContext UploadPreparationResult.Invalid(
                 io.message ?: "Couldn't read the selected file.",
             )
         } catch (security: SecurityException) {
+            activeFiles.remove(tempFile)
             tempFile.delete()
             return@withContext UploadPreparationResult.Invalid(
                 security.message ?: "Couldn't access the selected file.",
             )
+        } catch (t: Throwable) {
+            activeFiles.remove(tempFile)
+            tempFile.delete()
+            throw t
         }
 
         val finalName = buildUploadFileName(resolvedName, extension)
@@ -195,7 +221,18 @@ class AndroidUploadMediaPreparer(
     }
 
     override fun cleanup(attachment: PostAttachment) {
+        activeFiles.remove(attachment.file)
         attachment.file.delete()
+    }
+
+    override fun cleanupOrphanedUploads(maxAgeMillis: Long) {
+        val uploadDir = File(appContext.cacheDir, UPLOAD_DIR_NAME)
+        pruneOrphanedUploadFiles(
+            uploadDir = uploadDir,
+            activeFiles = activeFiles,
+            nowMillis = System.currentTimeMillis(),
+            maxAgeMillis = maxAgeMillis,
+        )
     }
 
     private fun queryDisplayName(uri: Uri): String? {
@@ -231,5 +268,28 @@ class AndroidUploadMediaPreparer(
 
     private companion object {
         const val UPLOAD_DIR_NAME = "post_uploads"
+        const val UPLOAD_FILE_PREFIX = "upload_"
     }
+}
+
+internal fun pruneOrphanedUploadFiles(
+    uploadDir: File,
+    activeFiles: Set<File>,
+    nowMillis: Long,
+    maxAgeMillis: Long,
+): Int {
+    if (!uploadDir.isDirectory) return 0
+    val files = uploadDir.listFiles() ?: return 0
+    val threshold = maxAgeMillis.coerceAtLeast(0L)
+    var deleted = 0
+    for (file in files) {
+        if (!file.isFile) continue
+        if (!file.name.startsWith("upload_")) continue
+        if (file in activeFiles) continue
+        val ageMillis = (nowMillis - file.lastModified()).coerceAtLeast(0L)
+        if (ageMillis >= threshold && file.delete()) {
+            deleted++
+        }
+    }
+    return deleted
 }

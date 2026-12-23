@@ -12,7 +12,23 @@ class CaptchaNavigationPolicyTest {
         assertTrue(CaptchaNavigationPolicy.shouldAllow("https://4chan.org/"))
         assertTrue(CaptchaNavigationPolicy.shouldAllow("https://challenges.cloudflare.com/turnstile/v0/api.js"))
         assertTrue(CaptchaNavigationPolicy.shouldAllow("https://EU.challenges.cloudflare.com/cdn-cgi/challenge-platform"))
-        assertTrue(CaptchaNavigationPolicy.shouldAllow("http://sys.4chan.org/captcha?board=g"))
+    }
+
+    @Test
+    fun blocksPlaintextHttpEvenForAllowedHosts() {
+        assertFalse(CaptchaNavigationPolicy.shouldAllow("http://sys.4chan.org/captcha?board=g"))
+        assertFalse(CaptchaNavigationPolicy.shouldAllow("http://4chan.org/"))
+        assertFalse(CaptchaNavigationPolicy.shouldAllow("http://challenges.cloudflare.com/turnstile/v0/api.js"))
+    }
+
+    @Test
+    fun detectsCleartextHttpSubresources() {
+        assertTrue(CaptchaNavigationPolicy.isCleartextHttp("http://s.4cdn.org/js/tcaptcha.min.js"))
+        assertTrue(CaptchaNavigationPolicy.isCleartextHttp("HTTP://sys.4chan.org/captcha"))
+        assertFalse(CaptchaNavigationPolicy.isCleartextHttp("https://s.4cdn.org/js/tcaptcha.min.js"))
+        assertFalse(CaptchaNavigationPolicy.isCleartextHttp("about:blank"))
+        assertFalse(CaptchaNavigationPolicy.isCleartextHttp(null))
+        assertFalse(CaptchaNavigationPolicy.isCleartextHttp(""))
     }
 
     @Test

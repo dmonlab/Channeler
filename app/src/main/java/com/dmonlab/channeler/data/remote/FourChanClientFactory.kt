@@ -24,6 +24,7 @@ object FourChanClientFactory {
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
             .callTimeout(40, TimeUnit.SECONDS)
+            .followSslRedirects(false)
             .addInterceptor(RateLimitInterceptor(rateLimiter))
             .addInterceptor { chain ->
                 val request = chain.request().newBuilder()
@@ -57,7 +58,7 @@ object FourChanClientFactory {
         .callTimeout(0, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .followRedirects(true)
-        .followSslRedirects(true)
+        .followSslRedirects(false)
         .addInterceptor { chain ->
             val request = chain.request().newBuilder()
                 .header("User-Agent", USER_AGENT)
@@ -82,7 +83,7 @@ object FourChanClientFactory {
         .callTimeout(120, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .followRedirects(true)
-        .followSslRedirects(true)
+        .followSslRedirects(false)
         .cache(null)
         .addInterceptor { chain ->
             val original = chain.request()
