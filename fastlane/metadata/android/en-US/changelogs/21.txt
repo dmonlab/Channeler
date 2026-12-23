@@ -1,0 +1,6 @@
+Channeler 1.6.2 release.
+
+• Hardened security: backups and cleartext traffic disabled, HTTPS enforced for captcha and redirected requests, and stricter SSL redirect handling.
+• Fixed captcha posting cooldown/retry state, callback retention and background posting coordination.
+• Made archive and reading-history writes transactional and more resilient to storage failures.
+• Bounded response caches and history logs, and expanded unit test coverage.
