@@ -1,0 +1,4 @@
+Channeler 1.6.3 release.
+
+• Bottom navigation tabs now slide directionally by tab order, including reverse slide back to Home, instead of always sliding one way or fading.
+• Keeps predictive-back scale/fade motion for pushed screens and opaque destination surfaces.
