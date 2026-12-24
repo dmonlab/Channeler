@@ -423,8 +423,8 @@ private fun MediaViewerTopBar(
         SingleDownloadStatus.SUCCESS -> scheme.secondary
         else -> scheme.onSurfaceVariant
     }
-    val saveEnabled = status != SingleDownloadStatus.IN_PROGRESS &&
-        status != SingleDownloadStatus.SUCCESS
+    // IN_PROGRESS stays visually enabled; loading blocks duplicate taps in SignaturePill.
+    val saveEnabled = status != SingleDownloadStatus.SUCCESS
     val saveLabel = when (status) {
         SingleDownloadStatus.IN_PROGRESS -> stringResource(R.string.media_download_in_progress)
         SingleDownloadStatus.SUCCESS -> stringResource(R.string.media_download_saved_short)

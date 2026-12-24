@@ -24,10 +24,20 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.IntSize
+import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 internal const val MediaMinZoom = 1f
 internal const val MediaMaxZoom = 5f
 internal const val MediaDoubleTapZoom = 2.5f
+
+/** Slightly zoomed images below this level magnet back to fully fit on gesture end. */
+internal const val MediaMagnetSnapThreshold = 1.12f
+
+internal fun shouldMagnetSnap(scale: Float): Boolean =
+    scale > MediaMinZoom && scale <= MediaMagnetSnapThreshold
 
 /**
  * Shared zoom/pan state for every full-screen media page (images and videos).
@@ -62,6 +72,11 @@ internal class MediaZoomState {
     fun reset() {
         scale = MediaMinZoom
         offset = Offset.Zero
+    }
+
+    /** Snaps a near-fit image back to 1x when the current gesture ends. */
+    suspend fun settleAfterGesture(spec: FiniteAnimationSpec<Float>) {
+        if (shouldMagnetSnap(scale)) animateReset(spec)
     }
 
     /** Smoothly returns to 1x while the viewer collapses back to its thumbnail. */
@@ -133,10 +148,27 @@ internal fun Modifier.mediaZoomGestures(
     onTap: () -> Unit = {},
 ): Modifier {
     val currentOnTap by rememberUpdatedState(onTap)
+    val motion = LocalMotionSpecs.current
     return this
-        .pointerInput(gestureKey, state) {
-            detectZoomPan(canStartGesture = { state.isZoomed }) { centroid, pan, zoom ->
-                state.applyGesture(centroid, pan, zoom)
+        .pointerInput(gestureKey, state, motion) {
+            coroutineScope {
+                var settleJob: Job? = null
+                detectZoomPan(
+                    canStartGesture = { state.isZoomed },
+                    onGestureStart = {
+                        settleJob?.cancel()
+                        settleJob = null
+                    },
+                    onGesture = { centroid, pan, zoom ->
+                        state.applyGesture(centroid, pan, zoom)
+                    },
+                    onGestureEnd = {
+                        settleJob?.cancel()
+                        settleJob = launch {
+                            state.settleAfterGesture(motion.fade<Float>())
+                        }
+                    },
+                )
             }
         }
         .pointerInput(gestureKey, state) {
@@ -165,10 +197,13 @@ private fun clampMediaOffset(offset: Offset, scale: Float, containerSize: IntSiz
  */
 private suspend fun PointerInputScope.detectZoomPan(
     canStartGesture: () -> Boolean,
+    onGestureStart: () -> Unit,
     onGesture: (centroid: Offset, pan: Offset, zoom: Float) -> Unit,
+    onGestureEnd: () -> Unit,
 ) {
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
+        onGestureStart()
         var allowPan = canStartGesture()
         var multiTouch = false
         var event: PointerEvent
@@ -191,5 +226,6 @@ private suspend fun PointerInputScope.detectZoomPan(
                 }
             }
         } while (event.changes.any { it.pressed })
+        onGestureEnd()
     }
 }

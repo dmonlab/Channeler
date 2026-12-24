@@ -64,6 +64,8 @@ fun SignaturePill(
         modifier.semantics { contentDescription = text }
     }
     val effectiveEnabled = enabled && !loading
+    // A loading button stays tappable-looking (active colors) but blocks duplicate taps.
+    val loadingActive = loading && enabled
     val content: @Composable () -> Unit = {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -118,20 +120,38 @@ fun SignaturePill(
         }
     }
     if (style == SignaturePillStyle.TONAL) {
+        val baseColors = ButtonDefaults.filledTonalButtonColors()
         FilledTonalButton(
             onClick = onClick,
             shapes = ButtonDefaults.shapes(),
             modifier = buttonModifier,
             enabled = effectiveEnabled,
+            colors = if (loadingActive) {
+                ButtonDefaults.filledTonalButtonColors(
+                    disabledContainerColor = baseColors.containerColor,
+                    disabledContentColor = baseColors.contentColor,
+                )
+            } else {
+                baseColors
+            },
             interactionSource = interactionSource,
             content = { content() },
         )
     } else {
+        val baseColors = ButtonDefaults.buttonColors()
         Button(
             onClick = onClick,
             shapes = ButtonDefaults.shapes(),
             modifier = buttonModifier,
             enabled = effectiveEnabled,
+            colors = if (loadingActive) {
+                ButtonDefaults.buttonColors(
+                    disabledContainerColor = baseColors.containerColor,
+                    disabledContentColor = baseColors.contentColor,
+                )
+            } else {
+                baseColors
+            },
             interactionSource = interactionSource,
             content = { content() },
         )
