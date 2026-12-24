@@ -1,0 +1,6 @@
+Channeler 1.6.7 release.
+
+• Multi-image queue in the composer with per-image comments, optional n/N numbering, one-at-a-time posting, retry/skip/cancel and pause/resume.
+• Thread actions in a bottom overflow menu (Watch, Archive, Refresh, sort), plus top-of-thread controls with a refresh button.
+• Configurable auto-refresh with an end-of-replies countdown; loading skeletons follow layout and controls settings.
+• Refreshed About page with version and GitHub link; updated store description.
