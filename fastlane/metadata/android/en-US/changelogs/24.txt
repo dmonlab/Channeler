@@ -1,0 +1,6 @@
+Channeler 1.6.5 release.
+
+• Added Cards, Compact, Flat and Minimal reply layouts plus per-board card/reply overrides from the top-bar menu.
+• Added Cropped/Full-aspect thumbnails, high-quality previews, zoom-lock, predictive back, unrolling shared-element media transitions, and background thread sync for live and archived threads.
+• Added offline Debug Board aspect-ratio test threads.
+• Standard navigation now uses Material 3 fade-through motion.
