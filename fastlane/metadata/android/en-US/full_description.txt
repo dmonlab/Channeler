@@ -1,18 +1,20 @@
-Channeler is an open-source 4chan client for Android, built with Kotlin, Jetpack Compose and Material 3.
+Channeler is an open-source 4chan client for Android, built with Kotlin, Jetpack Compose and Material 3 Expressive.
 
 Browse boards, catalogs and threads from a.4cdn.org, view images and videos from i.4cdn.org, and post replies or new threads through 4chan Pass or the in-app captcha challenge. Requests go through a client-side rate limiter with conditional caching (If-Modified-Since / HTTP 304), so repeat visits and offline fallbacks stay light on the network and battery.
 
 Features:
-• Material 3 interface with dynamic colour (Material You) on Android 12+, light, dark and system themes, plus several built-in colour palettes.
-• Board picker with Boards and Pinned tabs, search, customizable board categories, pins, board visibility controls and an optional NSFW filter with preview blur.
-• Catalog and thread viewer with search, unified sort controls, greentext, quote links with jump-to-post highlighting, and archived/closed thread notices.
-• Full-screen Media3 (ExoPlayer) image and WebM/MP4 viewer with swipe navigation, pinch-to-zoom, mute controls and safe-area-aware overlays.
-• Single and batch media downloads to device storage via MediaStore, with progress, cancellation, retry and a configurable download folder.
+• Material 3 Expressive interface with dynamic colour (Material You) on Android 12+, light, dark and system themes, UI and font scaling, animation controls and several built-in colour palettes.
+• Board picker with Boards and Pinned views, search, customizable board tags and a Home tag filter row, pins, visibility and NSFW controls, and an optional NSFW preview blur.
+• Catalog and thread viewer with search, sorting, quote links with jump-to-post highlighting, read state, archived/closed notices, and Cards, Compact, Flat and Minimal reply layouts with per-board overrides.
+• Classic, Compact, Gallery and List card layouts with matching loading skeletons, Cropped and Full-aspect thumbnails, and optional high-quality still-image previews.
+• Thread actions in a bottom overflow menu (Watch, Archive, Refresh, sort field and direction) with an optional Top of thread controls setting, plus configurable thread auto-refresh with an end-of-replies countdown.
+• Full-screen Media3 image, GIF, WebM and MP4 viewer with swipe navigation, pinch-to-zoom with fit snapping and pager locking, mute controls, safe-area-aware overlays, shared-element transitions and scroll-thread-with-media-viewer sync.
+• Single and batch media downloads via MediaStore or a SAF folder, with progress, cancellation, retry and filter-aware downloads.
 • Room-backed content filters that hide, collapse or highlight threads, posts and media by keyword or regular expression across comment, subject, author, filename, extension, dimensions and file size fields.
-• WorkManager background thread archival with a Room archive database: separate Watch and Archive actions, periodic sync (optionally Wi-Fi only), offline archived threads and archived (404) handling.
-• Posting with optional media attachments, 4chan Pass encrypted on-device, background captcha cooldowns, posting status/countdowns, delayed confirmation polling and retry for failed posts.
+• WorkManager background thread archival and a Room archive database for offline archived threads, with separate Watch and Archive actions, configurable intervals, Wi-Fi-only sync, limits and 404 handling.
+• Posting with an ordered multi-image queue (per-image comments, optional n/N numbering), 4chan Pass encrypted on-device, background captcha cooldowns, posting status and batch progress, retry/skip/cancel, pause/resume and delayed confirmation polling.
 • Lite thread watcher and inbox with per-thread modes, configurable intervals, watch replies to a specific post, manual adding and notifications.
-• Startup screen selector (Boards, Pinned, or Last page), remembered sorting, and a Developer settings Debug Board for local posting tests.
+• Settings for startup screen (Boards, Pinned or Last page), remembered sorting, layouts and a Developer Debug Board for local posting tests.
 
 Channeler can display NSFW boards and media. NSFW boards are hidden when the optional NSFW toggle is off, and previews on NSFW boards can be blurred until opened.
 

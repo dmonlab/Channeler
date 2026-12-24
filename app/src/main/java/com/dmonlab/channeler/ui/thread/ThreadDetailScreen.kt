@@ -22,17 +22,20 @@ import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -42,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,7 +58,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dmonlab.channeler.ChannelerApplication
 import com.dmonlab.channeler.R
@@ -69,6 +76,7 @@ import com.dmonlab.channeler.data.media.ThreadMediaItem
 import com.dmonlab.channeler.data.media.ThreadMediaList
 import com.dmonlab.channeler.data.media.toDownloadRequest
 import com.dmonlab.channeler.data.model.ChanThread
+import com.dmonlab.channeler.data.settings.ThreadControlsPlacement
 import com.dmonlab.channeler.data.settings.ThreadPostSort
 import com.dmonlab.channeler.domain.filter.FilteredPost
 import com.dmonlab.channeler.domain.filter.PostFilterState
@@ -84,8 +92,8 @@ import com.dmonlab.channeler.ui.components.PendingStatusSheet
 import com.dmonlab.channeler.ui.components.PendingStatusSlot
 import com.dmonlab.channeler.ui.components.FloatingPillButton
 import com.dmonlab.channeler.ui.components.FloatingRefreshButton
-import com.dmonlab.channeler.ui.components.RefreshButtonState
 import com.dmonlab.channeler.ui.components.FloatingRefreshLayout
+import com.dmonlab.channeler.ui.components.RefreshButtonState
 import com.dmonlab.channeler.ui.components.UiNotice
 import com.dmonlab.channeler.ui.components.animateOrJumpToItem
 import com.dmonlab.channeler.ui.components.refreshContentBottomPadding
@@ -319,6 +327,38 @@ fun ThreadDetailScreen(
     val filteredPosts = uiState.filteredPosts
     val blurMediaPreviews = LocalAppSettings.current.blurNsfwMediaPreviews && uiState.isNsfwBoard
 
+    val appSettings = LocalAppSettings.current
+    val showTopControls =
+        appSettings.threadControlsPlacement == ThreadControlsPlacement.TOP
+    val autoRefreshEnabled = appSettings.threadAutoRefreshEnabled
+    val autoRefreshIntervalSeconds = appSettings.threadAutoRefreshIntervalSeconds
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var autoRefreshSecondsRemaining by remember {
+        mutableIntStateOf(autoRefreshIntervalSeconds)
+    }
+    LaunchedEffect(
+        autoRefreshEnabled,
+        thread?.threadId,
+        uiState.isRefreshing,
+        autoRefreshIntervalSeconds,
+    ) {
+        if (!autoRefreshEnabled || thread == null) return@LaunchedEffect
+        autoRefreshSecondsRemaining = autoRefreshIntervalSeconds
+        if (uiState.isRefreshing) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(1_000L)
+                if (autoRefreshSecondsRemaining <= 1) {
+                    autoRefreshSecondsRemaining = autoRefreshIntervalSeconds
+                    onRefresh()
+                    delay(1_000L)
+                } else {
+                    autoRefreshSecondsRemaining -= 1
+                }
+            }
+        }
+    }
+
     // Restore the saved read position once the thread's post list is available.
     LaunchedEffect(thread) {
         if (restoredPosition || thread == null) return@LaunchedEffect
@@ -369,8 +409,8 @@ fun ThreadDetailScreen(
             ThreadMediaList.fromPosts(thread.boardCode, thread.threadId, visibleMediaPosts)
         }
     }
-    // Header items above the post list: action row and filter banner.
-    val topActionsHeaderCount = if (thread != null) 1 else 0
+    // Header items above the post list: optional action row and filter banner.
+    val topActionsHeaderCount = if (thread != null && showTopControls) 1 else 0
     val filterHeaderCount = if (filteredPosts.any { post ->
             post.state == PostFilterState.HIDDEN || post.state == PostFilterState.COLLAPSED
         }
@@ -473,6 +513,7 @@ fun ThreadDetailScreen(
                 ThreadDetailSkeleton(
                     boardCode = uiState.boardCode,
                     replyLayout = LocalAppSettings.current.replyLayoutFor(uiState.boardCode),
+                    showTopControls = showTopControls,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(
@@ -543,6 +584,9 @@ fun ThreadDetailScreen(
                 onCancelCaptcha = onCancelCaptcha,
                 onOpenPending = { showPendingStatuses = true },
                 blurMediaPreviews = blurMediaPreviews,
+                autoRefreshEnabled = autoRefreshEnabled,
+                autoRefreshSecondsRemaining = autoRefreshSecondsRemaining,
+                showTopControls = showTopControls,
             )
 
             else -> EmptyState(
@@ -620,6 +664,9 @@ private fun ThreadContent(
     onCancelCaptcha: (CaptchaSession) -> Unit = {},
     onOpenPending: () -> Unit = {},
     blurMediaPreviews: Boolean = false,
+    autoRefreshEnabled: Boolean = false,
+    autoRefreshSecondsRemaining: Int = 0,
+    showTopControls: Boolean = false,
 ) {
     val pullState = rememberPullToRefreshState()
     var lastRefreshSuccessVersion by remember { mutableStateOf(refreshSuccessVersion) }
@@ -666,65 +713,71 @@ private fun ThreadContent(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "thread_top_actions") {
-                val postSortOptions = listOf(
-                    SortOption(
-                        ThreadPostSort.POST_ID,
-                        stringResource(R.string.thread_sort_post_id),
-                    ),
-                    SortOption(
-                        ThreadPostSort.TIME,
-                        stringResource(R.string.thread_sort_time),
-                    ),
-                )
-                val sortLabel = postSortOptions
-                    .firstOrNull { it.value == postSort }
-                    ?.label
-                    .orEmpty()
-                val sortPillLabel = stringResource(R.string.catalog_sort_label, sortLabel)
-                val ascendingLabel = stringResource(R.string.thread_sort_ascending)
-                val descendingLabel = stringResource(R.string.thread_sort_descending)
-                val watchActionLabel = stringResource(
-                    if (isWatched) R.string.thread_action_unwatch else R.string.thread_action_watch,
-                )
-                val archiveActionLabel = stringResource(
-                    if (isArchived) {
-                        R.string.thread_action_unarchive
-                    } else {
-                        R.string.thread_action_archive
-                    },
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    ExpressiveCircleIconChip(
-                        icon = Icons.Filled.Notifications,
-                        contentDescription = watchActionLabel,
-                        active = isWatched,
-                        onClick = onToggleWatch,
+            if (showTopControls) {
+                item(key = "thread_top_actions") {
+                    val postSortOptions = listOf(
+                        SortOption(
+                            ThreadPostSort.POST_ID,
+                            stringResource(R.string.thread_sort_post_id),
+                        ),
+                        SortOption(
+                            ThreadPostSort.TIME,
+                            stringResource(R.string.thread_sort_time),
+                        ),
                     )
-                    ExpressiveCircleIconChip(
-                        icon = ThreadHeaderIcons.Archive,
-                        contentDescription = archiveActionLabel,
-                        active = isArchived,
-                        onClick = onToggleArchive,
-                    )
-                    ExpressiveSortPill(
-                        selected = postSort,
-                        options = postSortOptions,
-                        selectedLabel = sortPillLabel,
-                        descending = postSortDescending,
-                        ascendingLabel = ascendingLabel,
-                        descendingLabel = descendingLabel,
-                        onSelect = onPostSortSelected,
-                        onDirectionSelected = { descending ->
-                            if (descending != postSortDescending) {
-                                onTogglePostSortDirection()
-                            }
+                    val sortLabel = postSortOptions
+                        .firstOrNull { it.value == postSort }
+                        ?.label
+                        .orEmpty()
+                    val sortPillLabel = stringResource(R.string.catalog_sort_label, sortLabel)
+                    val ascendingLabel = stringResource(R.string.thread_sort_ascending)
+                    val descendingLabel = stringResource(R.string.thread_sort_descending)
+                    val watchActionLabel = stringResource(
+                        if (isWatched) {
+                            R.string.thread_action_unwatch
+                        } else {
+                            R.string.thread_action_watch
                         },
                     )
+                    val archiveActionLabel = stringResource(
+                        if (isArchived) {
+                            R.string.thread_action_unarchive
+                        } else {
+                            R.string.thread_action_archive
+                        },
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ExpressiveCircleIconChip(
+                            icon = Icons.Filled.Notifications,
+                            contentDescription = watchActionLabel,
+                            active = isWatched,
+                            onClick = onToggleWatch,
+                        )
+                        ExpressiveCircleIconChip(
+                            icon = ThreadHeaderIcons.Archive,
+                            contentDescription = archiveActionLabel,
+                            active = isArchived,
+                            onClick = onToggleArchive,
+                        )
+                        ExpressiveSortPill(
+                            selected = postSort,
+                            options = postSortOptions,
+                            selectedLabel = sortPillLabel,
+                            descending = postSortDescending,
+                            ascendingLabel = ascendingLabel,
+                            descendingLabel = descendingLabel,
+                            onSelect = onPostSortSelected,
+                            onDirectionSelected = { descending ->
+                                if (descending != postSortDescending) {
+                                    onTogglePostSortDirection()
+                                }
+                            },
+                        )
+                    }
                 }
             }
             if (hiddenCount + collapsedCount > 0) {
@@ -801,7 +854,12 @@ private fun ThreadContent(
                 }
             }
             item(key = "thread_footer") {
-                ThreadFooter(thread = thread)
+                ThreadFooter(
+                    thread = thread,
+                    autoRefreshEnabled = autoRefreshEnabled,
+                    autoRefreshSecondsRemaining = autoRefreshSecondsRemaining,
+                    isRefreshing = isRefreshing,
+                )
             }
         }
         Row(
@@ -835,22 +893,43 @@ private fun ThreadContent(
             } else {
                 Spacer(Modifier.weight(1f))
             }
-            FloatingRefreshButton(
-                onClick = onRefresh,
-                contentDescription = stringResource(R.string.thread_refresh),
-                state = when {
-                    isRefreshing -> RefreshButtonState.REFRESHING
-                    showRefreshSuccess -> RefreshButtonState.SUCCEEDED
-                    else -> RefreshButtonState.IDLE
-                },
-            )
+            if (showTopControls) {
+                FloatingRefreshButton(
+                    onClick = onRefresh,
+                    contentDescription = stringResource(R.string.thread_refresh),
+                    state = when {
+                        isRefreshing -> RefreshButtonState.REFRESHING
+                        showRefreshSuccess -> RefreshButtonState.SUCCEEDED
+                        else -> RefreshButtonState.IDLE
+                    },
+                )
+            } else {
+                ThreadOverflowMenu(
+                    isWatched = isWatched,
+                    isArchived = isArchived,
+                    postSort = postSort,
+                    postSortDescending = postSortDescending,
+                    isRefreshing = isRefreshing,
+                    refreshSucceeded = showRefreshSuccess,
+                    onToggleWatch = onToggleWatch,
+                    onToggleArchive = onToggleArchive,
+                    onPostSortSelected = onPostSortSelected,
+                    onTogglePostSortDirection = onTogglePostSortDirection,
+                    onRefresh = onRefresh,
+                )
+            }
         }
         }
     }
 }
 
 @Composable
-private fun ThreadFooter(thread: ChanThread) {
+private fun ThreadFooter(
+    thread: ChanThread,
+    autoRefreshEnabled: Boolean = false,
+    autoRefreshSecondsRemaining: Int = 0,
+    isRefreshing: Boolean = false,
+) {
     ExpressiveCard(
         modifier = Modifier.fillMaxWidth(),
         shape = ExpressiveShapes.card,
@@ -882,6 +961,63 @@ private fun ThreadFooter(thread: ChanThread) {
                 text = stringResource(R.string.thread_end_of_thread, thread.posts.size),
                 style = MaterialTheme.typography.labelSmall,
             )
+            if (autoRefreshEnabled) {
+                Spacer(Modifier.height(10.dp))
+                AutoRefreshTimerPill(
+                    secondsRemaining = autoRefreshSecondsRemaining,
+                    isRefreshing = isRefreshing,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * End-of-thread auto-refresh status pill. Informational only; the countdown text updates
+ * once per second without an animated progress loop so it stays calm at reduced motion.
+ */
+@Composable
+private fun AutoRefreshTimerPill(
+    secondsRemaining: Int,
+    isRefreshing: Boolean,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = ExpressiveShapes.pill,
+        color = scheme.surfaceContainerHigh,
+        contentColor = scheme.onSurfaceVariant,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (isRefreshing) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = LocalContentColor.current,
+                )
+                Text(
+                    text = stringResource(R.string.thread_auto_refresh_refreshing),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 2,
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Filled.Refresh,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = stringResource(
+                        R.string.thread_auto_refresh_countdown,
+                        secondsRemaining.coerceAtLeast(0),
+                    ),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 2,
+                )
+            }
         }
     }
 }

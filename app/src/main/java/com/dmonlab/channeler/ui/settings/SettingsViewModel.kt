@@ -24,6 +24,7 @@ import com.dmonlab.channeler.data.settings.ReplyLayout
 import com.dmonlab.channeler.data.settings.StartupScreen
 import com.dmonlab.channeler.data.settings.ThemeMode
 import com.dmonlab.channeler.data.settings.ThemePalette
+import com.dmonlab.channeler.data.settings.ThreadControlsPlacement
 import com.dmonlab.channeler.data.settings.ThumbnailAspectMode
 import com.dmonlab.channeler.data.watch.WatchMode
 import com.dmonlab.channeler.data.watch.WatchPreferences
@@ -142,6 +143,15 @@ class SettingsViewModel(
 
     fun setSyncThreadWithMediaViewer(enabled: Boolean) =
         settingsRepository.setSyncThreadWithMediaViewer(enabled)
+
+    fun setThreadControlsPlacement(placement: ThreadControlsPlacement) =
+        settingsRepository.setThreadControlsPlacement(placement)
+
+    fun setThreadAutoRefreshEnabled(enabled: Boolean) =
+        settingsRepository.setThreadAutoRefreshEnabled(enabled)
+
+    fun setThreadAutoRefreshInterval(seconds: Int) =
+        settingsRepository.setThreadAutoRefreshInterval(seconds)
 
     // ----- Developer -----
 

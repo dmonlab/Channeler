@@ -78,6 +78,12 @@ interface AppSettingsRepository {
 
     fun setThreadPostSort(sort: ThreadPostSort, descending: Boolean)
 
+    fun setThreadControlsPlacement(placement: ThreadControlsPlacement)
+
+    fun setThreadAutoRefreshEnabled(enabled: Boolean)
+
+    fun setThreadAutoRefreshInterval(seconds: Int)
+
     fun setDebugBoardEnabled(enabled: Boolean)
 
     fun setStartupScreen(screen: StartupScreen)

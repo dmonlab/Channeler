@@ -6,6 +6,12 @@ import com.dmonlab.channeler.data.auth.CaptchaSession
 import com.dmonlab.channeler.data.post.ActivePosting
 import com.dmonlab.channeler.data.post.PostingCoordinator
 import com.dmonlab.channeler.data.post.PostingPhase
+import com.dmonlab.channeler.data.queue.PostQueueBatch
+import com.dmonlab.channeler.data.queue.PostQueueBatchStatus
+import com.dmonlab.channeler.data.queue.PostQueueCoordinator
+import com.dmonlab.channeler.data.queue.PostQueueItemStatus
+import com.dmonlab.channeler.data.queue.PostQueuePauseReason
+import com.dmonlab.channeler.data.queue.currentItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -21,6 +28,7 @@ import kotlinx.coroutines.launch
 enum class PendingStatusType {
     POSTING,
     CAPTCHA,
+    QUEUE,
 }
 
 data class PendingStatusItem(
@@ -29,9 +37,24 @@ data class PendingStatusItem(
     val priority: Int,
     val posting: ActivePosting? = null,
     val captcha: CaptchaSession? = null,
+    val queueBatch: PostQueueBatch? = null,
+    val queuePosting: ActivePosting? = null,
+    val queueCaptcha: CaptchaSession? = null,
 ) {
-    val boardCode: String get() = posting?.boardCode ?: captcha?.request?.boardCode.orEmpty()
-    val threadId: Long? get() = posting?.threadId ?: captcha?.request?.threadId
+    val boardCode: String
+        get() = (
+            queueBatch?.boardCode
+                ?: posting?.boardCode
+                ?: captcha?.request?.boardCode
+                ?: queuePosting?.boardCode
+                ?: queueCaptcha?.request?.boardCode
+            ).orEmpty()
+    val threadId: Long?
+        get() = queueBatch?.threadId
+            ?: posting?.threadId
+            ?: captcha?.request?.threadId
+            ?: queuePosting?.threadId
+            ?: queueCaptcha?.request?.threadId
     val postId: Long? get() = posting?.postId
 }
 
@@ -51,6 +74,7 @@ class PendingStatusCenter(
     private val postingCoordinator: PostingCoordinator,
     private val captchaCoordinator: CaptchaCoordinator,
     private val scope: CoroutineScope,
+    postQueueCoordinator: PostQueueCoordinator? = null,
 ) {
     private val _localSlotCount = MutableStateFlow(0)
     val localSlotCount: StateFlow<Int> = _localSlotCount
@@ -60,10 +84,56 @@ class PendingStatusCenter(
     val state: StateFlow<PendingStatusState> = combine(
         postingCoordinator.active,
         captchaCoordinator.sessions,
-    ) { postings, captchaSessions ->
+        postQueueCoordinator?.batch ?: flowOf(null),
+    ) { postings, captchaSessions, queueBatch ->
+        val activeBatch = queueBatch?.takeIf {
+            it.status == PostQueueBatchStatus.RUNNING ||
+                it.status == PostQueueBatchStatus.PAUSED
+        }
+        val queuePrefix = activeBatch?.let { "queue:${it.id}:" }
+        val consumedPostingKeys = postings
+            .filter { queuePrefix != null && it.sourceKey?.startsWith(queuePrefix) == true }
+            .mapNotNull { it.sourceKey }
+            .toSet()
+        val consumedCaptchaKeys = captchaSessions
+            .filter { queuePrefix != null && it.request.sourceKey?.startsWith(queuePrefix) == true }
+            .mapNotNull { it.request.sourceKey }
+            .toSet()
         val activeCaptchaId = captchaSessions.firstOrNull { !it.isQueued }?.id
         val items = buildList {
+            activeBatch?.let { batch ->
+                val currentItem = batch.currentItem
+                val currentKey = currentItem?.let {
+                    PostQueueCoordinator.sourceKey(batch.id, it.id)
+                }
+                val queueCaptcha = captchaSessions.firstOrNull { session ->
+                    currentKey != null && session.request.sourceKey == currentKey
+                }
+                val queuePosting = postings.firstOrNull { posting ->
+                    currentKey != null && posting.sourceKey == currentKey
+                }
+                val queuePriority = when {
+                    queueCaptcha != null && queueCaptcha.phase == CaptchaPhase.READY -> 100
+                    batch.pauseReason == PostQueuePauseReason.FAILURE -> 90
+                    currentItem?.status == PostQueueItemStatus.FAILED -> 90
+                    queueCaptcha != null -> 80
+                    else -> 75
+                }
+                add(
+                    PendingStatusItem(
+                        key = "queue:${batch.id}",
+                        type = PendingStatusType.QUEUE,
+                        priority = queuePriority,
+                        queueBatch = batch,
+                        queuePosting = queuePosting,
+                        queueCaptcha = queueCaptcha,
+                    ),
+                )
+            }
             postings.forEach { posting ->
+                if (posting.sourceKey != null && posting.sourceKey in consumedPostingKeys) {
+                    return@forEach
+                }
                 add(
                     PendingStatusItem(
                         key = "posting:${posting.id}",
@@ -78,6 +148,11 @@ class PendingStatusCenter(
                 )
             }
             captchaSessions.forEach { session ->
+                if (session.request.sourceKey != null &&
+                    session.request.sourceKey in consumedCaptchaKeys
+                ) {
+                    return@forEach
+                }
                 add(
                     PendingStatusItem(
                         key = "captcha:${session.id}",

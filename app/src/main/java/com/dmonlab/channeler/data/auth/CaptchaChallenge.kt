@@ -30,6 +30,8 @@ data class CaptchaToken(
 data class CaptchaRequest(
     val boardCode: String,
     val threadId: Long? = null,
+    /** Identifies an app-owned image batch whose captcha is grouped in the activity sheet. */
+    val sourceKey: String? = null,
 )
 
 /**

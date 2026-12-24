@@ -40,6 +40,15 @@ enum class StartupScreen {
     LAST_PAGE,
 }
 
+/** Where thread actions (watch, archive, sort) are placed on the thread screen. */
+enum class ThreadControlsPlacement {
+    /** Watch, archive, refresh and sort live in the bottom overflow menu. */
+    OVERFLOW,
+
+    /** Watch, archive and sort sit above the first post; refresh is the bottom button. */
+    TOP,
+}
+
 /** How the 18+ NSFW boards toggle is initialised each time the app launches. */
 enum class NsfwStartupMode {
     /** Turns the NSFW toggle on at launch. */
@@ -134,6 +143,9 @@ data class AppSettings(
     val catalogSortDescending: Boolean = true,
     val threadPostSort: ThreadPostSort = ThreadPostSort.POST_ID,
     val threadPostSortDescending: Boolean = false,
+    val threadControlsPlacement: ThreadControlsPlacement = ThreadControlsPlacement.OVERFLOW,
+    val threadAutoRefreshEnabled: Boolean = false,
+    val threadAutoRefreshIntervalSeconds: Int = DEFAULT_THREAD_AUTO_REFRESH_INTERVAL_SECONDS,
     val debugBoardEnabled: Boolean = false,
     val startupScreen: StartupScreen = StartupScreen.PINNED,
 ) {
@@ -182,6 +194,9 @@ data class AppSettings(
         /** Curated first-launch pins; a persisted empty set must stay empty. */
         val DEFAULT_PINNED_BOARD_CODES: Set<String> = setOf("g", "vg", "a")
         const val MAX_ANIMATION_SPEED = 2f
+        const val DEFAULT_THREAD_AUTO_REFRESH_INTERVAL_SECONDS = 60
+        const val MIN_THREAD_AUTO_REFRESH_INTERVAL_SECONDS = 15
+        const val MAX_THREAD_AUTO_REFRESH_INTERVAL_SECONDS = 300
         const val DEFAULT_DOWNLOAD_SUBFOLDER = "4Chan"
         const val MAX_SUBFOLDER_LENGTH = 40
         const val MAX_BOARD_CATEGORY_NAME_LENGTH = 32
@@ -240,6 +255,10 @@ fun AppSettings.sanitize(): AppSettings = copy(
     },
     downloadSubfolder = sanitizeStoredSubfolder(downloadSubfolder),
     downloadTreeUri = downloadTreeUri?.trim()?.takeIf { it.isNotEmpty() },
+    threadAutoRefreshIntervalSeconds = threadAutoRefreshIntervalSeconds.coerceIn(
+        AppSettings.MIN_THREAD_AUTO_REFRESH_INTERVAL_SECONDS,
+        AppSettings.MAX_THREAD_AUTO_REFRESH_INTERVAL_SECONDS,
+    ),
 )
 
 /** Normalizes board keys and drops empty override entries. */

@@ -27,6 +27,10 @@ import com.dmonlab.channeler.data.media.AndroidUploadMediaPreparer
 import com.dmonlab.channeler.data.navigation.LastLocationStore
 import com.dmonlab.channeler.data.navigation.SharedPreferencesLastLocationStore
 import com.dmonlab.channeler.data.post.PostingCoordinator
+import com.dmonlab.channeler.data.queue.AndroidPostQueueMediaStore
+import com.dmonlab.channeler.data.queue.PostQueueCoordinator
+import com.dmonlab.channeler.data.queue.PostQueueMediaStore
+import com.dmonlab.channeler.data.queue.SharedPreferencesPostQueueStore
 import com.dmonlab.channeler.data.media.BatchMediaDownloader
 import com.dmonlab.channeler.data.media.DownloadFilterHook
 import com.dmonlab.channeler.data.media.DownloadFolderConfig
@@ -247,10 +251,22 @@ class AppContainer(context: Context) {
         scope = applicationScope,
     )
 
+    val postQueueMediaStore: PostQueueMediaStore = AndroidPostQueueMediaStore(appContext)
+
+    val postQueueCoordinator: PostQueueCoordinator = PostQueueCoordinator(
+        postRepository = postRepository,
+        postingCoordinator = postingCoordinator,
+        captchaCoordinator = captchaCoordinator,
+        mediaStore = postQueueMediaStore,
+        store = SharedPreferencesPostQueueStore(appContext),
+        scope = applicationScope,
+    )
+
     val statusCenter: PendingStatusCenter = PendingStatusCenter(
         postingCoordinator = postingCoordinator,
         captchaCoordinator = captchaCoordinator,
         scope = applicationScope,
+        postQueueCoordinator = postQueueCoordinator,
     )
 
     /** Notification taps and other deep links consumed by AppShell. */

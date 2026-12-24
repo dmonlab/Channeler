@@ -34,6 +34,8 @@ data class ActivePosting(
     val countdownRemainingMillis: Long = PostingCoordinator.CONFIRM_COUNTDOWN_MILLIS,
     val ownPostRecorded: Boolean = false,
     val receiptWhenConfirmed: Boolean = false,
+    /** Non-null for posts owned by the image queue so the activity sheet can group them. */
+    val sourceKey: String? = null,
 ) {
     val targetKey: String? get() = if (threadId != null) "$boardCode:$threadId" else null
 }
@@ -82,6 +84,7 @@ class PostingCoordinator(
         isNewThread: Boolean,
         excerpt: String,
         threadId: Long? = null,
+        sourceKey: String? = null,
     ): Long = synchronized(stateLock) {
         val id = nextId.getAndIncrement()
         _active.update { current ->
@@ -92,6 +95,7 @@ class PostingCoordinator(
                 phase = PostingPhase.POSTING,
                 excerpt = excerpt,
                 isNewThread = isNewThread,
+                sourceKey = sourceKey,
             )
         }
         id

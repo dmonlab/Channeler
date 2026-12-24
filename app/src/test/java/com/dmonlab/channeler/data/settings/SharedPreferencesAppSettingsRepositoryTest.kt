@@ -87,6 +87,60 @@ class SharedPreferencesAppSettingsRepositoryTest {
     }
 
     @Test
+    fun threadAutoRefreshSettingsPersistAndClampInterval() {
+        val store = InMemorySettingsKeyValueStore()
+        val repository = SharedPreferencesAppSettingsRepository(store)
+        assertFalse(repository.settings.value.threadAutoRefreshEnabled)
+        assertEquals(
+            AppSettings.DEFAULT_THREAD_AUTO_REFRESH_INTERVAL_SECONDS,
+            repository.settings.value.threadAutoRefreshIntervalSeconds,
+        )
+
+        repository.setThreadAutoRefreshEnabled(true)
+        repository.setThreadAutoRefreshInterval(120)
+        val enabled = repository.settings.value
+        assertTrue(enabled.threadAutoRefreshEnabled)
+        assertEquals(120, enabled.threadAutoRefreshIntervalSeconds)
+
+        val restarted = SharedPreferencesAppSettingsRepository(store).settings.value
+        assertTrue(restarted.threadAutoRefreshEnabled)
+        assertEquals(120, restarted.threadAutoRefreshIntervalSeconds)
+
+        repository.setThreadAutoRefreshInterval(1)
+        assertEquals(
+            AppSettings.MIN_THREAD_AUTO_REFRESH_INTERVAL_SECONDS,
+            repository.settings.value.threadAutoRefreshIntervalSeconds,
+        )
+        repository.setThreadAutoRefreshInterval(9_999)
+        assertEquals(
+            AppSettings.MAX_THREAD_AUTO_REFRESH_INTERVAL_SECONDS,
+            repository.settings.value.threadAutoRefreshIntervalSeconds,
+        )
+        repository.setThreadAutoRefreshEnabled(false)
+        assertFalse(SharedPreferencesAppSettingsRepository(store).settings.value.threadAutoRefreshEnabled)
+    }
+
+    @Test
+    fun threadControlsPlacementPersistsAndDefaultsToOverflow() {
+        val store = InMemorySettingsKeyValueStore()
+        val repository = SharedPreferencesAppSettingsRepository(store)
+        assertEquals(ThreadControlsPlacement.OVERFLOW, repository.settings.value.threadControlsPlacement)
+
+        repository.setThreadControlsPlacement(ThreadControlsPlacement.TOP)
+        assertEquals(ThreadControlsPlacement.TOP, repository.settings.value.threadControlsPlacement)
+        assertEquals(
+            ThreadControlsPlacement.TOP,
+            SharedPreferencesAppSettingsRepository(store).settings.value.threadControlsPlacement,
+        )
+
+        store.putString("thread_controls_placement", "BOGUS")
+        assertEquals(
+            ThreadControlsPlacement.OVERFLOW,
+            SharedPreferencesAppSettingsRepository(store).settings.value.threadControlsPlacement,
+        )
+    }
+
+    @Test
     fun nsfwStartupModeControlsToggleStateOnLaunch() {
         val rememberStore = InMemorySettingsKeyValueStore()
         val rememberRepo = SharedPreferencesAppSettingsRepository(rememberStore)

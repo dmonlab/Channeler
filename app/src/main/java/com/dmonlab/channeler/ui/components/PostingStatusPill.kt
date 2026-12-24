@@ -27,8 +27,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dmonlab.channeler.R
+import com.dmonlab.channeler.data.auth.CaptchaPhase
+import com.dmonlab.channeler.data.auth.CaptchaSession
 import com.dmonlab.channeler.data.post.ActivePosting
 import com.dmonlab.channeler.data.post.PostingPhase
+import com.dmonlab.channeler.data.queue.PostQueueBatch
+import com.dmonlab.channeler.data.queue.PostQueueBatchStatus
+import com.dmonlab.channeler.data.queue.PostQueueItemStatus
+import com.dmonlab.channeler.data.queue.currentItem
+import com.dmonlab.channeler.data.queue.postedCount
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.FrostedSurface
 import kotlin.math.ceil
@@ -128,6 +135,92 @@ fun PostingStatusPill(
                 if (loading || posting.phase == PostingPhase.CONFIRMED || posting.phase == PostingPhase.FAILED) {
                     Spacer(Modifier.width(8.dp))
                 }
+                Text(
+                    text = if (badgeCount > 1) "$label  +${badgeCount - 1}" else label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = contentColor,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** Compact progress control for the active image batch; always opens the activity sheet. */
+@Composable
+fun QueueStatusPill(
+    batch: PostQueueBatch,
+    captcha: CaptchaSession?,
+    onTap: () -> Unit,
+    modifier: Modifier = Modifier,
+    fillWidth: Boolean = false,
+    badgeCount: Int = 0,
+) {
+    val current = batch.currentItem
+    val currentPosition = current?.position?.coerceAtLeast(1) ?: (batch.postedCount + 1)
+    val paused = batch.status == PostQueueBatchStatus.PAUSED
+    val cooldown = current?.takeIf { it.status == PostQueueItemStatus.WAITING_COOLDOWN }
+        ?.cooldownSecondsRemaining ?: 0
+    val label = when {
+        paused && batch.pauseReason != null ->
+            stringResource(R.string.queue_status_paused, currentPosition, batch.total)
+
+        captcha?.phase == CaptchaPhase.READY ->
+            stringResource(R.string.queue_status_captcha, currentPosition, batch.total)
+
+        cooldown > 0 ->
+            stringResource(R.string.queue_status_cooldown, cooldown, currentPosition, batch.total)
+
+        else -> stringResource(R.string.queue_status_posting, currentPosition, batch.total)
+    }
+    val scheme = MaterialTheme.colorScheme
+    val containerColor = if (paused) scheme.errorContainer else scheme.primaryContainer
+    val contentColor = if (paused) scheme.onErrorContainer else scheme.onPrimaryContainer
+    val shape = ExpressiveShapes.pill
+    Box(
+        modifier = modifier
+            .heightIn(min = FloatingRefreshLayout.ButtonSize)
+            .clip(shape)
+            .clickable(onClick = onTap),
+    ) {
+        FrostedSurface(
+            modifier = if (fillWidth) {
+                Modifier.fillMaxSize()
+            } else {
+                Modifier
+                    .fillMaxHeight()
+                    .wrapContentWidth()
+            },
+            shape = shape,
+            containerColor = containerColor,
+            contentColor = contentColor,
+            borderColor = null,
+            accentBorder = false,
+        ) {
+            Row(
+                modifier = (if (fillWidth) Modifier.fillMaxSize() else Modifier.fillMaxHeight())
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+            ) {
+                if (paused) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(18.dp),
+                    )
+                } else {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = contentColor,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = if (badgeCount > 1) "$label  +${badgeCount - 1}" else label,
                     style = MaterialTheme.typography.labelLarge,

@@ -1,5 +1,6 @@
 package com.dmonlab.channeler.ui.post
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -17,6 +18,11 @@ import com.dmonlab.channeler.data.repository.NewThreadRequest
 import com.dmonlab.channeler.data.repository.PostAttachment
 import com.dmonlab.channeler.data.repository.PostRepository
 import com.dmonlab.channeler.data.post.PostingCoordinator
+import com.dmonlab.channeler.data.queue.ImportedQueueMedia
+import com.dmonlab.channeler.data.queue.PostQueueCoordinator
+import com.dmonlab.channeler.data.queue.PostQueueItem
+import com.dmonlab.channeler.data.queue.PostQueueMediaStore
+import com.dmonlab.channeler.data.queue.QueueMediaImportResult
 import com.dmonlab.channeler.data.repository.ReplyRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +61,8 @@ class PostComposerViewModel(
     submissionScope: CoroutineScope? = null,
     postingCoordinator: PostingCoordinator? = null,
     captchaCoordinator: CaptchaCoordinator? = null,
+    private val postQueueCoordinator: PostQueueCoordinator? = null,
+    private val queueMediaStore: PostQueueMediaStore? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -100,20 +108,35 @@ class PostComposerViewModel(
     }
 
     override fun onCleared() {
-        super.onCleared()
+        val mediaStore = queueMediaStore
+        if (mediaStore != null) {
+            _uiState.value.queuedDraftItems.forEach { mediaStore.delete(it.storedFileName) }
+        }
         submissionController.detachViewModel()
     }
 
     fun onNameChange(value: String) {
-        _uiState.update { it.copy(name = value) }
+        _uiState.update { state ->
+            state
+                .updateSelectedQueueItem { it.copy(name = value) }
+                .copy(name = value)
+        }
     }
 
     fun onSubjectChange(value: String) {
-        _uiState.update { it.copy(subject = value) }
+        _uiState.update { state ->
+            state
+                .updateSelectedQueueItem { it.copy(subject = value) }
+                .copy(subject = value)
+        }
     }
 
     fun onCommentChange(value: String) {
-        _uiState.update { it.copy(comment = value) }
+        _uiState.update { state ->
+            state
+                .updateSelectedQueueItem { it.copy(comment = value) }
+                .copy(comment = value)
+        }
     }
 
     /** Appends a `>>postId` quote line to the current draft comment. */
@@ -148,6 +171,165 @@ class PostComposerViewModel(
         _uiState.update { it.copy(attachment = null) }
     }
 
+    /**
+     * Imports every image selected from the system picker into private storage. Each
+     * becomes one queued post with the current field values as its starting draft.
+     */
+    fun onAttachmentsSelected(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val coordinator = postQueueCoordinator
+        val mediaStore = queueMediaStore
+        if (coordinator == null || mediaStore == null) {
+            _uiState.update {
+                it.copy(error = ComposerError.Attachment("Image queueing is unavailable."))
+            }
+            return
+        }
+        val current = _uiState.value
+        if (current.isImportingAttachments) return
+        if (coordinator.batch.value != null) {
+            _uiState.update {
+                it.copy(
+                    error = ComposerError.Attachment(
+                        "Finish or cancel the active image batch before queuing more images.",
+                    ),
+                )
+            }
+            return
+        }
+        if (current.queuedDraftItems.size + uris.size > MAX_QUEUED_IMAGES) {
+            _uiState.update {
+                it.copy(
+                    error = ComposerError.Attachment(
+                        "You can queue up to $MAX_QUEUED_IMAGES images at a time.",
+                    ),
+                )
+            }
+            return
+        }
+        val template = current.selectedQueueItem
+        val baseName = template?.name ?: current.name
+        val baseSubject = template?.subject ?: current.subject
+        val baseComment = template?.comment ?: current.comment
+        _uiState.update { it.copy(isImportingAttachments = true, error = null) }
+        viewModelScope.launch {
+            val imported = mutableListOf<ImportedQueueMedia>()
+            val failures = mutableListOf<String>()
+            try {
+                uris.forEach { uri ->
+                    when (val result = mediaStore.import(uri)) {
+                        is QueueMediaImportResult.Ready -> imported += result.media
+                        is QueueMediaImportResult.Invalid ->
+                            failures += "${result.displayName}: ${result.reason}"
+                    }
+                }
+            } catch (cancellation: CancellationException) {
+                imported.forEach { mediaStore.delete(it.storedFileName) }
+                _uiState.update { it.copy(isImportingAttachments = false) }
+                throw cancellation
+            }
+            val newItems = imported.map { media ->
+                PostQueueItem(
+                    id = PostQueueCoordinator.newDraftItemId(),
+                    storedFileName = media.storedFileName,
+                    uploadFileName = media.uploadFileName,
+                    displayName = media.displayName,
+                    mimeType = media.mimeType,
+                    sizeBytes = media.sizeBytes,
+                    name = baseName,
+                    subject = baseSubject.takeIf { current.isNewThread }.orEmpty(),
+                    comment = baseComment,
+                )
+            }
+            _uiState.update { state ->
+                if (newItems.isEmpty()) {
+                    state.copy(
+                        isImportingAttachments = false,
+                        error = failures.takeIf { it.isNotEmpty() }?.let {
+                            ComposerError.Attachment(it.joinToString("\n"))
+                        },
+                    )
+                } else {
+                    val existing = state.queuedDraftItems
+                    val combined = existing + newItems
+                    val selectedId = state.selectedQueueItemId ?: newItems.first().id
+                    state.copy(
+                        queuedDraftItems = combined,
+                        selectedQueueItemId = selectedId,
+                        isImportingAttachments = false,
+                        error = failures.takeIf { it.isNotEmpty() }?.let {
+                            ComposerError.Attachment(it.joinToString("\n"))
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    fun selectQueueItem(itemId: Long) {
+        _uiState.update { state ->
+            val item = state.queuedDraftItems.firstOrNull { it.id == itemId } ?: return@update state
+            state.copy(
+                selectedQueueItemId = item.id,
+                name = item.name,
+                subject = item.subject,
+                comment = item.comment,
+            )
+        }
+    }
+
+    fun removeQueueItem(itemId: Long) {
+        val mediaStore = queueMediaStore
+        _uiState.update { state ->
+            val index = state.queuedDraftItems.indexOfFirst { it.id == itemId }
+            if (index < 0) return@update state
+            val removed = state.queuedDraftItems[index]
+            mediaStore?.delete(removed.storedFileName)
+            val remaining = state.queuedDraftItems.filterNot { it.id == itemId }
+            if (remaining.isEmpty()) {
+                return@update state.copy(
+                    queuedDraftItems = emptyList(),
+                    selectedQueueItemId = null,
+                    numberComments = false,
+                )
+            }
+            val wasSelected = state.selectedQueueItemId == itemId ||
+                state.selectedQueueItemId == null
+            val nextSelected = if (wasSelected) {
+                remaining[index.coerceAtMost(remaining.lastIndex)]
+            } else {
+                remaining.firstOrNull { it.id == state.selectedQueueItemId } ?: remaining.first()
+            }
+            state.copy(
+                queuedDraftItems = remaining,
+                selectedQueueItemId = nextSelected.id,
+                numberComments = state.numberComments && remaining.size >= 2,
+                name = if (wasSelected) nextSelected.name else state.name,
+                subject = if (wasSelected) nextSelected.subject else state.subject,
+                comment = if (wasSelected) nextSelected.comment else state.comment,
+            )
+        }
+    }
+
+    fun moveQueueItem(itemId: Long, offset: Int) {
+        _uiState.update { state ->
+            val from = state.queuedDraftItems.indexOfFirst { it.id == itemId }
+            val to = from + offset
+            if (from < 0 || to !in state.queuedDraftItems.indices) return@update state
+            val reordered = state.queuedDraftItems.toMutableList().apply {
+                add(to, removeAt(from))
+            }
+            state.copy(queuedDraftItems = reordered, selectedQueueItemId = itemId)
+        }
+    }
+
+    fun setNumberComments(enabled: Boolean) {
+        _uiState.update { it.copy(numberComments = enabled) }
+    }
+
+    fun fileForQueueItem(item: PostQueueItem): java.io.File? =
+        postQueueCoordinator?.fileFor(item) ?: queueMediaStore?.fileFor(item.storedFileName)
+
     fun onCaptchaDismissed() {
         // Keep every draft field intact; the user can tap Post again to retry later.
         _uiState.update { it.copy(pendingCaptcha = null) }
@@ -162,12 +344,57 @@ class PostComposerViewModel(
     }
 
     fun submit() {
+        val state = _uiState.value
+        if (state.queuedDraftItems.isNotEmpty()) {
+            val coordinator = postQueueCoordinator
+            if (coordinator == null) {
+                _uiState.update {
+                    it.copy(error = ComposerError.Attachment("Image queueing is unavailable."))
+                }
+                return
+            }
+            val mode = state.mode
+            val batchId = coordinator.startBatch(
+                boardCode = mode.boardCode,
+                threadId = (mode as? ComposerMode.Reply)?.threadId,
+                isNewThread = mode.isNewThread,
+                items = state.queuedDraftItems,
+                numberComments = state.numberComments,
+            )
+            if (batchId == null) {
+                _uiState.update {
+                    it.copy(
+                        error = ComposerError.Attachment(
+                            "Finish or cancel the active image batch before starting another.",
+                        ),
+                    )
+                }
+                return
+            }
+            _uiState.update {
+                it.copy(
+                    queuedDraftItems = emptyList(),
+                    selectedQueueItemId = null,
+                    numberComments = false,
+                    name = "",
+                    subject = "",
+                    comment = "",
+                    attachment = null,
+                    error = null,
+                    pendingCaptcha = null,
+                    isImportingAttachments = false,
+                )
+            }
+            return
+        }
         submissionController.submitFresh(_uiState.value.toDraftSnapshot())
     }
 
     internal fun isDetachedForTest(): Boolean = submissionController.isDetached()
 
     companion object {
+        private const val MAX_QUEUED_IMAGES = 20
+
         fun factory(
             mode: ComposerMode,
             initialComment: String = "",
@@ -184,10 +411,24 @@ class PostComposerViewModel(
                     submissionScope = application.container.applicationScope,
                     postingCoordinator = application.container.postingCoordinator,
                     captchaCoordinator = application.container.captchaCoordinator,
+                    postQueueCoordinator = application.container.postQueueCoordinator,
+                    queueMediaStore = application.container.postQueueMediaStore,
                 )
             }
         }
     }
+}
+
+private fun PostComposerState.updateSelectedQueueItem(
+    transform: (PostQueueItem) -> PostQueueItem,
+): PostComposerState {
+    val selectedId = selectedQueueItem?.id ?: return this
+    return copy(
+        selectedQueueItemId = selectedId,
+        queuedDraftItems = queuedDraftItems.map {
+            if (it.id == selectedId) transform(it) else it
+        },
+    )
 }
 
 private data class DraftSnapshot(

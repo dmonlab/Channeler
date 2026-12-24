@@ -2,6 +2,7 @@ package com.dmonlab.channeler.ui.settings
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -71,6 +72,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -92,6 +94,7 @@ import com.dmonlab.channeler.data.settings.NsfwStartupMode
 import com.dmonlab.channeler.data.settings.StartupScreen
 import com.dmonlab.channeler.data.settings.ThemeMode
 import com.dmonlab.channeler.data.settings.ThemePalette
+import com.dmonlab.channeler.data.settings.ThreadControlsPlacement
 import com.dmonlab.channeler.data.settings.ThumbnailAspectMode
 import com.dmonlab.channeler.data.watch.WatchMode
 import com.dmonlab.channeler.ui.components.EmptyState
@@ -113,7 +116,9 @@ import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import kotlin.math.roundToInt
 
 private val SyncIntervalOptions = listOf(15, 30, 60, 120, 240)
+private val ThreadAutoRefreshIntervalOptions = listOf(15, 30, 60, 120, 300)
 private val MaxArchivedThreadOptions = listOf(25, 50, 100, 250, 0)
+private const val GITHUB_REPOSITORY_URL = "https://github.com/dmonlab/Channeler"
 
 @Composable
 fun SettingsRoute(
@@ -142,6 +147,9 @@ fun SettingsRoute(
         onVideoMutedByDefaultChange = viewModel::setVideoMutedByDefault,
         onHighQualityImagePreviewsChange = viewModel::setHighQualityImagePreviews,
         onSyncThreadWithMediaViewerChange = viewModel::setSyncThreadWithMediaViewer,
+        onThreadControlsPlacementChange = viewModel::setThreadControlsPlacement,
+        onThreadAutoRefreshEnabledChange = viewModel::setThreadAutoRefreshEnabled,
+        onThreadAutoRefreshIntervalChange = viewModel::setThreadAutoRefreshInterval,
         onDebugBoardEnabledChange = viewModel::setDebugBoardEnabled,
         onStartupScreenChange = viewModel::setStartupScreen,
         onShowNsfwToggleOnHomeChange = viewModel::setShowNsfwToggleOnHome,
@@ -198,6 +206,9 @@ fun SettingsScreen(
     onVideoMutedByDefaultChange: (Boolean) -> Unit,
     onHighQualityImagePreviewsChange: (Boolean) -> Unit = {},
     onSyncThreadWithMediaViewerChange: (Boolean) -> Unit = {},
+    onThreadControlsPlacementChange: (ThreadControlsPlacement) -> Unit = {},
+    onThreadAutoRefreshEnabledChange: (Boolean) -> Unit = {},
+    onThreadAutoRefreshIntervalChange: (Int) -> Unit = {},
     onDebugBoardEnabledChange: (Boolean) -> Unit = {},
     onStartupScreenChange: (StartupScreen) -> Unit = {},
     onShowNsfwToggleOnHomeChange: (Boolean) -> Unit,
@@ -518,6 +529,46 @@ fun SettingsScreen(
                                         stringResource(thumbnailAspectModeHelpRes(mode))
                                     },
                                     onSelect = onThumbnailAspectModeChange,
+                                )
+                            }
+                        }
+                        item(key = "display_thread_controls", contentType = "card") {
+                            SettingsCard {
+                                SegmentedField(
+                                    label = stringResource(R.string.settings_thread_controls),
+                                    options = ThreadControlsPlacement.entries,
+                                    selected = uiState.settings.threadControlsPlacement,
+                                    optionLabel = { placement ->
+                                        stringResource(threadControlsPlacementLabelRes(placement))
+                                    },
+                                    description = { placement ->
+                                        stringResource(threadControlsPlacementHelpRes(placement))
+                                    },
+                                    onSelect = onThreadControlsPlacementChange,
+                                )
+                            }
+                        }
+                        item(key = "display_auto_refresh", contentType = "card") {
+                            SettingsCard {
+                                SettingsSwitchRow(
+                                    title = stringResource(R.string.settings_thread_auto_refresh),
+                                    subtitle = stringResource(R.string.settings_thread_auto_refresh_help),
+                                    checked = uiState.settings.threadAutoRefreshEnabled,
+                                    onCheckedChange = onThreadAutoRefreshEnabledChange,
+                                )
+                                SettingsDivider()
+                                DropdownField(
+                                    label = stringResource(R.string.settings_thread_auto_refresh_interval),
+                                    options = ThreadAutoRefreshIntervalOptions,
+                                    selected = uiState.settings.threadAutoRefreshIntervalSeconds,
+                                    optionLabel = { seconds ->
+                                        stringResource(
+                                            R.string.settings_thread_auto_refresh_interval_value,
+                                            seconds,
+                                        )
+                                    },
+                                    onSelect = onThreadAutoRefreshIntervalChange,
+                                    enabled = uiState.settings.threadAutoRefreshEnabled,
                                 )
                             }
                         }
@@ -885,6 +936,19 @@ fun SettingsScreen(
 
                     SettingsSection.ABOUT -> {
                         item(key = "about_info", contentType = "card") {
+                            val versionName = remember(context) {
+                                val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    context.packageManager.getPackageInfo(
+                                        context.packageName,
+                                        PackageManager.PackageInfoFlags.of(0),
+                                    )
+                                } else {
+                                    @Suppress("DEPRECATION")
+                                    context.packageManager.getPackageInfo(context.packageName, 0)
+                                }
+                                info.versionName.orEmpty()
+                            }
+                            val uriHandler = LocalUriHandler.current
                             SettingsCard {
                                 Column(
                                     modifier = Modifier
@@ -893,7 +957,10 @@ fun SettingsScreen(
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.settings_about_version),
+                                        text = stringResource(
+                                            R.string.settings_about_version,
+                                            versionName,
+                                        ),
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurface,
@@ -909,6 +976,15 @@ fun SettingsScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
+                                SettingsDivider()
+                                SettingsActionRow(
+                                    title = stringResource(R.string.settings_about_github_title),
+                                    subtitle = stringResource(R.string.settings_about_github_url),
+                                    actionLabel = stringResource(
+                                        R.string.settings_about_github_action,
+                                    ),
+                                    onAction = { uriHandler.openUri(GITHUB_REPOSITORY_URL) },
+                                )
                             }
                         }
                     }
@@ -1085,6 +1161,16 @@ private fun thumbnailAspectModeHelpRes(mode: ThumbnailAspectMode): Int = when (m
     ThumbnailAspectMode.FULL_ASPECT -> R.string.settings_thumbnail_aspect_full_help
 }
 
+private fun threadControlsPlacementLabelRes(placement: ThreadControlsPlacement): Int = when (placement) {
+    ThreadControlsPlacement.OVERFLOW -> R.string.settings_thread_controls_overflow
+    ThreadControlsPlacement.TOP -> R.string.settings_thread_controls_top
+}
+
+private fun threadControlsPlacementHelpRes(placement: ThreadControlsPlacement): Int = when (placement) {
+    ThreadControlsPlacement.OVERFLOW -> R.string.settings_thread_controls_overflow_help
+    ThreadControlsPlacement.TOP -> R.string.settings_thread_controls_top_help
+}
+
 private fun nsfwStartupModeHelpRes(mode: NsfwStartupMode): Int = when (mode) {
     NsfwStartupMode.ON -> R.string.settings_nsfw_startup_on_help
     NsfwStartupMode.OFF -> R.string.settings_nsfw_startup_off_help
@@ -1151,6 +1237,7 @@ private fun <T> DropdownField(
     optionLabel: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         SettingsGroupLabel(text = label)
@@ -1160,6 +1247,7 @@ private fun <T> DropdownField(
             label = optionLabel,
             onSelect = onSelect,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+            enabled = enabled,
         )
     }
 }

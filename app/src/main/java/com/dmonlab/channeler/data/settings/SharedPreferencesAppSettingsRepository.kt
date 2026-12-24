@@ -98,6 +98,18 @@ class SharedPreferencesAppSettingsRepository(
                 KEY_THREAD_POST_SORT_DESC,
                 defaults.threadPostSortDescending,
             ),
+            threadControlsPlacement = enumOrDefault(
+                store.getString(KEY_THREAD_CONTROLS_PLACEMENT),
+                defaults.threadControlsPlacement,
+            ),
+            threadAutoRefreshEnabled = store.getBoolean(
+                KEY_THREAD_AUTO_REFRESH_ENABLED,
+                defaults.threadAutoRefreshEnabled,
+            ),
+            threadAutoRefreshIntervalSeconds = store.getInt(
+                KEY_THREAD_AUTO_REFRESH_INTERVAL,
+                defaults.threadAutoRefreshIntervalSeconds,
+            ),
             debugBoardEnabled = store.getBoolean(
                 KEY_DEBUG_BOARD,
                 defaults.debugBoardEnabled,
@@ -352,6 +364,28 @@ class SharedPreferencesAppSettingsRepository(
         )
     }
 
+    override fun setThreadControlsPlacement(placement: ThreadControlsPlacement) {
+        if (_settings.value.threadControlsPlacement == placement) return
+        store.putString(KEY_THREAD_CONTROLS_PLACEMENT, placement.name)
+        _settings.value = _settings.value.copy(threadControlsPlacement = placement)
+    }
+
+    override fun setThreadAutoRefreshEnabled(enabled: Boolean) {
+        if (_settings.value.threadAutoRefreshEnabled == enabled) return
+        store.putBoolean(KEY_THREAD_AUTO_REFRESH_ENABLED, enabled)
+        _settings.value = _settings.value.copy(threadAutoRefreshEnabled = enabled)
+    }
+
+    override fun setThreadAutoRefreshInterval(seconds: Int) {
+        val sanitized = seconds.coerceIn(
+            AppSettings.MIN_THREAD_AUTO_REFRESH_INTERVAL_SECONDS,
+            AppSettings.MAX_THREAD_AUTO_REFRESH_INTERVAL_SECONDS,
+        )
+        if (_settings.value.threadAutoRefreshIntervalSeconds == sanitized) return
+        store.putInt(KEY_THREAD_AUTO_REFRESH_INTERVAL, sanitized)
+        _settings.value = _settings.value.copy(threadAutoRefreshIntervalSeconds = sanitized)
+    }
+
     override fun setDebugBoardEnabled(enabled: Boolean) {
         if (_settings.value.debugBoardEnabled == enabled) return
         store.putBoolean(KEY_DEBUG_BOARD, enabled)
@@ -419,6 +453,9 @@ class SharedPreferencesAppSettingsRepository(
         private const val KEY_CATALOG_SORT_DESC = "catalog_sort_descending"
         private const val KEY_THREAD_POST_SORT = "thread_post_sort"
         private const val KEY_THREAD_POST_SORT_DESC = "thread_post_sort_descending"
+        private const val KEY_THREAD_CONTROLS_PLACEMENT = "thread_controls_placement"
+        private const val KEY_THREAD_AUTO_REFRESH_ENABLED = "thread_auto_refresh_enabled"
+        private const val KEY_THREAD_AUTO_REFRESH_INTERVAL = "thread_auto_refresh_interval_seconds"
         private const val KEY_DEBUG_BOARD = "debug_board_enabled"
         private const val KEY_REMEMBER_LAST_SCREEN = "remember_last_screen"
         private const val KEY_STARTUP_SCREEN = "home_startup_screen"

@@ -141,18 +141,30 @@ fun AppShell(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, container) {
         val center = container?.statusCenter
+        val queue = container?.postQueueCoordinator
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> center?.setForeground(true)
-                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> center?.setForeground(false)
+                Lifecycle.Event.ON_RESUME -> {
+                    center?.setForeground(true)
+                    queue?.setForeground(true)
+                }
+
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> {
+                    center?.setForeground(false)
+                    queue?.setForeground(false)
+                }
+
                 else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        center?.setForeground(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+        val resumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        center?.setForeground(resumed)
+        queue?.setForeground(resumed)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             center?.setForeground(false)
+            queue?.setForeground(false)
         }
     }
     val downloadViewModel: MediaDownloadViewModel = viewModel(

@@ -32,6 +32,28 @@ class AppSettingsTest {
         assertEquals(ReplyLayout.CARDS, settings.replyLayout)
         assertTrue(settings.syncThreadWithMediaViewer)
         assertTrue(settings.boardLayoutOverrides.isEmpty())
+        assertEquals(ThreadControlsPlacement.OVERFLOW, settings.threadControlsPlacement)
+        assertFalse(settings.threadAutoRefreshEnabled)
+        assertEquals(
+            AppSettings.DEFAULT_THREAD_AUTO_REFRESH_INTERVAL_SECONDS,
+            settings.threadAutoRefreshIntervalSeconds,
+        )
+    }
+
+    @Test
+    fun sanitizeClampsThreadAutoRefreshInterval() {
+        assertEquals(
+            AppSettings.MIN_THREAD_AUTO_REFRESH_INTERVAL_SECONDS,
+            AppSettings(threadAutoRefreshIntervalSeconds = 1).sanitize().threadAutoRefreshIntervalSeconds,
+        )
+        assertEquals(
+            AppSettings.MAX_THREAD_AUTO_REFRESH_INTERVAL_SECONDS,
+            AppSettings(threadAutoRefreshIntervalSeconds = 9_999).sanitize().threadAutoRefreshIntervalSeconds,
+        )
+        assertEquals(
+            120,
+            AppSettings(threadAutoRefreshIntervalSeconds = 120).sanitize().threadAutoRefreshIntervalSeconds,
+        )
     }
 
     @Test

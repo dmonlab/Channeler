@@ -3,6 +3,7 @@ package com.dmonlab.channeler.ui.post
 import android.net.Uri
 import com.dmonlab.channeler.data.auth.CaptchaRequest
 import com.dmonlab.channeler.data.auth.PassAuthState
+import com.dmonlab.channeler.data.queue.PostQueueItem
 
 /** Whether the composer creates a reply inside a thread or a brand-new thread. */
 sealed interface ComposerMode {
@@ -52,6 +53,10 @@ data class PostComposerState(
     val subject: String = "",
     val comment: String = "",
     val attachment: ComposerAttachment? = null,
+    val queuedDraftItems: List<PostQueueItem> = emptyList(),
+    val selectedQueueItemId: Long? = null,
+    val numberComments: Boolean = false,
+    val isImportingAttachments: Boolean = false,
     val isSubmitting: Boolean = false,
     val error: ComposerError? = null,
     val pendingCaptcha: CaptchaRequest? = null,
@@ -60,6 +65,14 @@ data class PostComposerState(
 ) {
     val isNewThread: Boolean get() = mode.isNewThread
     val isPassActive: Boolean get() = authState is PassAuthState.Active
-    val canSubmit: Boolean get() = !isSubmitting && cooldownSeconds <= 0L
-    val hasContent: Boolean get() = comment.isNotBlank() || attachment != null
+    val selectedQueueItem: PostQueueItem?
+        get() = queuedDraftItems.firstOrNull { it.id == selectedQueueItemId }
+            ?: queuedDraftItems.firstOrNull()
+    val selectedQueuePosition: Int
+        get() = queuedDraftItems.indexOfFirst { it.id == selectedQueueItem?.id }
+            .takeIf { it >= 0 }?.plus(1) ?: 1
+    val canSubmit: Boolean
+        get() = !isSubmitting && !isImportingAttachments && cooldownSeconds <= 0L
+    val hasContent: Boolean
+        get() = comment.isNotBlank() || attachment != null || queuedDraftItems.isNotEmpty()
 }

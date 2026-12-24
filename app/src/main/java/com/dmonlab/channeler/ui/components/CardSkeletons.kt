@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dmonlab.channeler.data.settings.CardLayout
 import com.dmonlab.channeler.data.settings.ReplyLayout
+import com.dmonlab.channeler.data.settings.ThreadControlsPlacement
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.LocalAppSettings
@@ -296,34 +297,38 @@ fun WatcherThreadSkeletonCard(
     }
 }
 
-/** Skeleton matching the live thread screen: top controls, OP card and reply cards. */
+/** Skeleton matching the live thread screen: optional top controls, OP card and reply cards. */
 @Composable
 fun ThreadDetailSkeleton(
     boardCode: String,
     modifier: Modifier = Modifier,
     replyLayout: ReplyLayout = LocalAppSettings.current.replyLayoutFor(boardCode),
+    showTopControls: Boolean = LocalAppSettings.current.threadControlsPlacement ==
+        ThreadControlsPlacement.TOP,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            repeat(2) {
+        if (showTopControls) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                repeat(2) {
+                    SkeletonBlock(
+                        modifier = Modifier.size(48.dp),
+                        shape = CircleShape,
+                    )
+                }
                 SkeletonBlock(
-                    modifier = Modifier.size(48.dp),
-                    shape = CircleShape,
+                    modifier = Modifier
+                        .width(168.dp)
+                        .height(40.dp),
+                    shape = ExpressiveShapes.pill,
                 )
             }
-            SkeletonBlock(
-                modifier = Modifier
-                    .width(168.dp)
-                    .height(40.dp),
-                shape = ExpressiveShapes.pill,
-            )
         }
         ThreadPostSkeletonCard(
             isOp = true,

@@ -9,16 +9,22 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,6 +32,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +52,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -53,8 +62,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.auth.PassAuthState
+import com.dmonlab.channeler.data.queue.PostQueueItem
+import com.dmonlab.channeler.data.queue.numberedComment
 import com.dmonlab.channeler.ui.components.ChannelerTonalButton
 import com.dmonlab.channeler.ui.components.SignaturePill
 import com.dmonlab.channeler.ui.components.SignaturePillGlyph
@@ -173,22 +185,54 @@ fun PostComposerSheet(
                 maxLines = 12,
                 label = { Text(stringResource(R.string.composer_comment_label)) },
                 placeholder = {
+                    val selected = state.selectedQueueItem
+                    val queueCount = state.queuedDraftItems.size
+                    val numberedPlaceholder = selected?.takeIf {
+                        state.numberComments && queueCount >= 2
+                    }?.let { item ->
+                        numberedComment(
+                            comment = item.comment,
+                            position = state.selectedQueuePosition,
+                            total = queueCount,
+                            enabled = true,
+                        )
+                    }
                     Text(
-                        stringResource(
-                            if (state.isNewThread) {
-                                R.string.composer_comment_placeholder_thread
-                            } else {
-                                R.string.composer_comment_placeholder_reply
-                            },
-                        ),
+                        if (!numberedPlaceholder.isNullOrBlank()) {
+                            numberedPlaceholder
+                        } else {
+                            stringResource(
+                                if (state.isNewThread) {
+                                    R.string.composer_comment_placeholder_thread
+                                } else {
+                                    R.string.composer_comment_placeholder_reply
+                                },
+                            )
+                        },
                     )
                 },
             )
+            if (state.numberComments && state.queuedDraftItems.size >= 2) {
+                Text(
+                    text = stringResource(
+                        R.string.composer_number_preview,
+                        state.selectedQueuePosition,
+                        state.queuedDraftItems.size,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
 
             AttachmentSection(
                 state = state,
-                onPick = viewModel::onAttachmentSelected,
-                onRemove = viewModel::removeAttachment,
+                itemFile = viewModel::fileForQueueItem,
+                onPick = viewModel::onAttachmentsSelected,
+                onSelect = viewModel::selectQueueItem,
+                onRemove = viewModel::removeQueueItem,
+                onRemoveLegacy = viewModel::removeAttachment,
+                onMove = viewModel::moveQueueItem,
+                onNumberToggle = viewModel::setNumberComments,
             )
 
             ComposerFeedback(state = state)
@@ -206,11 +250,23 @@ fun PostComposerSheet(
                     Text(stringResource(R.string.composer_cancel))
                 }
                 Spacer(Modifier.weight(1f))
+                val queueCount = state.queuedDraftItems.size
                 val submitLabel = when {
                     state.isSubmitting -> stringResource(R.string.composer_submitting)
+                    state.isImportingAttachments -> stringResource(R.string.composer_importing_images)
                     state.cooldownSeconds > 0L -> stringResource(
                         R.string.composer_retry_in,
                         state.cooldownSeconds,
+                    )
+
+                    queueCount > 1 -> stringResource(
+                        if (state.isNewThread) {
+                            R.string.composer_submit_queue_thread
+                        } else {
+                            R.string.composer_submit_queue_reply
+                        },
+                        1,
+                        queueCount,
                     )
 
                     state.isNewThread -> stringResource(R.string.composer_submit_thread)
@@ -221,13 +277,17 @@ fun PostComposerSheet(
                     onClick = {
                         focusManager.clearFocus()
                         keyboardController?.hide()
+                        val hadContent = state.hasContent
                         viewModel.submit()
-                        if (state.hasContent) {
-                            scope.launch {
-                                sheetState.hide()
-                                val latest = viewModel.uiState.value
-                                if (latest.pendingCaptcha == null && latest.error == null) {
-                                    onMinimized()
+                        if (hadContent) {
+                            val latest = viewModel.uiState.value
+                            if (latest.error == null) {
+                                scope.launch {
+                                    sheetState.hide()
+                                    val after = viewModel.uiState.value
+                                    if (after.pendingCaptcha == null && after.error == null) {
+                                        onMinimized()
+                                    }
                                 }
                             }
                         }
@@ -239,7 +299,7 @@ fun PostComposerSheet(
                     } else {
                         SignaturePillGlyph.SPARKLE
                     },
-                    loading = state.isSubmitting,
+                    loading = state.isSubmitting || state.isImportingAttachments,
                 )
             }
         }
@@ -335,14 +395,18 @@ private fun AuthModeChip(authState: PassAuthState) {
 @Composable
 private fun AttachmentSection(
     state: PostComposerState,
-    onPick: (ComposerAttachment) -> Unit,
-    onRemove: () -> Unit,
+    itemFile: (PostQueueItem) -> java.io.File?,
+    onPick: (List<Uri>) -> Unit,
+    onSelect: (Long) -> Unit,
+    onRemove: (Long) -> Unit,
+    onRemoveLegacy: () -> Unit,
+    onMove: (Long, Int) -> Unit,
+    onNumberToggle: (Boolean) -> Unit,
 ) {
-    val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia(),
-    ) { uri ->
-        if (uri != null) onPick(readAttachment(context, uri))
+        contract = ActivityResultContracts.PickMultipleVisualMedia(MAX_IMAGES),
+    ) { uris ->
+        if (uris.isNotEmpty()) onPick(uris)
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -354,14 +418,143 @@ private fun AttachmentSection(
                     ),
                 )
             },
-            enabled = !state.isSubmitting,
+            enabled = !state.isSubmitting &&
+                !state.isImportingAttachments &&
+                state.queuedDraftItems.size < MAX_IMAGES,
         ) {
-            Icon(
-                imageVector = Icons.Filled.Add,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
+            if (state.isImportingAttachments) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Text(
+                stringResource(
+                    if (state.queuedDraftItems.isEmpty()) {
+                        R.string.composer_attach
+                    } else {
+                        R.string.composer_add_images
+                    },
+                ),
             )
-            Text(stringResource(R.string.composer_attach))
+        }
+
+        if (state.queuedDraftItems.isNotEmpty()) {
+            val selected = state.selectedQueueItem
+            val selectedIndex = state.queuedDraftItems.indexOfFirst { it.id == selected?.id }
+            Text(
+                text = stringResource(
+                    R.string.composer_queue_summary,
+                    state.queuedDraftItems.size,
+                    selectedIndex + 1,
+                ),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                itemsIndexed(
+                    items = state.queuedDraftItems,
+                    key = { _, item -> item.id },
+                ) { index, item ->
+                    val isSelected = item.id == selected?.id
+                    Box(
+                        modifier = Modifier
+                            .size(96.dp)
+                            .clip(ExpressiveShapes.cardSmall)
+                            .border(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                },
+                                shape = ExpressiveShapes.cardSmall,
+                            )
+                            .clickable(enabled = !state.isSubmitting) { onSelect(item.id) },
+                    ) {
+                        AsyncImage(
+                            model = itemFile(item),
+                            contentDescription = item.displayName,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(4.dp),
+                            shape = ExpressiveShapes.pill,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.composer_queue_position,
+                                    index + 1,
+                                    state.queuedDraftItems.size,
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
+                        IconButton(
+                            onClick = { onRemove(item.id) },
+                            enabled = !state.isSubmitting && !state.isImportingAttachments,
+                            modifier = Modifier.align(Alignment.TopEnd),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = stringResource(
+                                    R.string.composer_remove_queued_image,
+                                    index + 1,
+                                ),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = selected?.displayName.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    onClick = { selected?.let { onMove(it.id, -1) } },
+                    enabled = selectedIndex > 0 && !state.isSubmitting,
+                ) {
+                    Text(stringResource(R.string.composer_move_earlier))
+                }
+                TextButton(
+                    onClick = { selected?.let { onMove(it.id, 1) } },
+                    enabled = selectedIndex >= 0 &&
+                        selectedIndex < state.queuedDraftItems.lastIndex &&
+                        !state.isSubmitting,
+                ) {
+                    Text(stringResource(R.string.composer_move_later))
+                }
+            }
+            if (state.queuedDraftItems.size >= 2) {
+                FilterChip(
+                    selected = state.numberComments,
+                    onClick = { onNumberToggle(!state.numberComments) },
+                    enabled = !state.isSubmitting && !state.isImportingAttachments,
+                    label = { Text(stringResource(R.string.composer_number_comments)) },
+                )
+            }
         }
 
         val attachment = state.attachment
@@ -402,7 +595,7 @@ private fun AttachmentSection(
                         }
                     }
                     TextButton(
-                        onClick = onRemove,
+                        onClick = onRemoveLegacy,
                         enabled = !state.isSubmitting,
                     ) {
                         Text(stringResource(R.string.composer_remove_attachment))
@@ -412,6 +605,8 @@ private fun AttachmentSection(
         }
     }
 }
+
+private const val MAX_IMAGES = 20
 
 @Composable
 private fun ComposerFeedback(state: PostComposerState) {
