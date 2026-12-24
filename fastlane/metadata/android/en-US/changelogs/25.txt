@@ -1,0 +1,4 @@
+Channeler 1.6.6 release.
+
+• Media viewer now magnets near-fit zooms back to fully fit, keeps pager swiping locked while zoomed, and smoothly unzooms while collapsing back to the thumbnail.
+• Downloads keep the Save pill's active colors and progress spinner while saving, while still blocking duplicate taps.
