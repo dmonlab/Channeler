@@ -25,8 +25,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dmonlab.channeler.data.settings.CardLayout
+import com.dmonlab.channeler.data.settings.ReplyLayout
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
+import com.dmonlab.channeler.ui.theme.LocalAppSettings
 
 /** Skeleton matching CatalogThreadCard for every browse Card layout option. */
 @Composable
@@ -291,6 +293,211 @@ fun WatcherThreadSkeletonCard(
                 SkeletonLine(fraction = 0.55f, height = 9.dp)
             }
         }
+    }
+}
+
+/** Skeleton matching the live thread screen: top controls, OP card and reply cards. */
+@Composable
+fun ThreadDetailSkeleton(
+    boardCode: String,
+    modifier: Modifier = Modifier,
+    replyLayout: ReplyLayout = LocalAppSettings.current.replyLayoutFor(boardCode),
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            repeat(2) {
+                SkeletonBlock(
+                    modifier = Modifier.size(48.dp),
+                    shape = CircleShape,
+                )
+            }
+            SkeletonBlock(
+                modifier = Modifier
+                    .width(168.dp)
+                    .height(40.dp),
+                shape = ExpressiveShapes.pill,
+            )
+        }
+        ThreadPostSkeletonCard(
+            isOp = true,
+            layout = ReplyLayout.CARDS,
+        )
+        repeat(2) {
+            ThreadPostSkeletonCard(
+                isOp = false,
+                layout = replyLayout,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ThreadPostSkeletonCard(
+    isOp: Boolean,
+    layout: ReplyLayout,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val compact = layout == ReplyLayout.COMPACT
+    val flat = layout == ReplyLayout.FLAT || layout == ReplyLayout.MINIMAL
+    val minimal = layout == ReplyLayout.MINIMAL
+    val contentPadding = when (layout) {
+        ReplyLayout.CARDS -> PaddingValues(12.dp)
+        ReplyLayout.COMPACT -> PaddingValues(8.dp)
+        ReplyLayout.FLAT -> PaddingValues(horizontal = 4.dp, vertical = 10.dp)
+        ReplyLayout.MINIMAL -> PaddingValues(horizontal = 2.dp, vertical = 6.dp)
+    }
+    val sectionSpacing = when (layout) {
+        ReplyLayout.CARDS -> 8.dp
+        ReplyLayout.COMPACT -> 5.dp
+        ReplyLayout.FLAT -> 8.dp
+        ReplyLayout.MINIMAL -> 4.dp
+    }
+    val badgeSpacing = if (compact || minimal) 4.dp else 6.dp
+    val textHeight = if (compact || minimal) 9.dp else 11.dp
+
+    val content: @Composable () -> Unit = {
+        ThreadPostSkeletonHeader(compact = compact || minimal)
+
+        if (isOp) {
+            Spacer(Modifier.height(sectionSpacing))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                SkeletonBlock(
+                    modifier = Modifier.size(width = 34.dp, height = 20.dp),
+                    shape = ExpressiveShapes.pill,
+                )
+                SkeletonLine(
+                    modifier = Modifier.width(142.dp),
+                    height = 14.dp,
+                )
+            }
+
+            Spacer(Modifier.height(sectionSpacing))
+            SkeletonBlock(
+                modifier = Modifier.size(width = 240.dp, height = 180.dp),
+                shape = ExpressiveShapes.mediaThumb,
+            )
+            Spacer(Modifier.height(6.dp))
+            SkeletonBlock(
+                modifier = Modifier.size(width = 196.dp, height = 22.dp),
+                shape = ExpressiveShapes.pill,
+            )
+        }
+
+        Spacer(Modifier.height(sectionSpacing))
+        Column(verticalArrangement = Arrangement.spacedBy(badgeSpacing)) {
+            val lines = if (isOp) {
+                listOf(1f, 0.96f, 0.92f, 0.68f)
+            } else {
+                listOf(0.96f, 0.58f)
+            }
+            lines.forEach { fraction ->
+                SkeletonLine(
+                    height = textHeight,
+                    fraction = fraction,
+                )
+            }
+        }
+
+        if (isOp) {
+            Spacer(Modifier.height(sectionSpacing))
+            SkeletonLine(
+                modifier = Modifier.width(126.dp),
+                height = 10.dp,
+            )
+        }
+
+        Spacer(Modifier.height(if (minimal) 0.dp else 2.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        ) {
+            SkeletonBlock(
+                modifier = Modifier.size(width = 84.dp, height = 32.dp),
+                shape = ExpressiveShapes.pill,
+            )
+            SkeletonBlock(
+                modifier = Modifier.size(34.dp),
+                shape = CircleShape,
+            )
+        }
+    }
+
+    if (flat) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(scheme.outlineVariant.copy(alpha = 0.55f)),
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(contentPadding),
+            ) {
+                content()
+            }
+        }
+    } else {
+        ExpressiveCard(
+            modifier = Modifier.fillMaxWidth(),
+            shape = ExpressiveShapes.card,
+            containerColor = if (isOp) {
+                scheme.surfaceContainer
+            } else {
+                scheme.surfaceContainerLow
+            },
+            contentPadding = contentPadding,
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ThreadPostSkeletonHeader(compact: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        SkeletonLine(
+            modifier = Modifier.width(if (compact) 78.dp else 86.dp),
+            height = if (compact) 11.dp else 13.dp,
+        )
+        Spacer(Modifier.weight(1f))
+        SkeletonBlock(
+            modifier = Modifier.size(if (compact) 18.dp else 20.dp),
+            shape = CircleShape,
+        )
+    }
+    Spacer(Modifier.height(if (compact) 2.dp else 5.dp))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        SkeletonLine(
+            modifier = Modifier.width(92.dp),
+            height = 10.dp,
+        )
+        Spacer(Modifier.weight(1f))
+        SkeletonBlock(
+            modifier = Modifier.size(width = 70.dp, height = 20.dp),
+            shape = ExpressiveShapes.pill,
+        )
     }
 }
 

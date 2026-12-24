@@ -75,7 +75,7 @@ import com.dmonlab.channeler.domain.filter.PostFilterState
 import com.dmonlab.channeler.domain.filter.ThreadFilterResolver
 import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.EmptyState
-import com.dmonlab.channeler.ui.components.SkeletonCard
+import com.dmonlab.channeler.ui.components.ThreadDetailSkeleton
 import com.dmonlab.channeler.ui.components.ExpressiveCircleIconChip
 import com.dmonlab.channeler.ui.components.ExpressiveSnackbar
 import com.dmonlab.channeler.ui.components.ExpressiveSortPill
@@ -470,7 +470,9 @@ fun ThreadDetailScreen(
     Box(modifier = modifier.fillMaxSize()) {
         when {
             uiState.isLoading -> {
-                Column(
+                ThreadDetailSkeleton(
+                    boardCode = uiState.boardCode,
+                    replyLayout = LocalAppSettings.current.replyLayoutFor(uiState.boardCode),
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(
@@ -479,12 +481,7 @@ fun ThreadDetailScreen(
                             top = chrome.top + 8.dp,
                             bottom = chrome.bottom,
                         ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    SkeletonCard(height = 128.dp)
-                    SkeletonCard(height = 128.dp)
-                    SkeletonCard(height = 96.dp)
-                }
+                )
             }
 
             uiState.isNotFound -> EmptyState(
