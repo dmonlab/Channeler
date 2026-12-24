@@ -29,6 +29,9 @@ class AppSettingsTest {
         assertTrue(settings.hiddenBoardCodes.isEmpty())
         assertEquals("4Chan", settings.effectiveDownloadSubfolder)
         assertFalse(settings.hasCustomDownloadFolder)
+        assertEquals(ReplyLayout.CARDS, settings.replyLayout)
+        assertTrue(settings.syncThreadWithMediaViewer)
+        assertTrue(settings.boardLayoutOverrides.isEmpty())
     }
 
     @Test

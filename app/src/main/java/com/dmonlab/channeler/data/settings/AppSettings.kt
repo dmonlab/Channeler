@@ -67,6 +67,38 @@ enum class CardLayout {
     LIST,
 }
 
+/** How attachment thumbnails in threads choose their aspect ratio. */
+enum class ThumbnailAspectMode {
+    /** Clamp to a compact card and crop overflow (legacy behavior). */
+    CROPPED,
+
+    /** Use the attachment's true aspect ratio when it is between 2:5 and 5:2. */
+    FULL_ASPECT,
+}
+
+/** Presentation style for replies inside a thread. */
+enum class ReplyLayout {
+    /** Standard cards (default). */
+    CARDS,
+
+    /** Denser cards with tighter spacing and smaller media previews. */
+    COMPACT,
+
+    /** Divider-separated replies without individual card containers. */
+    FLAT,
+
+    /** Flat, dense, text-first replies with icon-sized media previews. */
+    MINIMAL,
+}
+
+/** Per-board layout overrides; null fields fall back to the app-wide defaults. */
+data class BoardLayoutOverride(
+    val cardLayout: CardLayout? = null,
+    val replyLayout: ReplyLayout? = null,
+) {
+    val isEmpty: Boolean get() = cardLayout == null && replyLayout == null
+}
+
 /**
  * Persisted user preferences for Channeler.
  *
@@ -79,10 +111,15 @@ data class AppSettings(
     val themePalette: ThemePalette = ThemePalette.DYNAMIC,
     val uiScale: Float = DEFAULT_UI_SCALE,
     val cardLayout: CardLayout = CardLayout.CLASSIC,
+    val replyLayout: ReplyLayout = ReplyLayout.CARDS,
+    val boardLayoutOverrides: Map<String, BoardLayoutOverride> = emptyMap(),
+    val thumbnailAspectMode: ThumbnailAspectMode = ThumbnailAspectMode.CROPPED,
     val fontSizeScale: Float = DEFAULT_FONT_SCALE,
     val animationsEnabled: Boolean = true,
     val animationSpeed: Float = DEFAULT_ANIMATION_SPEED,
     val videoMutedByDefault: Boolean = true,
+    val highQualityImagePreviews: Boolean = false,
+    val syncThreadWithMediaViewer: Boolean = true,
     val showNsfwToggleOnHome: Boolean = true,
     val showNsfwBoards: Boolean = true,
     val nsfwStartupMode: NsfwStartupMode = NsfwStartupMode.REMEMBER,
@@ -107,6 +144,28 @@ data class AppSettings(
 
     /** True when the user has picked a custom SAF download folder. */
     val hasCustomDownloadFolder: Boolean get() = !downloadTreeUri.isNullOrBlank()
+
+    /** Board-specific catalog card layout, falling back to the global default. */
+    fun cardLayoutFor(boardCode: String?): CardLayout {
+        val key = normalizeBoardCode(boardCode) ?: return cardLayout
+        return boardLayoutOverrides[key]?.cardLayout ?: cardLayout
+    }
+
+    /** Board-specific reply layout, falling back to the global default. */
+    fun replyLayoutFor(boardCode: String?): ReplyLayout {
+        val key = normalizeBoardCode(boardCode) ?: return replyLayout
+        return boardLayoutOverrides[key]?.replyLayout ?: replyLayout
+    }
+
+    fun hasBoardLayoutOverride(boardCode: String?): Boolean {
+        val key = normalizeBoardCode(boardCode) ?: return false
+        return boardLayoutOverrides[key]?.isEmpty == false
+    }
+
+    fun boardLayoutOverrideFor(boardCode: String?): BoardLayoutOverride {
+        val key = normalizeBoardCode(boardCode) ?: return BoardLayoutOverride()
+        return boardLayoutOverrides[key] ?: BoardLayoutOverride()
+    }
 
     fun normalized(): AppSettings = sanitize()
 
@@ -145,13 +204,17 @@ data class AppSettings(
         /** Normalizes board codes (lowercase, trimmed, slash-free) and drops blanks. */
         fun sanitizeBoardCodes(codes: Set<String>): Set<String> =
             codes.mapNotNull { raw ->
-                raw.trim().trim('/').lowercase(Locale.US).takeIf { it.isNotEmpty() }
+                normalizeBoardCode(raw)
             }.toSet()
+
+        fun normalizeBoardCode(raw: String?): String? =
+            raw?.trim()?.trim('/')?.lowercase(Locale.US)?.takeIf { it.isNotEmpty() }
     }
 }
 
 /** Applies all range/format guards to persisted settings. */
 fun AppSettings.sanitize(): AppSettings = copy(
+    boardLayoutOverrides = sanitizeBoardLayoutOverrides(boardLayoutOverrides),
     uiScale = AppSettings.sanitizeScale(
         uiScale,
         AppSettings.MIN_UI_SCALE,
@@ -178,6 +241,18 @@ fun AppSettings.sanitize(): AppSettings = copy(
     downloadSubfolder = sanitizeStoredSubfolder(downloadSubfolder),
     downloadTreeUri = downloadTreeUri?.trim()?.takeIf { it.isNotEmpty() },
 )
+
+/** Normalizes board keys and drops empty override entries. */
+internal fun sanitizeBoardLayoutOverrides(
+    overrides: Map<String, BoardLayoutOverride>,
+): Map<String, BoardLayoutOverride> = overrides.entries.mapNotNull { (rawBoard, override) ->
+    val board = AppSettings.normalizeBoardCode(rawBoard) ?: return@mapNotNull null
+    val normalized = BoardLayoutOverride(
+        cardLayout = override.cardLayout,
+        replyLayout = override.replyLayout,
+    )
+    normalized.takeUnless { it.isEmpty }?.let { board to it }
+}.toMap()
 
 /**
  * Keeps the stored subfolder value editable (including temporarily empty text while the

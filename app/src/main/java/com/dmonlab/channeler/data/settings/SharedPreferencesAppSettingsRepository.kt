@@ -40,10 +40,29 @@ class SharedPreferencesAppSettingsRepository(
             themePalette = enumOrDefault(store.getString(KEY_THEME_PALETTE), defaults.themePalette),
             uiScale = store.getFloat(KEY_UI_SCALE, defaults.uiScale),
             cardLayout = loadCardLayout(defaults.cardLayout),
+            replyLayout = enumOrDefault(
+                store.getString(KEY_REPLY_LAYOUT),
+                defaults.replyLayout,
+            ),
+            boardLayoutOverrides = BoardLayoutOverridesCodec.decode(
+                store.getString(KEY_BOARD_LAYOUT_OVERRIDES),
+            ),
+            thumbnailAspectMode = enumOrDefault(
+                store.getString(KEY_THUMBNAIL_ASPECT_MODE),
+                defaults.thumbnailAspectMode,
+            ),
             fontSizeScale = store.getFloat(KEY_FONT_SCALE, defaults.fontSizeScale),
             animationsEnabled = store.getBoolean(KEY_ANIMATIONS_ENABLED, defaults.animationsEnabled),
             animationSpeed = store.getFloat(KEY_ANIMATION_SPEED, defaults.animationSpeed),
             videoMutedByDefault = store.getBoolean(KEY_VIDEO_MUTED, defaults.videoMutedByDefault),
+            highQualityImagePreviews = store.getBoolean(
+                KEY_HIGH_QUALITY_IMAGE_PREVIEWS,
+                defaults.highQualityImagePreviews,
+            ),
+            syncThreadWithMediaViewer = store.getBoolean(
+                KEY_SYNC_THREAD_WITH_MEDIA_VIEWER,
+                defaults.syncThreadWithMediaViewer,
+            ),
             showNsfwToggleOnHome = store.getBoolean(KEY_SHOW_NSFW_TOGGLE, defaults.showNsfwToggleOnHome),
             showNsfwBoards = showNsfwBoards,
             nsfwStartupMode = nsfwStartupMode,
@@ -117,6 +136,49 @@ class SharedPreferencesAppSettingsRepository(
         _settings.value = _settings.value.copy(cardLayout = layout)
     }
 
+    override fun setReplyLayout(layout: ReplyLayout) {
+        if (_settings.value.replyLayout == layout) return
+        store.putString(KEY_REPLY_LAYOUT, layout.name)
+        _settings.value = _settings.value.copy(replyLayout = layout)
+    }
+
+    override fun setBoardCardLayout(boardCode: String, layout: CardLayout?) {
+        updateBoardLayoutOverride(boardCode) { current -> current.copy(cardLayout = layout) }
+    }
+
+    override fun setBoardReplyLayout(boardCode: String, layout: ReplyLayout?) {
+        updateBoardLayoutOverride(boardCode) { current -> current.copy(replyLayout = layout) }
+    }
+
+    override fun resetBoardLayoutOverride(boardCode: String) {
+        updateBoardLayoutOverride(boardCode) { null }
+    }
+
+    private fun updateBoardLayoutOverride(
+        boardCode: String,
+        transform: (BoardLayoutOverride) -> BoardLayoutOverride?,
+    ) {
+        val key = AppSettings.normalizeBoardCode(boardCode) ?: return
+        val current = _settings.value.boardLayoutOverrides[key] ?: BoardLayoutOverride()
+        val updated = transform(current)?.takeUnless { it.isEmpty }
+        val next = _settings.value.boardLayoutOverrides.toMutableMap().apply {
+            if (updated == null) remove(key) else put(key, updated)
+        }.toMap()
+        if (next == _settings.value.boardLayoutOverrides) return
+        if (next.isEmpty()) {
+            store.remove(KEY_BOARD_LAYOUT_OVERRIDES)
+        } else {
+            store.putString(KEY_BOARD_LAYOUT_OVERRIDES, BoardLayoutOverridesCodec.encode(next))
+        }
+        _settings.value = _settings.value.copy(boardLayoutOverrides = next)
+    }
+
+    override fun setThumbnailAspectMode(mode: ThumbnailAspectMode) {
+        if (_settings.value.thumbnailAspectMode == mode) return
+        store.putString(KEY_THUMBNAIL_ASPECT_MODE, mode.name)
+        _settings.value = _settings.value.copy(thumbnailAspectMode = mode)
+    }
+
     /** Reads the current card-layout key, migrating legacy Grid/List values once. */
     private fun loadCardLayout(default: CardLayout): CardLayout {
         store.getString(KEY_CARD_LAYOUT)?.let { stored ->
@@ -163,6 +225,18 @@ class SharedPreferencesAppSettingsRepository(
         if (_settings.value.videoMutedByDefault == muted) return
         store.putBoolean(KEY_VIDEO_MUTED, muted)
         _settings.value = _settings.value.copy(videoMutedByDefault = muted)
+    }
+
+    override fun setHighQualityImagePreviews(enabled: Boolean) {
+        if (_settings.value.highQualityImagePreviews == enabled) return
+        store.putBoolean(KEY_HIGH_QUALITY_IMAGE_PREVIEWS, enabled)
+        _settings.value = _settings.value.copy(highQualityImagePreviews = enabled)
+    }
+
+    override fun setSyncThreadWithMediaViewer(enabled: Boolean) {
+        if (_settings.value.syncThreadWithMediaViewer == enabled) return
+        store.putBoolean(KEY_SYNC_THREAD_WITH_MEDIA_VIEWER, enabled)
+        _settings.value = _settings.value.copy(syncThreadWithMediaViewer = enabled)
     }
 
     override fun setShowNsfwToggleOnHome(show: Boolean) {
@@ -319,6 +393,9 @@ class SharedPreferencesAppSettingsRepository(
         private const val KEY_THEME_PALETTE = "theme_palette"
         private const val KEY_UI_SCALE = "ui_scale"
         private const val KEY_CARD_LAYOUT = "card_layout"
+        private const val KEY_REPLY_LAYOUT = "reply_layout"
+        private const val KEY_BOARD_LAYOUT_OVERRIDES = "board_layout_overrides"
+        private const val KEY_THUMBNAIL_ASPECT_MODE = "thumbnail_aspect_mode"
 
         /** Legacy key retained so existing Grid/List preferences migrate to CardLayout. */
         private const val KEY_LAYOUT_TYPE = "layout_type"
@@ -326,6 +403,8 @@ class SharedPreferencesAppSettingsRepository(
         private const val KEY_ANIMATIONS_ENABLED = "animations_enabled"
         private const val KEY_ANIMATION_SPEED = "animation_speed"
         private const val KEY_VIDEO_MUTED = "video_muted_by_default"
+        private const val KEY_HIGH_QUALITY_IMAGE_PREVIEWS = "high_quality_image_previews"
+        private const val KEY_SYNC_THREAD_WITH_MEDIA_VIEWER = "sync_thread_with_media_viewer"
         private const val KEY_SHOW_NSFW_TOGGLE = "show_nsfw_toggle_on_home"
         private const val KEY_SHOW_NSFW_BOARDS = "show_nsfw_boards"
         private const val KEY_NSFW_STARTUP_MODE = "nsfw_startup_mode"

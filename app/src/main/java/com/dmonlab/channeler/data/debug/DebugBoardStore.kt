@@ -99,6 +99,7 @@ class DebugBoardStore {
         subject: String?,
         comment: String,
         timestampSeconds: Long,
+        attachment: AttachmentMetadata? = null,
     ): Post {
         val html = comment.replace("\r\n", "\n").replace("\n", "<br>")
         return Post(
@@ -110,17 +111,25 @@ class DebugBoardStore {
             subject = subject?.takeIf { it.isNotBlank() },
             rawComment = html,
             parsedComment = CommentParser.parse(html),
+            attachment = attachment,
             timestampSeconds = timestampSeconds,
         )
     }
 
     private fun seedThreads(): List<ChanThread> {
         val now = System.currentTimeMillis() / 1000L
+        data class SeedReply(
+            val name: String,
+            val comment: String,
+            val attachmentTim: Long? = null,
+        )
+
         fun seed(
             threadId: Long,
             subject: String,
             opComment: String,
-            replies: List<Pair<String, String>>,
+            opAttachmentTim: Long? = null,
+            replies: List<SeedReply>,
         ): ChanThread {
             val op = createPost(
                 postId = threadId,
@@ -130,17 +139,19 @@ class DebugBoardStore {
                 subject = subject,
                 comment = opComment,
                 timestampSeconds = now - 3_600L,
+                attachment = opAttachmentTim?.let(DebugBoardAssets::attachment),
             )
             var replyId = threadId + 1
-            val replyPosts = replies.mapIndexed { index, (name, comment) ->
+            val replyPosts = replies.mapIndexed { index, reply ->
                 createPost(
                     postId = replyId++,
                     threadId = threadId,
                     isOp = false,
-                    name = name,
+                    name = reply.name,
                     subject = null,
-                    comment = comment,
+                    comment = reply.comment,
                     timestampSeconds = now - 1_800L + index * 120L,
+                    attachment = reply.attachmentTim?.let(DebugBoardAssets::attachment),
                 )
             }
             return ChanThread(
@@ -151,14 +162,43 @@ class DebugBoardStore {
                 lastModifiedSeconds = replyPosts.lastOrNull()?.timestampSeconds ?: op.timestampSeconds,
             )
         }
+        val withinTim = DebugBoardAssets.withinLimitTims
+        val outsideTim = DebugBoardAssets.outsideLimitTims
         return listOf(
+            seed(
+                threadId = 900_101L,
+                subject = "Aspect ratios — within limits",
+                opComment = "Bundled offline test images from 2:5 (0.400) through 5:2 (2.500).",
+                opAttachmentTim = withinTim[0],
+                replies = listOf(
+                    SeedReply("16:9 · 960×540 · 1.778", "Wide image, inside the reasonable range.", withinTim[1]),
+                    SeedReply("1:1 · 600×600 · 1.000", "Square image, inside the reasonable range.", withinTim[2]),
+                    SeedReply("3:4 · 600×800 · 0.750", "Portrait image, inside the reasonable range.", withinTim[3]),
+                    SeedReply("9:16 · 540×960 · 0.563", "Tall image; cropped card aspect differs slightly from the fitted viewer.", withinTim[4]),
+                    SeedReply("5:2 · 1000×400 · 2.500", "Upper boundary of the reasonable range.", withinTim[5]),
+                    SeedReply("2:5 · 400×1000 · 0.400", "Lower boundary of the reasonable range.", withinTim[6]),
+                ),
+            ),
+            seed(
+                threadId = 900_201L,
+                subject = "Aspect ratios — outside limits",
+                opComment = "Extreme and just-outside-boundary test images; these skip high-quality preview loading.",
+                opAttachmentTim = outsideTim[0],
+                replies = listOf(
+                    SeedReply("1:3 · 300×900 · 0.333", "Outside the lower bound.", outsideTim[1]),
+                    SeedReply("4:1 · 1200×300 · 4.000", "Very wide image.", outsideTim[2]),
+                    SeedReply("1:4 · 300×1200 · 0.250", "Very tall image.", outsideTim[3]),
+                    SeedReply("399:1000 · 399×1000 · 0.399", "Just below the 0.400 lower bound.", outsideTim[4]),
+                    SeedReply("2501:1000 · 2501×1000 · 2.501", "Just above the 2.500 upper bound.", outsideTim[5]),
+                ),
+            ),
             seed(
                 threadId = 900_001L,
                 subject = "Debug thread — try replying here",
                 opComment = "Reply to this thread to test the posting indicator and jump countdown.",
                 replies = listOf(
-                    "Anonymous" to "First placeholder reply.",
-                    "Anonymous" to ">>900001<br>Quoting the OP for watcher tests.",
+                    SeedReply("Anonymous", "First placeholder reply."),
+                    SeedReply("Anonymous", ">>900001<br>Quoting the OP for watcher tests."),
                 ),
             ),
             seed(
@@ -166,7 +206,7 @@ class DebugBoardStore {
                 subject = "Second placeholder thread",
                 opComment = "More local activity for sorting and thread watcher testing.",
                 replies = listOf(
-                    "Anonymous" to "A reply with **no** network requests involved.",
+                    SeedReply("Anonymous", "A reply with **no** network requests involved."),
                 ),
             ),
         )

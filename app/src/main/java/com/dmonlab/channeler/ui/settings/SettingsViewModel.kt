@@ -20,9 +20,11 @@ import com.dmonlab.channeler.data.settings.BoardCategory
 import com.dmonlab.channeler.data.settings.BoardVisibility
 import com.dmonlab.channeler.data.settings.CardLayout
 import com.dmonlab.channeler.data.settings.NsfwStartupMode
+import com.dmonlab.channeler.data.settings.ReplyLayout
 import com.dmonlab.channeler.data.settings.StartupScreen
 import com.dmonlab.channeler.data.settings.ThemeMode
 import com.dmonlab.channeler.data.settings.ThemePalette
+import com.dmonlab.channeler.data.settings.ThumbnailAspectMode
 import com.dmonlab.channeler.data.watch.WatchMode
 import com.dmonlab.channeler.data.watch.WatchPreferences
 import com.dmonlab.channeler.data.watch.WatchRepository
@@ -111,6 +113,17 @@ class SettingsViewModel(
 
     fun setCardLayout(layout: CardLayout) = settingsRepository.setCardLayout(layout)
 
+    fun setReplyLayout(layout: ReplyLayout) = settingsRepository.setReplyLayout(layout)
+
+    fun setBoardCardLayout(boardCode: String, layout: CardLayout?) =
+        settingsRepository.setBoardCardLayout(boardCode, layout)
+
+    fun setBoardReplyLayout(boardCode: String, layout: ReplyLayout?) =
+        settingsRepository.setBoardReplyLayout(boardCode, layout)
+
+    fun resetBoardLayoutOverride(boardCode: String) =
+        settingsRepository.resetBoardLayoutOverride(boardCode)
+
     fun setFontScale(scale: Float) = settingsRepository.setFontScale(scale)
 
     fun setAnimationsEnabled(enabled: Boolean) = settingsRepository.setAnimationsEnabled(enabled)
@@ -120,6 +133,15 @@ class SettingsViewModel(
     // ----- Media -----
 
     fun setVideoMutedByDefault(muted: Boolean) = settingsRepository.setVideoMutedByDefault(muted)
+
+    fun setThumbnailAspectMode(mode: ThumbnailAspectMode) =
+        settingsRepository.setThumbnailAspectMode(mode)
+
+    fun setHighQualityImagePreviews(enabled: Boolean) =
+        settingsRepository.setHighQualityImagePreviews(enabled)
+
+    fun setSyncThreadWithMediaViewer(enabled: Boolean) =
+        settingsRepository.setSyncThreadWithMediaViewer(enabled)
 
     // ----- Developer -----
 

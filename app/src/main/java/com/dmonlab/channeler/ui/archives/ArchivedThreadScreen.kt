@@ -63,6 +63,7 @@ import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 import com.dmonlab.channeler.ui.media.MediaDownloadViewModel
 import com.dmonlab.channeler.ui.media.MediaViewerRequest
+import com.dmonlab.channeler.ui.media.MediaViewerThreadSyncEffect
 import com.dmonlab.channeler.ui.media.ThreadMediaDownloadBar
 import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.thread.FilteredPostPlaceholder
@@ -192,7 +193,16 @@ fun ArchivedThreadScreen(
     } else {
         0
     }
-    val headerItemCount = mediaHeaderCount + filterHeaderCount
+    // The archived thread header is always the first LazyColumn item.
+    val headerItemCount = 1 + mediaHeaderCount + filterHeaderCount
+
+    MediaViewerThreadSyncEffect(
+        listState = listState,
+        boardCode = uiState.boardCode,
+        threadId = uiState.threadId,
+        filteredPosts = filteredPosts,
+        headerItemCount = headerItemCount,
+    )
 
     LaunchedEffect(pendingScrollPostId, filteredPosts, headerItemCount) {
         val postId = pendingScrollPostId ?: return@LaunchedEffect

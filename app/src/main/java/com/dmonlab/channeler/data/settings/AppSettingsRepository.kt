@@ -18,6 +18,16 @@ interface AppSettingsRepository {
 
     fun setCardLayout(layout: CardLayout)
 
+    fun setReplyLayout(layout: ReplyLayout)
+
+    fun setBoardCardLayout(boardCode: String, layout: CardLayout?)
+
+    fun setBoardReplyLayout(boardCode: String, layout: ReplyLayout?)
+
+    fun resetBoardLayoutOverride(boardCode: String)
+
+    fun setThumbnailAspectMode(mode: ThumbnailAspectMode)
+
     fun setFontScale(scale: Float)
 
     fun setAnimationsEnabled(enabled: Boolean)
@@ -25,6 +35,10 @@ interface AppSettingsRepository {
     fun setAnimationSpeed(speed: Float)
 
     fun setVideoMutedByDefault(muted: Boolean)
+
+    fun setHighQualityImagePreviews(enabled: Boolean)
+
+    fun setSyncThreadWithMediaViewer(enabled: Boolean)
 
     fun setShowNsfwToggleOnHome(show: Boolean)
 
@@ -79,6 +93,7 @@ interface AppSettingsRepository {
         setThemePalette(ThemePalette.DYNAMIC)
         setUiScale(AppSettings.DEFAULT_UI_SCALE)
         setCardLayout(CardLayout.CLASSIC)
+        setReplyLayout(ReplyLayout.CARDS)
         setFontScale(AppSettings.DEFAULT_FONT_SCALE)
         setAnimationsEnabled(true)
         setAnimationSpeed(AppSettings.DEFAULT_ANIMATION_SPEED)

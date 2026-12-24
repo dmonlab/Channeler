@@ -4,6 +4,7 @@ import com.dmonlab.channeler.data.model.Board
 import com.dmonlab.channeler.data.model.CatalogThread
 import com.dmonlab.channeler.data.model.ChanThread
 import com.dmonlab.channeler.data.model.FetchResult
+import com.dmonlab.channeler.data.remote.FourChanUrls
 import com.dmonlab.channeler.data.remote.PostResult
 import com.dmonlab.channeler.data.repository.BoardRepository
 import com.dmonlab.channeler.data.repository.CatalogRepository
@@ -69,6 +70,43 @@ class DebugBoardTest {
         settings.setDebugBoardEnabled(false)
         assertFalse(settings.settings.value.debugBoardEnabled)
         assertNull(boards.getBoard("dbg"))
+    }
+
+    @Test
+    fun debugBoardSeedsAspectRatioTestThreadsWithExpectedRanges() {
+        val store = DebugBoardStore()
+        val within = store.getThread(900_101L)!!
+        val outside = store.getThread(900_201L)!!
+
+        val withinRatios = within.posts.mapNotNull { post ->
+            post.attachment?.let { attachment ->
+                attachment.width!!.toFloat() / attachment.height!!
+            }
+        }
+        assertTrue(withinRatios.isNotEmpty())
+        assertTrue(withinRatios.all { it in 0.4f..2.5f })
+        assertTrue(withinRatios.any { it == 0.4f })
+        assertTrue(withinRatios.any { it == 2.5f })
+        assertEquals(within.posts.size, withinRatios.size)
+
+        val outsideRatios = outside.posts.mapNotNull { post ->
+            post.attachment?.let { attachment ->
+                attachment.width!!.toFloat() / attachment.height!!
+            }
+        }
+        assertTrue(outsideRatios.isNotEmpty())
+        assertTrue(outsideRatios.all { it < 0.4f || it > 2.5f })
+        assertEquals(outside.posts.size, outsideRatios.size)
+
+        val attachment = within.op.attachment!!
+        assertTrue(
+            FourChanUrls.thumbnailUrl("dbg", attachment).startsWith("file:///android_asset/debug/"),
+        )
+        assertEquals(
+            FourChanUrls.thumbnailUrl("dbg", attachment),
+            FourChanUrls.mediaUrl("dbg", attachment),
+        )
+        assertTrue(FourChanUrls.thumbnailUrl("g", attachment).startsWith("https://"))
     }
 
     @Test

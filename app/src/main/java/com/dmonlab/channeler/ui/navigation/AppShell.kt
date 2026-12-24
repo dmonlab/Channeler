@@ -1,5 +1,12 @@
 package com.dmonlab.channeler.ui.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -19,6 +26,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -76,21 +84,31 @@ import kotlinx.coroutines.launch
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.dmonlab.channeler.R
+import com.dmonlab.channeler.ui.media.LocalMediaViewerOpen
+import com.dmonlab.channeler.ui.media.LocalMediaViewerThreadSync
+import com.dmonlab.channeler.ui.media.LocalSharedElementVisibilityScope
+import com.dmonlab.channeler.ui.media.LocalSharedTransitionScope
+import com.dmonlab.channeler.ui.media.MEDIA_VIEWER_TRANSITION_MILLIS
 import com.dmonlab.channeler.ui.media.MediaDownloadViewModel
 import com.dmonlab.channeler.ui.media.MediaViewerRequest
 import com.dmonlab.channeler.ui.media.MediaViewerScreen
+import com.dmonlab.channeler.ui.media.MediaViewerThreadSyncState
 import com.dmonlab.channeler.ui.theme.FrostedSurface
+import com.dmonlab.channeler.ui.theme.LocalAppSettings
+import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import com.dmonlab.channeler.ui.theme.LocalReadingHistory
 import com.dmonlab.channeler.ui.components.ChannelerBottomBar
 import com.dmonlab.channeler.ui.components.BottomBarDestination
 import com.dmonlab.channeler.ui.components.BrandMark
 import com.dmonlab.channeler.ui.settings.SettingsSection
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AppShell(
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
+    val motionSpecs = LocalMotionSpecs.current
     val context = LocalContext.current
     val container = remember(context) {
         (context.applicationContext as? ChannelerApplication)?.container
@@ -141,12 +159,21 @@ fun AppShell(
         factory = MediaDownloadViewModel.factory(),
     )
     val readingHistory = LocalReadingHistory.current
+    val appSettings = LocalAppSettings.current
+    var boardLayoutSheetBoard by remember { mutableStateOf<String?>(null) }
     var mediaViewerRequest by remember { mutableStateOf<MediaViewerRequest?>(null) }
+    val mediaViewerThreadSync = remember { MediaViewerThreadSyncState() }
+    val mediaViewerTransitionState = remember { MutableTransitionState(false) }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val boardCode = backStackEntry?.arguments?.getString(AppRoutes.BOARD_CODE_ARG)
     val settingsSectionSlug = backStackEntry?.arguments?.getString(AppRoutes.SETTINGS_SECTION_ARG)
     val canNavigateBack = ShellTopBar.canNavigateBack(currentRoute)
+    val boardLayoutCode = boardCode?.takeIf {
+        currentRoute == AppRoutes.THREAD_LIST ||
+            currentRoute == AppRoutes.THREAD_DETAIL ||
+            currentRoute == AppRoutes.ARCHIVED_THREAD
+    }
 
     LaunchedEffect(container, navController) {
         initialNotification?.let { request ->
@@ -252,136 +279,220 @@ fun AppShell(
         currentRoute == AppRoutes.THREAD_DETAIL ||
         currentRoute == AppRoutes.THREAD_LIST
 
-    Box(modifier = modifier.fillMaxSize()) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentWindowInsets = WindowInsets.safeDrawing,
-            topBar = {
-                if (ShellTopBar.showsTopBar(currentRoute)) {
-                    AppTopBar(
-                        title = title,
-                        canNavigateBack = canNavigateBack,
-                        showBrand = currentRoute == AppRoutes.BOARDS,
-                        onNavigateBack = { navController.popBackStack() },
-                        windowInsets = WindowInsets.safeDrawing.only(
-                            WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
-                        ),
-                    )
-                }
-            },
-            bottomBar = {
-                if (ShellTopBar.showsBottomBar(currentRoute)) {
-                    val destinations = TopLevelDestination.entries.map { destination ->
-                        BottomBarDestination(
-                            route = destination.route,
-                            label = stringResource(destination.labelRes),
-                            icon = destination.icon,
-                        )
-                    }
-                    ChannelerBottomBar(
-                        destinations = destinations,
-                        activeRoute = ShellTopBar.activeBottomRoute(currentRoute),
-                        onSelect = { route ->
-                            if (route == AppRoutes.BOARDS) {
-                                if (currentRoute != AppRoutes.BOARDS) {
-                                    val popped = navController.popBackStack(
-                                        AppRoutes.BOARDS,
-                                        inclusive = false,
-                                    )
-                                    if (!popped) {
-                                        navController.navigate(AppRoutes.BOARDS) {
+    SharedTransitionLayout(modifier = modifier.fillMaxSize()) {
+        val sharedTransitionScope = this
+        CompositionLocalProvider(
+            LocalSharedTransitionScope provides sharedTransitionScope,
+            LocalMediaViewerThreadSync provides mediaViewerThreadSync,
+            LocalMediaViewerOpen provides mediaViewerTransitionState.targetState,
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentWindowInsets = WindowInsets.safeDrawing,
+                    topBar = {
+                        if (ShellTopBar.showsTopBar(currentRoute)) {
+                            AppTopBar(
+                                title = title,
+                                canNavigateBack = canNavigateBack,
+                                showBrand = currentRoute == AppRoutes.BOARDS,
+                                onNavigateBack = { navController.popBackStack() },
+                                onBoardLayoutClick = boardLayoutCode?.let { code ->
+                                    { boardLayoutSheetBoard = code }
+                                },
+                                boardLayoutOverridden = boardLayoutCode?.let { code ->
+                                    appSettings.hasBoardLayoutOverride(code)
+                                } == true,
+                                windowInsets = WindowInsets.safeDrawing.only(
+                                    WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+                                ),
+                            )
+                        }
+                    },
+                    bottomBar = {
+                        if (ShellTopBar.showsBottomBar(currentRoute)) {
+                            val destinations = TopLevelDestination.entries.map { destination ->
+                                BottomBarDestination(
+                                    route = destination.route,
+                                    label = stringResource(destination.labelRes),
+                                    icon = destination.icon,
+                                )
+                            }
+                            ChannelerBottomBar(
+                                destinations = destinations,
+                                activeRoute = ShellTopBar.activeBottomRoute(currentRoute),
+                                onSelect = { route ->
+                                    if (route == AppRoutes.BOARDS) {
+                                        if (currentRoute != AppRoutes.BOARDS) {
+                                            val popped = navController.popBackStack(
+                                                AppRoutes.BOARDS,
+                                                inclusive = false,
+                                            )
+                                            if (!popped) {
+                                                navController.navigate(AppRoutes.BOARDS) {
+                                                    launchSingleTop = true
+                                                }
+                                            }
+                                        }
+                                    } else if (currentRoute != route) {
+                                        navController.navigate(route) {
+                                            popUpTo(AppRoutes.BOARDS) { inclusive = false }
                                             launchSingleTop = true
                                         }
                                     }
-                                }
-                            } else if (currentRoute != route) {
-                                navController.navigate(route) {
-                                    popUpTo(AppRoutes.BOARDS) { inclusive = false }
-                                    launchSingleTop = true
-                                }
-                            }
+                                },
+                            )
+                        }
+                    },
+                ) { innerPadding ->
+                    val layoutDirection = LocalLayoutDirection.current
+                    val chromeInsets = ShellChromeInsets(
+                        top = innerPadding.calculateTopPadding(),
+                        bottom = innerPadding.calculateBottomPadding(),
+                        start = innerPadding.calculateStartPadding(layoutDirection),
+                        end = innerPadding.calculateEndPadding(layoutDirection),
+                    )
+                    CompositionLocalProvider(
+                        LocalShellChromeInsets provides chromeInsets,
+                    ) {
+                        AppNavHost(
+                            navController = navController,
+                            downloadViewModel = downloadViewModel,
+                            onMediaClick = { request ->
+                                mediaViewerRequest = request
+                                mediaViewerThreadSync.clear()
+                                mediaViewerThreadSync.update(
+                                    boardCode = request.boardCode,
+                                    threadId = request.threadId,
+                                    postId = request.currentItem.postId,
+                                )
+                                mediaViewerTransitionState.targetState = true
+                            },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(start = chromeInsets.start, end = chromeInsets.end),
+                        )
+                    }
+                }
+
+                if (!screenOwnsStatusSlot && statusState.primary != null) {
+                    PendingStatusSlot(
+                        state = statusState,
+                        onPostingAction = onPostingAction,
+                        onCaptchaAction = { session ->
+                            container?.captchaCoordinator?.expand(session.id)
                         },
+                        onOpenPending = { showPendingStatuses = true },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(horizontal = 24.dp)
+                            .padding(bottom = overlayBottomPadding)
+                            .height(52.dp),
                     )
                 }
-            },
-        ) { innerPadding ->
-            val layoutDirection = LocalLayoutDirection.current
-            val chromeInsets = ShellChromeInsets(
-                top = innerPadding.calculateTopPadding(),
-                bottom = innerPadding.calculateBottomPadding(),
-                start = innerPadding.calculateStartPadding(layoutDirection),
-                end = innerPadding.calculateEndPadding(layoutDirection),
-            )
-            CompositionLocalProvider(
-                LocalShellChromeInsets provides chromeInsets,
-            ) {
-                AppNavHost(
-                    navController = navController,
-                    downloadViewModel = downloadViewModel,
-                    onMediaClick = { request -> mediaViewerRequest = request },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(start = chromeInsets.start, end = chromeInsets.end),
-                )
+
+                // Full-screen viewer overlays the whole window (including the app bars) so it can
+                // draw edge-to-edge and drive immersive system bars cleanly. The request is retained
+                // through the exit transition so the media can collapse back to its thumbnail; it is
+                // cleared once the overlay leaves composition, resetting the video mute session.
+                LaunchedEffect(
+                    mediaViewerTransitionState.currentState,
+                    mediaViewerTransitionState.targetState,
+                    mediaViewerTransitionState.isIdle,
+                ) {
+                    if (!mediaViewerTransitionState.targetState &&
+                        mediaViewerTransitionState.isIdle &&
+                        !mediaViewerTransitionState.currentState
+                    ) {
+                        mediaViewerRequest = null
+                        mediaViewerThreadSync.clear()
+                    }
+                }
+                mediaViewerRequest?.let { request ->
+                    AnimatedVisibility(
+                        visibleState = mediaViewerTransitionState,
+                        enter = fadeIn(
+                            animationSpec = tween(
+                                durationMillis = motionSpecs.durationMillis(
+                                    MEDIA_VIEWER_TRANSITION_MILLIS,
+                                ),
+                            ),
+                        ),
+                        exit = fadeOut(
+                            animationSpec = tween(
+                                durationMillis = motionSpecs.durationMillis(
+                                    MEDIA_VIEWER_TRANSITION_MILLIS,
+                                ),
+                            ),
+                        ),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        CompositionLocalProvider(
+                            LocalSharedElementVisibilityScope provides this@AnimatedVisibility,
+                        ) {
+                            MediaViewerScreen(
+                                request = request,
+                                downloadViewModel = downloadViewModel,
+                                onDismiss = { mediaViewerTransitionState.targetState = false },
+                                onMediaViewed = { item ->
+                                    readingHistory?.markMediaViewed(item.boardCode, item.attachment.tim)
+                                },
+                                onActiveItemChanged = { item ->
+                                    mediaViewerThreadSync.update(
+                                        boardCode = request.boardCode,
+                                        threadId = request.threadId,
+                                        postId = item.postId,
+                                    )
+                                },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                }
+                if (showPendingStatuses) {
+                    PendingStatusSheet(
+                        state = statusState,
+                        onDismiss = { showPendingStatuses = false },
+                        onPostingAction = onPostingAction,
+                        onDismissPosting = { posting -> container?.postingCoordinator?.dismiss(posting.id) },
+                        onCaptchaAction = { session -> container?.captchaCoordinator?.expand(session.id) },
+                        onCancelCaptcha = { session -> container?.captchaCoordinator?.cancel(session.id) },
+                    )
+                }
+                boardLayoutSheetBoard?.let { board ->
+                    BoardLayoutSheet(
+                        boardCode = board,
+                        settings = appSettings,
+                        onCardLayoutSelected = { layout ->
+                            container?.settingsRepository?.setBoardCardLayout(board, layout)
+                        },
+                        onReplyLayoutSelected = { layout ->
+                            container?.settingsRepository?.setBoardReplyLayout(board, layout)
+                        },
+                        onReset = {
+                            container?.settingsRepository?.resetBoardLayoutOverride(board)
+                        },
+                        onDismiss = { boardLayoutSheetBoard = null },
+                    )
+                }
+                if (restorePending) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .zIndex(15f),
+                    )
+                }
+                container?.let { appContainer ->
+                    CaptchaHostOverlay(
+                        coordinator = appContainer.captchaCoordinator,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .zIndex(20f),
+                    )
+                }
             }
-        }
-
-        if (!screenOwnsStatusSlot && statusState.primary != null) {
-            PendingStatusSlot(
-                state = statusState,
-                onPostingAction = onPostingAction,
-                onCaptchaAction = { session ->
-                    container?.captchaCoordinator?.expand(session.id)
-                },
-                onOpenPending = { showPendingStatuses = true },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = 24.dp)
-                    .padding(bottom = overlayBottomPadding)
-                    .height(52.dp),
-            )
-        }
-
-        // Full-screen viewer overlays the whole window (including the app bars) so it can
-        // draw edge-to-edge and drive immersive system bars cleanly. Leaving composition
-        // (dismiss) discards the viewer session, resetting video mute to the Settings default.
-        mediaViewerRequest?.let { request ->
-            MediaViewerScreen(
-                request = request,
-                downloadViewModel = downloadViewModel,
-                onDismiss = { mediaViewerRequest = null },
-                onMediaViewed = { item ->
-                    readingHistory?.markMediaViewed(item.boardCode, item.attachment.tim)
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        if (showPendingStatuses) {
-            PendingStatusSheet(
-                state = statusState,
-                onDismiss = { showPendingStatuses = false },
-                onPostingAction = onPostingAction,
-                onDismissPosting = { posting -> container?.postingCoordinator?.dismiss(posting.id) },
-                onCaptchaAction = { session -> container?.captchaCoordinator?.expand(session.id) },
-                onCancelCaptcha = { session -> container?.captchaCoordinator?.cancel(session.id) },
-            )
-        }
-        if (restorePending) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.surface)
-                    .zIndex(15f),
-            )
-        }
-        container?.let { appContainer ->
-            CaptchaHostOverlay(
-                coordinator = appContainer.captchaCoordinator,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .zIndex(20f),
-            )
         }
     }
 }
@@ -396,6 +507,8 @@ private fun AppTopBar(
     showBrand: Boolean,
     onNavigateBack: () -> Unit,
     windowInsets: WindowInsets,
+    onBoardLayoutClick: (() -> Unit)? = null,
+    boardLayoutOverridden: Boolean = false,
 ) {
     FrostedSurface(
         modifier = Modifier.fillMaxWidth(),
@@ -444,6 +557,22 @@ private fun AppTopBar(
                         bottom = 2.dp,
                     ),
             )
+            if (onBoardLayoutClick != null) {
+                IconButton(
+                    onClick = onBoardLayoutClick,
+                    modifier = Modifier.size(ChannelerSpacing.minTouchTarget),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.MoreVert,
+                        contentDescription = stringResource(R.string.board_layout_menu),
+                        tint = if (boardLayoutOverridden) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                    )
+                }
+            }
         }
     }
 }

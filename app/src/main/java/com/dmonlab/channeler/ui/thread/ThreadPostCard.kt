@@ -3,6 +3,7 @@ package com.dmonlab.channeler.ui.thread
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,12 +14,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenuPopup
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +45,7 @@ import com.dmonlab.channeler.R
 import com.dmonlab.channeler.data.comment.QuoteReference
 import com.dmonlab.channeler.data.model.AttachmentMetadata
 import com.dmonlab.channeler.data.model.Post
+import com.dmonlab.channeler.data.settings.ReplyLayout
 import com.dmonlab.channeler.ui.components.BadgeChip
 import com.dmonlab.channeler.ui.components.CommentText
 import com.dmonlab.channeler.ui.components.ExpressiveActionMenuContent
@@ -50,6 +54,7 @@ import com.dmonlab.channeler.ui.components.ReadPostIndicator
 import com.dmonlab.channeler.ui.components.formatDateTime
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
+import com.dmonlab.channeler.ui.theme.LocalAppSettings
 import com.dmonlab.channeler.ui.theme.LocalAppTextStyles
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 
@@ -78,6 +83,35 @@ fun ThreadPostCard(
 ) {
     val motion = LocalMotionSpecs.current
     val scheme = MaterialTheme.colorScheme
+    // OP stays the featured standard card; reply layouts apply only to replies.
+    val layout = if (post.isOp) ReplyLayout.CARDS else LocalAppSettings.current.replyLayoutFor(post.boardCode)
+    val compact = layout == ReplyLayout.COMPACT
+    val flat = layout == ReplyLayout.FLAT || layout == ReplyLayout.MINIMAL
+    val minimal = layout == ReplyLayout.MINIMAL
+    val contentPadding = when (layout) {
+        ReplyLayout.CARDS -> PaddingValues(12.dp)
+        ReplyLayout.COMPACT -> PaddingValues(8.dp)
+        ReplyLayout.FLAT -> PaddingValues(horizontal = 4.dp, vertical = 10.dp)
+        ReplyLayout.MINIMAL -> PaddingValues(horizontal = 2.dp, vertical = 6.dp)
+    }
+    val sectionSpacing = when (layout) {
+        ReplyLayout.CARDS -> 8.dp
+        ReplyLayout.COMPACT -> 5.dp
+        ReplyLayout.FLAT -> 8.dp
+        ReplyLayout.MINIMAL -> 4.dp
+    }
+    val badgeSpacing = if (compact || minimal) 4.dp else 6.dp
+    val attachmentWidthDp = when {
+        post.isOp -> 240f
+        compact -> 112f
+        minimal -> 92f
+        else -> 140f
+    }
+    val cardContentColor = when {
+        isHighlighted -> scheme.onPrimaryContainer
+        isFilterHighlighted -> scheme.onTertiaryContainer
+        else -> scheme.onSurface
+    }
     val emphasized = isHighlighted || isFilterHighlighted
     val accentActive = post.isOp || emphasized
 
@@ -105,30 +139,15 @@ fun ThreadPostCard(
     }
     val shape = ExpressiveShapes.card
 
-    ExpressiveCard(
-        modifier = modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = pulseScale
-                scaleY = pulseScale
-            },
-        shape = shape,
-        containerColor = containerColor,
-        contentColor = when {
-            isHighlighted -> scheme.onPrimaryContainer
-            isFilterHighlighted -> scheme.onTertiaryContainer
-            else -> scheme.onSurface
-        },
-        borderColor = null,
-        accentBorder = false,
-        shadowElevation = 0.dp,
-        tonalElevation = 0.dp,
-        contentPadding = PaddingValues(12.dp),
-    ) {
-        PostHeader(post = post, isViewed = isViewed)
+    val content: @Composable () -> Unit = {
+        PostHeader(
+            post = post,
+            isViewed = isViewed,
+            compact = compact || minimal,
+        )
 
         if (isRevealed || (isFilterHighlighted && filterRuleNames.isNotEmpty())) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(badgeSpacing))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (isRevealed) {
                     BadgeChip(
@@ -153,7 +172,7 @@ fun ThreadPostCard(
 
         val showSubjectRow = post.subject != null || post.isOp
         if (showSubjectRow) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(sectionSpacing))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -181,7 +200,7 @@ fun ThreadPostCard(
         }
 
         if (post.isSpoiler || post.isSticky || post.isClosed || post.isArchived) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(badgeSpacing))
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -216,12 +235,15 @@ fun ThreadPostCard(
 
         val attachment = post.attachment
         if (attachment != null) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(sectionSpacing))
             AttachmentPreview(
                 boardCode = post.boardCode,
+                threadId = post.threadId,
+                postId = post.postId,
                 attachment = attachment,
                 isOp = post.isOp,
                 onClick = { onMediaClick(attachment) },
+                maxPreviewWidthDp = attachmentWidthDp,
                 localUri = localMediaUri,
                 isViewed = isMediaViewed,
                 blurPreview = blurMediaPreview,
@@ -229,7 +251,7 @@ fun ThreadPostCard(
         }
 
         if (!post.parsedComment.isEmpty) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(sectionSpacing))
             CommentText(
                 comment = post.parsedComment,
                 onQuoteClick = onQuoteClick,
@@ -237,7 +259,7 @@ fun ThreadPostCard(
         }
 
         if (post.isOp && (post.replies != null || post.images != null)) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(sectionSpacing))
             Text(
                 text = stringResource(
                     R.string.thread_op_summary,
@@ -253,7 +275,7 @@ fun ThreadPostCard(
             onToggleArchiveThread != null ||
             onWatchReplies != null
         if (onReply != null || hasOverflowActions) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(if (minimal) 0.dp else 2.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -262,7 +284,11 @@ fun ThreadPostCard(
                 if (onReply != null) {
                     TextButton(
                         onClick = onReply,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        contentPadding = if (compact || minimal) {
+                            PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        } else {
+                            PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        },
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Create,
@@ -330,12 +356,55 @@ fun ThreadPostCard(
             }
         }
     }
+
+    if (flat) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = pulseScale
+                    scaleY = pulseScale
+                },
+        ) {
+            HorizontalDivider(
+                color = scheme.outlineVariant.copy(alpha = 0.55f),
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (emphasized) Modifier.background(containerColor) else Modifier)
+                    .padding(contentPadding),
+            ) {
+                content()
+            }
+        }
+    } else {
+        ExpressiveCard(
+            modifier = modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = pulseScale
+                    scaleY = pulseScale
+                },
+            shape = shape,
+            containerColor = containerColor,
+            contentColor = cardContentColor,
+            borderColor = null,
+            accentBorder = false,
+            shadowElevation = 0.dp,
+            tonalElevation = 0.dp,
+            contentPadding = contentPadding,
+        ) {
+            content()
+        }
+    }
 }
 
 @Composable
 private fun PostHeader(
     post: Post,
     isViewed: Boolean,
+    compact: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val styles = LocalAppTextStyles.current
@@ -348,7 +417,11 @@ private fun PostHeader(
     ) {
         Text(
             text = author,
-            style = MaterialTheme.typography.titleSmall,
+            style = if (compact) {
+                MaterialTheme.typography.bodyMedium
+            } else {
+                MaterialTheme.typography.titleSmall
+            },
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -396,7 +469,7 @@ private fun PostHeader(
             }
         }
     }
-    Spacer(Modifier.height(5.dp))
+    Spacer(Modifier.height(if (compact) 2.dp else 5.dp))
     val postNumber = stringResource(R.string.thread_post_number, post.postId)
     val formattedTime = if (post.timestampSeconds > 0L) {
         formatDateTime(post.timestampSeconds * 1000L)

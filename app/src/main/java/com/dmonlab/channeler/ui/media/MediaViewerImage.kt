@@ -5,6 +5,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,7 +40,10 @@ import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.dmonlab.channeler.R
+import com.dmonlab.channeler.data.media.HighQualityPreviewPolicy
+import com.dmonlab.channeler.data.media.ThumbnailAspectPolicy
 import com.dmonlab.channeler.data.media.ThreadMediaItem
+import com.dmonlab.channeler.ui.theme.LocalAppSettings
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 
 /**
@@ -55,7 +60,9 @@ fun MediaImagePage(
     item: ThreadMediaItem,
     isActive: Boolean,
     modifier: Modifier = Modifier,
+    isSharedTarget: Boolean = true,
     onTap: () -> Unit = {},
+    onZoomChanged: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val source = item.playbackUrl
@@ -63,15 +70,37 @@ fun MediaImagePage(
     val motion = LocalMotionSpecs.current
     val zoomState = rememberMediaZoomState(source)
     var fullImageReady by remember(source) { mutableStateOf(false) }
-    val fullImageRequest = remember(context, source) {
+    val sharedKey = remember(item) { MediaTransitionKey.from(item) }
+    val settings = LocalAppSettings.current
+    val targetAspectRatio = ThumbnailAspectPolicy.targetAspectRatio(item.attachment)
+    val sourceAspectRatio = ThumbnailAspectPolicy.sourceAspectRatio(
+        item.attachment,
+        settings.thumbnailAspectMode,
+    )
+    val sharedBoundsEnabled = isSharedTarget && ThumbnailAspectPolicy.shouldMorphSharedBounds(
+        sourceAspectRatio = sourceAspectRatio,
+        targetAspectRatio = targetAspectRatio,
+    )
+    val highQualityPreview = settings.highQualityImagePreviews &&
+        HighQualityPreviewPolicy.allows(item.attachment)
+    val fullImageRequest = remember(context, source, sharedKey, highQualityPreview) {
         ImageRequest.Builder(context)
             .data(source)
+            .apply {
+                // When the in-thread preview loaded the original still image, reuse that
+                // same decoded image instead of fetching it again for the viewer. Keep
+                // this separate from the low-resolution preview cache key so the
+                // thumbnail can never be mistaken for the full image.
+                if (highQualityPreview) memoryCacheKey(sharedKey.highQualityCacheKey)
+            }
             .crossfade(true)
             .build()
     }
-    val thumbnailRequest = remember(context, thumbnailSource) {
+    val thumbnailRequest = remember(context, thumbnailSource, sharedKey) {
         ImageRequest.Builder(context)
             .data(thumbnailSource)
+            .memoryCacheKey(sharedKey.cacheKey)
+            .placeholderMemoryCacheKey(sharedKey.cacheKey)
             .crossfade(true)
             .build()
     }
@@ -80,95 +109,125 @@ fun MediaImagePage(
     LaunchedEffect(isActive) {
         zoomState.reset()
     }
+    // Unzoom smoothly during dismissal so the collapsing shared-element preview
+    // matches the restored thumbnail instead of snapping at the end.
+    val mediaViewerOpen = LocalMediaViewerOpen.current
+    LaunchedEffect(mediaViewerOpen) {
+        if (!mediaViewerOpen) {
+            zoomState.animateReset(motion.fade(MEDIA_VIEWER_TRANSITION_MILLIS))
+        }
+    }
+    // Report zoom changes so the pager can stop switching pages while zoomed.
+    val currentOnZoomChanged by rememberUpdatedState(onZoomChanged)
+    LaunchedEffect(isActive, zoomState.isZoomed) {
+        if (isActive) currentOnZoomChanged(zoomState.isZoomed)
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .clipToBounds()
-            .onSizeChanged { zoomState.onContainerSizeChanged(it) },
+            .onSizeChanged { zoomState.onContainerSizeChanged(it) }
+            .mediaZoomGestures(
+                state = zoomState,
+                gestureKey = source,
+                onTap = onTap,
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .mediaZoomTransform(zoomState)
-                .mediaZoomGestures(
-                    state = zoomState,
-                    gestureKey = source,
-                    onTap = onTap,
-                ),
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
-            // Low-res preview in the same bounds/transform as the full image. It appears
-            // immediately (often from Coil's memory cache) and fades out once the full
-            // resolution image has loaded, so zoom/pan and bounds never jump.
-            AnimatedVisibility(
-                visible = !fullImageReady,
-                enter = EnterTransition.None,
-                exit = fadeOut(motion.fade()),
-                modifier = Modifier.fillMaxSize(),
+            val (fittedWidth, fittedHeight) = ThumbnailAspectPolicy.fitAspectSize(
+                containerWidth = maxWidth.value,
+                containerHeight = maxHeight.value,
+                aspectRatio = targetAspectRatio,
+            )
+            Box(
+                modifier = Modifier
+                    .then(
+                        if (sharedBoundsEnabled) {
+                            Modifier.mediaSharedBounds(sharedKey)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .size(fittedWidth.dp, fittedHeight.dp)
+                    .mediaZoomTransform(zoomState),
+                contentAlignment = Alignment.Center,
             ) {
-                AsyncImage(
-                    model = thumbnailRequest,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
+                // Low-res preview in the same bounds/transform as the full image. It appears
+                // immediately (often from Coil's memory cache) and fades out once the full
+                // resolution image has loaded, so zoom/pan and bounds never jump.
+                AnimatedVisibility(
+                    visible = !fullImageReady,
+                    enter = EnterTransition.None,
+                    exit = fadeOut(motion.fade()),
                     modifier = Modifier.fillMaxSize(),
-                )
-            }
-
-            SubcomposeAsyncImage(
-                model = fullImageRequest,
-                contentDescription = item.fileName,
-                contentScale = ContentScale.Fit,
-                onSuccess = { fullImageReady = true },
-                modifier = Modifier.fillMaxSize(),
-                loading = {
-                    Box(
+                ) {
+                    AsyncImage(
+                        model = thumbnailRequest,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator(
-                            color = Color.White,
-                            strokeWidth = 2.dp,
-                        )
-                    }
-                },
-                error = {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.55f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .windowInsetsPadding(mediaViewerSafeInsets())
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                    )
+                }
+
+                SubcomposeAsyncImage(
+                    model = fullImageRequest,
+                    contentDescription = item.fileName,
+                    contentScale = ContentScale.Fit,
+                    onSuccess = { fullImageReady = true },
+                    modifier = Modifier.fillMaxSize(),
+                    loading = {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Warning,
-                                contentDescription = null,
-                                tint = Color.White,
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = stringResource(R.string.media_viewer_image_error_title),
-                                style = MaterialTheme.typography.titleSmall,
+                            CircularProgressIndicator(
                                 color = Color.White,
-                                textAlign = TextAlign.Center,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = stringResource(R.string.media_viewer_image_error_message),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White,
-                                textAlign = TextAlign.Center,
+                                strokeWidth = 2.dp,
                             )
                         }
-                    }
-                },
-            )
+                    },
+                    error = {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.55f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .windowInsetsPadding(mediaViewerSafeInsets())
+                                    .padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Warning,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = stringResource(R.string.media_viewer_image_error_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = Color.White,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = stringResource(R.string.media_viewer_image_error_message),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                    },
+                )
+            }
         }
     }
 }

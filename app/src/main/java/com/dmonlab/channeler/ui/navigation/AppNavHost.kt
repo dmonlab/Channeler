@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -33,7 +32,6 @@ fun AppNavHost(
     modifier: Modifier = Modifier,
 ) {
     val motionSpecs = LocalMotionSpecs.current
-    val forwardDirection = NavigationTransitions.direction(LocalLayoutDirection.current)
 
     Box(modifier = modifier.fillMaxSize()) {
         NavHost(
@@ -41,34 +39,10 @@ fun AppNavHost(
             startDestination = AppRoutes.BOARDS,
             modifier = Modifier.fillMaxSize(),
             enterTransition = {
-                if (
-                    NavigationTransitions.isTopLevelSwitch(
-                        initialState.destination.route,
-                        targetState.destination.route,
-                    )
-                ) {
-                    NavigationTransitions.topLevelEnter(motionSpecs = motionSpecs)
-                } else {
-                    NavigationTransitions.enter(
-                        direction = forwardDirection,
-                        motionSpecs = motionSpecs,
-                    )
-                }
+                NavigationTransitions.enter(motionSpecs = motionSpecs)
             },
             exitTransition = {
-                if (
-                    NavigationTransitions.isTopLevelSwitch(
-                        initialState.destination.route,
-                        targetState.destination.route,
-                    )
-                ) {
-                    NavigationTransitions.topLevelExit(motionSpecs = motionSpecs)
-                } else {
-                    NavigationTransitions.exit(
-                        direction = forwardDirection,
-                        motionSpecs = motionSpecs,
-                    )
-                }
+                NavigationTransitions.exit(motionSpecs = motionSpecs)
             },
             popEnterTransition = {
                 NavigationTransitions.popEnter(motionSpecs = motionSpecs)
@@ -252,7 +226,7 @@ fun AppNavHost(
 
 @Composable
 private fun RouteSurface(content: @Composable () -> Unit) {
-    // Opaque surface so shared-axis slides and predictive back previews never show through.
+    // Opaque surface so fade-through and predictive-back previews never show through.
     Box(
         modifier = Modifier
             .fillMaxSize()

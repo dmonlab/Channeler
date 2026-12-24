@@ -8,10 +8,12 @@ import com.dmonlab.channeler.data.settings.AppSettings
 import com.dmonlab.channeler.data.settings.InMemorySettingsKeyValueStore
 import com.dmonlab.channeler.data.settings.CardLayout
 import com.dmonlab.channeler.data.settings.NsfwStartupMode
+import com.dmonlab.channeler.data.settings.ReplyLayout
 import com.dmonlab.channeler.data.settings.SharedPreferencesAppSettingsRepository
 import com.dmonlab.channeler.data.settings.StartupScreen
 import com.dmonlab.channeler.data.settings.ThemeMode
 import com.dmonlab.channeler.data.settings.ThemePalette
+import com.dmonlab.channeler.data.settings.ThumbnailAspectMode
 import com.dmonlab.channeler.ui.archives.FakeArchiveRepository
 import com.dmonlab.channeler.ui.archives.FakeArchiveSyncPreferences
 import kotlinx.coroutines.Dispatchers
@@ -118,20 +120,32 @@ class SettingsViewModelTest {
         harness.viewModel.setThemePalette(ThemePalette.DYNAMIC)
         harness.viewModel.setUiScale(1.1f)
         harness.viewModel.setCardLayout(CardLayout.LIST)
+        harness.viewModel.setReplyLayout(ReplyLayout.FLAT)
+        harness.viewModel.setBoardCardLayout("G", CardLayout.GALLERY)
+        harness.viewModel.setBoardReplyLayout("g", ReplyLayout.MINIMAL)
+        harness.viewModel.setThumbnailAspectMode(ThumbnailAspectMode.FULL_ASPECT)
         harness.viewModel.setFontScale(1.2f)
         harness.viewModel.setAnimationsEnabled(false)
         harness.viewModel.setAnimationSpeed(1.5f)
         harness.viewModel.setVideoMutedByDefault(false)
+        harness.viewModel.setHighQualityImagePreviews(true)
+        harness.viewModel.setSyncThreadWithMediaViewer(false)
 
         val settings = harness.viewModel.uiState.value.settings
         assertEquals(ThemeMode.DARK, settings.themeMode)
         assertEquals(ThemePalette.DYNAMIC, settings.themePalette)
         assertEquals(1.1f, settings.uiScale, 0.0001f)
         assertEquals(CardLayout.LIST, settings.cardLayout)
+        assertEquals(ReplyLayout.FLAT, settings.replyLayout)
+        assertEquals(CardLayout.GALLERY, settings.cardLayoutFor("g"))
+        assertEquals(ReplyLayout.MINIMAL, settings.replyLayoutFor("g"))
+        assertEquals(ThumbnailAspectMode.FULL_ASPECT, settings.thumbnailAspectMode)
         assertEquals(1.2f, settings.fontSizeScale, 0.0001f)
         assertFalse(settings.animationsEnabled)
         assertEquals(1.5f, settings.animationSpeed, 0.0001f)
         assertFalse(settings.videoMutedByDefault)
+        assertTrue(settings.highQualityImagePreviews)
+        assertFalse(settings.syncThreadWithMediaViewer)
     }
 
     @Test

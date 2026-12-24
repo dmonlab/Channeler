@@ -303,7 +303,7 @@ fun CatalogScreen(
                 ) {
                     when {
                         uiState.isLoading -> CatalogLoadingGrid(
-                            layout = LocalAppSettings.current.cardLayout,
+                            layout = LocalAppSettings.current.cardLayoutFor(uiState.boardCode),
                             modifier = Modifier.fillMaxSize(),
                         )
 
@@ -569,7 +569,7 @@ private fun CatalogGrid(
     val pullEnabled = uiState.hasContent && !uiState.isRefreshing && !uiState.isLoading
     val pullState = rememberPullToRefreshState()
     val settings = LocalAppSettings.current
-    val cardLayout = settings.cardLayout
+    val cardLayout = settings.cardLayoutFor(uiState.boardCode)
     val blurPreviews = settings.blurNsfwMediaPreviews && uiState.isNsfwBoard
     val density = LocalDensity.current
     val bottomPadding = refreshContentBottomPadding(chrome.bottom) + 16.dp

@@ -1,9 +1,6 @@
 package com.dmonlab.channeler.ui.media
 
 import android.view.TextureView
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -60,11 +58,13 @@ import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.dmonlab.channeler.R
+import com.dmonlab.channeler.data.media.ThumbnailAspectPolicy
 import com.dmonlab.channeler.data.media.ThreadMediaItem
 import com.dmonlab.channeler.ui.components.ChannelerTonalButton
 import com.dmonlab.channeler.ui.theme.ExpressiveCard
 import com.dmonlab.channeler.ui.theme.ExpressiveShapes
 import com.dmonlab.channeler.ui.theme.FrostedSurface
+import com.dmonlab.channeler.ui.theme.LocalAppSettings
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import kotlinx.coroutines.delay
 
@@ -85,15 +85,29 @@ fun MediaVideoPage(
     isSettled: Boolean,
     shouldPreload: Boolean = false,
     modifier: Modifier = Modifier,
+    isSharedTarget: Boolean = true,
     isMuted: Boolean = true,
     controlsVisible: Boolean = true,
     onToggleControls: () -> Unit = {},
+    onZoomChanged: (Boolean) -> Unit = {},
     controlsState: MediaVideoControlsState? = null,
 ) {
     val zoomState = rememberMediaZoomState(item.playbackUrl)
+    val motion = LocalMotionSpecs.current
     // Reset zoom/pan when leaving the active page or returning to it.
     LaunchedEffect(isActive) {
         zoomState.reset()
+    }
+    val mediaViewerOpen = LocalMediaViewerOpen.current
+    LaunchedEffect(mediaViewerOpen) {
+        if (!mediaViewerOpen) {
+            zoomState.animateReset(motion.fade(MEDIA_VIEWER_TRANSITION_MILLIS))
+        }
+    }
+    // Report zoom changes so the pager can stop switching pages while zoomed.
+    val currentOnZoomChanged by rememberUpdatedState(onZoomChanged)
+    LaunchedEffect(isActive, zoomState.isZoomed) {
+        if (isActive) currentOnZoomChanged(zoomState.isZoomed)
     }
     if (!isActive && !shouldPreload) {
         InactiveVideoPlaceholder(item = item, modifier = modifier)
@@ -108,6 +122,7 @@ fun MediaVideoPage(
         onToggleControls = onToggleControls,
         controlsState = controlsState,
         zoomState = zoomState,
+        isSharedTarget = isSharedTarget,
         modifier = modifier,
     )
 }
@@ -200,19 +215,32 @@ private fun VideoPlayerContent(
     controlsState: MediaVideoControlsState?,
     zoomState: MediaZoomState,
     modifier: Modifier = Modifier,
+    isSharedTarget: Boolean = true,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val source = item.playbackUrl
     val thumbnailSource = item.thumbnailUrl
-    val motion = LocalMotionSpecs.current
     val scheme = MaterialTheme.colorScheme
     val currentOnToggleControls by rememberUpdatedState(onToggleControls)
     val currentControlsVisible by rememberUpdatedState(controlsVisible)
     val currentIsActive by rememberUpdatedState(isActive)
-    val thumbnailRequest = remember(context, thumbnailSource) {
+    val sharedKey = remember(item) { MediaTransitionKey.from(item) }
+    val shareBoundsEnabled = ThumbnailAspectPolicy.shouldMorphSharedBounds(
+        sourceAspectRatio = ThumbnailAspectPolicy.sourceAspectRatio(
+            item.attachment,
+            LocalAppSettings.current.thumbnailAspectMode,
+        ),
+        targetAspectRatio = ThumbnailAspectPolicy.targetAspectRatio(
+            item.attachment,
+            fallback = 16f / 9f,
+        ),
+    )
+    val thumbnailRequest = remember(context, thumbnailSource, sharedKey) {
         ImageRequest.Builder(context)
             .data(thumbnailSource)
+            .memoryCacheKey(sharedKey.cacheKey)
+            .placeholderMemoryCacheKey(sharedKey.cacheKey)
             .crossfade(true)
             .build()
     }
@@ -451,21 +479,19 @@ private fun VideoPlayerContent(
                     modifier = Modifier.size(videoWidth, videoHeight),
                     contentAlignment = Alignment.Center,
                 ) {
-                    AndroidView(
-                        factory = { androidContext ->
-                            TextureView(androidContext).also { textureView ->
-                                exoPlayer.setVideoTextureView(textureView)
-                            }
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    // Low-res thread thumbnail fills the video's bounds while ExoPlayer
-                    // prepares/buffers, then fades away once the first frame is rendered.
-                    AnimatedVisibility(
-                        visible = !hasRenderedFirstFrame,
-                        enter = EnterTransition.None,
-                        exit = fadeOut(motion.fade()),
-                        modifier = Modifier.fillMaxSize(),
+                    // Persistent shared-element target for the thumbnail-to-viewer container
+                    // transform. It sits behind the video surface, so it is covered once a
+                    // frame renders but remains available for the reverse transition on exit.
+                    Box(
+                        modifier = Modifier
+                            .then(
+                                if (isSharedTarget && shareBoundsEnabled) {
+                                    Modifier.mediaSharedBounds(sharedKey)
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .fillMaxSize(),
                     ) {
                         AsyncImage(
                             model = thumbnailRequest,
@@ -474,6 +500,21 @@ private fun VideoPlayerContent(
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
+                    AndroidView(
+                        factory = { androidContext ->
+                            TextureView(androidContext).also { textureView ->
+                                exoPlayer.setVideoTextureView(textureView)
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            // Keep the shared thumbnail preview visible underneath until
+                            // the first video frame is ready; one preview only avoids
+                            // ghosting during the shared-element transition.
+                            .graphicsLayer {
+                                alpha = if (hasRenderedFirstFrame) 1f else 0f
+                            },
+                    )
                 }
             }
         }

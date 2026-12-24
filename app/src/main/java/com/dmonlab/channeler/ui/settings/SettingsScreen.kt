@@ -87,10 +87,12 @@ import com.dmonlab.channeler.data.settings.AppSettings
 import com.dmonlab.channeler.data.settings.BoardCategory
 import com.dmonlab.channeler.data.settings.BoardVisibility
 import com.dmonlab.channeler.data.settings.CardLayout
+import com.dmonlab.channeler.data.settings.ReplyLayout
 import com.dmonlab.channeler.data.settings.NsfwStartupMode
 import com.dmonlab.channeler.data.settings.StartupScreen
 import com.dmonlab.channeler.data.settings.ThemeMode
 import com.dmonlab.channeler.data.settings.ThemePalette
+import com.dmonlab.channeler.data.settings.ThumbnailAspectMode
 import com.dmonlab.channeler.data.watch.WatchMode
 import com.dmonlab.channeler.ui.components.EmptyState
 import com.dmonlab.channeler.ui.components.ExpressiveAlertDialog
@@ -132,10 +134,14 @@ fun SettingsRoute(
         onThemePaletteChange = viewModel::setThemePalette,
         onUiScaleChange = viewModel::setUiScale,
         onCardLayoutChange = viewModel::setCardLayout,
+        onReplyLayoutChange = viewModel::setReplyLayout,
+        onThumbnailAspectModeChange = viewModel::setThumbnailAspectMode,
         onFontScaleChange = viewModel::setFontScale,
         onAnimationsEnabledChange = viewModel::setAnimationsEnabled,
         onAnimationSpeedChange = viewModel::setAnimationSpeed,
         onVideoMutedByDefaultChange = viewModel::setVideoMutedByDefault,
+        onHighQualityImagePreviewsChange = viewModel::setHighQualityImagePreviews,
+        onSyncThreadWithMediaViewerChange = viewModel::setSyncThreadWithMediaViewer,
         onDebugBoardEnabledChange = viewModel::setDebugBoardEnabled,
         onStartupScreenChange = viewModel::setStartupScreen,
         onShowNsfwToggleOnHomeChange = viewModel::setShowNsfwToggleOnHome,
@@ -184,10 +190,14 @@ fun SettingsScreen(
     onThemePaletteChange: (ThemePalette) -> Unit,
     onUiScaleChange: (Float) -> Unit,
     onCardLayoutChange: (CardLayout) -> Unit,
+    onReplyLayoutChange: (ReplyLayout) -> Unit = {},
+    onThumbnailAspectModeChange: (ThumbnailAspectMode) -> Unit = {},
     onFontScaleChange: (Float) -> Unit,
     onAnimationsEnabledChange: (Boolean) -> Unit,
     onAnimationSpeedChange: (Float) -> Unit,
     onVideoMutedByDefaultChange: (Boolean) -> Unit,
+    onHighQualityImagePreviewsChange: (Boolean) -> Unit = {},
+    onSyncThreadWithMediaViewerChange: (Boolean) -> Unit = {},
     onDebugBoardEnabledChange: (Boolean) -> Unit = {},
     onStartupScreenChange: (StartupScreen) -> Unit = {},
     onShowNsfwToggleOnHomeChange: (Boolean) -> Unit,
@@ -482,6 +492,35 @@ fun SettingsScreen(
                                 )
                             }
                         }
+                        item(key = "display_thumbnails", contentType = "card") {
+                            SettingsCard {
+                                SegmentedField(
+                                    label = stringResource(R.string.settings_reply_layout),
+                                    options = ReplyLayout.entries,
+                                    selected = uiState.settings.replyLayout,
+                                    optionLabel = { layout ->
+                                        stringResource(replyLayoutLabelRes(layout))
+                                    },
+                                    description = { layout ->
+                                        stringResource(replyLayoutHelpRes(layout))
+                                    },
+                                    onSelect = onReplyLayoutChange,
+                                )
+                                SettingsDivider()
+                                SegmentedField(
+                                    label = stringResource(R.string.settings_thumbnail_aspect),
+                                    options = ThumbnailAspectMode.entries,
+                                    selected = uiState.settings.thumbnailAspectMode,
+                                    optionLabel = { mode ->
+                                        stringResource(thumbnailAspectModeLabelRes(mode))
+                                    },
+                                    description = { mode ->
+                                        stringResource(thumbnailAspectModeHelpRes(mode))
+                                    },
+                                    onSelect = onThumbnailAspectModeChange,
+                                )
+                            }
+                        }
                     }
 
                     SettingsSection.BOARDS_CONTENT -> {
@@ -585,6 +624,27 @@ fun SettingsScreen(
                                         }
                                     },
                                     onSelect = onVideoMutedByDefaultChange,
+                                )
+                            }
+                        }
+                        item(key = "media_previews", contentType = "card") {
+                            SettingsCard {
+                                SettingsSwitchRow(
+                                    title = stringResource(R.string.settings_high_quality_image_previews),
+                                    subtitle = stringResource(
+                                        R.string.settings_high_quality_image_previews_help,
+                                    ),
+                                    checked = uiState.settings.highQualityImagePreviews,
+                                    onCheckedChange = onHighQualityImagePreviewsChange,
+                                )
+                                SettingsDivider()
+                                SettingsSwitchRow(
+                                    title = stringResource(R.string.settings_sync_thread_with_media_viewer),
+                                    subtitle = stringResource(
+                                        R.string.settings_sync_thread_with_media_viewer_help,
+                                    ),
+                                    checked = uiState.settings.syncThreadWithMediaViewer,
+                                    onCheckedChange = onSyncThreadWithMediaViewerChange,
                                 )
                             }
                         }
@@ -999,6 +1059,30 @@ private fun nsfwStartupModeLabelRes(mode: NsfwStartupMode): Int = when (mode) {
     NsfwStartupMode.ON -> R.string.settings_nsfw_startup_on
     NsfwStartupMode.OFF -> R.string.settings_nsfw_startup_off
     NsfwStartupMode.REMEMBER -> R.string.settings_nsfw_startup_remember
+}
+
+private fun replyLayoutLabelRes(layout: ReplyLayout): Int = when (layout) {
+    ReplyLayout.CARDS -> R.string.reply_layout_cards
+    ReplyLayout.COMPACT -> R.string.reply_layout_compact
+    ReplyLayout.FLAT -> R.string.reply_layout_flat
+    ReplyLayout.MINIMAL -> R.string.reply_layout_minimal
+}
+
+private fun replyLayoutHelpRes(layout: ReplyLayout): Int = when (layout) {
+    ReplyLayout.CARDS -> R.string.settings_reply_layout_cards_help
+    ReplyLayout.COMPACT -> R.string.settings_reply_layout_compact_help
+    ReplyLayout.FLAT -> R.string.settings_reply_layout_flat_help
+    ReplyLayout.MINIMAL -> R.string.settings_reply_layout_minimal_help
+}
+
+private fun thumbnailAspectModeLabelRes(mode: ThumbnailAspectMode): Int = when (mode) {
+    ThumbnailAspectMode.CROPPED -> R.string.settings_thumbnail_aspect_cropped
+    ThumbnailAspectMode.FULL_ASPECT -> R.string.settings_thumbnail_aspect_full
+}
+
+private fun thumbnailAspectModeHelpRes(mode: ThumbnailAspectMode): Int = when (mode) {
+    ThumbnailAspectMode.CROPPED -> R.string.settings_thumbnail_aspect_cropped_help
+    ThumbnailAspectMode.FULL_ASPECT -> R.string.settings_thumbnail_aspect_full_help
 }
 
 private fun nsfwStartupModeHelpRes(mode: NsfwStartupMode): Int = when (mode) {

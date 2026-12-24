@@ -95,6 +95,7 @@ import com.dmonlab.channeler.ui.theme.LocalAppSettings
 import com.dmonlab.channeler.ui.theme.LocalMotionSpecs
 import com.dmonlab.channeler.ui.media.MediaDownloadViewModel
 import com.dmonlab.channeler.ui.media.MediaViewerRequest
+import com.dmonlab.channeler.ui.media.MediaViewerThreadSyncEffect
 import com.dmonlab.channeler.ui.media.ThreadMediaDownloadBar
 import com.dmonlab.channeler.ui.navigation.LocalShellChromeInsets
 import com.dmonlab.channeler.ui.post.ComposerMode
@@ -379,6 +380,16 @@ fun ThreadDetailScreen(
         0
     }
     val headerItemCount = topActionsHeaderCount + filterHeaderCount
+
+    // Follow the full-screen viewer's current media item without moving a reply that is
+    // already visible; off-screen targets are positioned behind the overlay.
+    MediaViewerThreadSyncEffect(
+        listState = listState,
+        boardCode = uiState.boardCode,
+        threadId = uiState.threadId,
+        filteredPosts = filteredPosts,
+        headerItemCount = headerItemCount,
+    )
 
     // Waits for a revealed post to become visible, then scrolls with the latest header count.
     LaunchedEffect(pendingScrollPostId, filteredPosts, headerItemCount) {

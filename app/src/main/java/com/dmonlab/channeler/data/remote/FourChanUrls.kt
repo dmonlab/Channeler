@@ -1,5 +1,6 @@
 package com.dmonlab.channeler.data.remote
 
+import com.dmonlab.channeler.data.debug.DebugBoardAssets
 import com.dmonlab.channeler.data.model.AttachmentMetadata
 
 /** Central URL builders for 4chan JSON metadata and CDN media. */
@@ -11,11 +12,13 @@ object FourChanUrls {
 
     /** 250px thumbnail (`{tim}s.jpg`) served by i.4cdn.org. */
     fun thumbnailUrl(boardCode: String, attachment: AttachmentMetadata): String =
-        "$CDN_BASE_URL${normalizeBoard(boardCode)}/${attachment.tim}s.jpg"
+        DebugBoardAssets.assetUrl(boardCode, attachment.tim)
+            ?: "$CDN_BASE_URL${normalizeBoard(boardCode)}/${attachment.tim}s.jpg"
 
     /** Original file (`{tim}{ext}`) served by i.4cdn.org. */
     fun mediaUrl(boardCode: String, attachment: AttachmentMetadata): String =
-        "$CDN_BASE_URL${normalizeBoard(boardCode)}/${attachment.tim}${attachment.ext}"
+        DebugBoardAssets.assetUrl(boardCode, attachment.tim)
+            ?: "$CDN_BASE_URL${normalizeBoard(boardCode)}/${attachment.tim}${attachment.ext}"
 
     private fun normalizeBoard(boardCode: String): String =
         boardCode.trim().lowercase()

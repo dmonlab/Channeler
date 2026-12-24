@@ -4,13 +4,14 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Configuration
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,9 +46,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -57,6 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -97,6 +101,7 @@ fun MediaViewerScreen(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     onMediaViewed: (ThreadMediaItem) -> Unit = {},
+    onActiveItemChanged: (ThreadMediaItem) -> Unit = {},
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -119,6 +124,7 @@ fun MediaViewerScreen(
     val muteSession = remember { MediaMuteSession(defaultMuted = settings.videoMutedByDefault) }
     val videoControlsState = remember { MediaVideoControlsState() }
     var controlsVisible by remember { mutableStateOf(true) }
+    var currentPageZoomed by remember { mutableStateOf(false) }
     // The viewer's "current" page only advances once the pager settles. Reading
     // PagerState.currentPage directly would switch the top bar, active player and
     // controls at the swipe midpoint, making them jump/recompose mid-gesture. It also
@@ -140,7 +146,43 @@ fun MediaViewerScreen(
     val singleStates by downloadViewModel.singleStates.collectAsStateWithLifecycle()
     val singleEvent by downloadViewModel.singleEvent.collectAsStateWithLifecycle()
 
-    BackHandler(onBack = onDismiss)
+    val currentOnActiveItemChanged by rememberUpdatedState(onActiveItemChanged)
+    // Report the page that is about to become visible when dismissing too, so a swipe
+    // that is still settling still leaves the thread on the right reply.
+    val dismissWithSync: () -> Unit = {
+        items.getOrNull(pagerState.currentPage.coerceIn(0, (items.size - 1).coerceAtLeast(0)))
+            ?.let(currentOnActiveItemChanged)
+        onDismiss()
+    }
+
+    // Predictive back previews the dismissal by fading the dark backdrop and sliding the
+    // viewer chrome away with the gesture. The shared-element collapse still runs on commit,
+    // and a cancelled gesture springs these layers back into place.
+    var backGestureActive by remember { mutableStateOf(false) }
+    var backGestureProgress by remember { mutableFloatStateOf(0f) }
+    val backProgress by animateFloatAsState(
+        targetValue = if (backGestureActive) backGestureProgress else 0f,
+        animationSpec = if (backGestureActive) {
+            snap()
+        } else {
+            motion.fade(MEDIA_VIEWER_TRANSITION_MILLIS)
+        },
+        label = "mediaViewerPredictiveBack",
+    )
+    PredictiveBackHandler { progress ->
+        backGestureActive = true
+        backGestureProgress = 0f
+        try {
+            progress.collect { event ->
+                backGestureProgress = event.progress.coerceIn(0f, 1f)
+            }
+            dismissWithSync()
+        } catch (cancellation: kotlinx.coroutines.CancellationException) {
+            backGestureActive = false
+            throw cancellation
+        }
+    }
+    val chromeShiftPx = with(LocalDensity.current) { 20.dp.toPx() }
 
     // Portrait keeps status/navigation bars visible for context and easy system
     // interaction; landscape hides them for an edge-to-edge, space-constrained viewing
@@ -165,25 +207,18 @@ fun MediaViewerScreen(
         }
     }
 
-    // Fade/scale entry from the tapped thumbnail toward the full-screen page.
-    var entered by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { entered = true }
-    LaunchedEffect(settledPage) { controlsVisible = true }
-    // Mark each settled media page as viewed (persisted reading history).
+    // Controls start visible and reset to visible whenever the pager settles.
+    LaunchedEffect(settledPage) {
+        controlsVisible = true
+        currentPageZoomed = false
+    }
+    // Mark each settled media page as viewed (persisted reading history) and keep the
+    // thread behind the viewer on the matching reply when that setting is enabled.
     LaunchedEffect(settledPage) {
         val item = items.getOrNull(settledPage) ?: return@LaunchedEffect
         onMediaViewed(item)
+        currentOnActiveItemChanged(item)
     }
-    val entryAlpha by animateFloatAsState(
-        targetValue = if (entered) 1f else 0f,
-        animationSpec = motion.fade(),
-        label = "mediaViewerAlpha",
-    )
-    val entryScale by animateFloatAsState(
-        targetValue = if (entered) 1f else 0.94f,
-        animationSpec = motion.emphasized(),
-        label = "mediaViewerScale",
-    )
     val viewerInsets = mediaViewerSafeInsets()
 
     LaunchedEffect(singleEvent?.id) {
@@ -219,12 +254,11 @@ fun MediaViewerScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .graphicsLayer {
-                alpha = entryAlpha
-                scaleX = entryScale
-                scaleY = entryScale
-            }
-            .background(MediaViewerLayout.ViewerBackdropColor),
+            .background(
+                MediaViewerLayout.ViewerBackdropColor.copy(
+                    alpha = (1f - backProgress * 0.75f).coerceIn(0f, 1f),
+                ),
+            ),
     ) {
         if (items.isNotEmpty()) {
             val currentPage = settledPage.coerceIn(0, items.lastIndex)
@@ -232,6 +266,7 @@ fun MediaViewerScreen(
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
+                userScrollEnabled = !currentPageZoomed,
                 beyondViewportPageCount = 1,
             ) { page ->
                 val item = items[page]
@@ -242,6 +277,7 @@ fun MediaViewerScreen(
                         item = item,
                         isActive = isActive,
                         isSettled = isSettled,
+                        isSharedTarget = page == currentPage,
                         shouldPreload = MediaPreloadPolicy.shouldPreloadVideo(
                             page = page,
                             itemCount = items.size,
@@ -250,6 +286,9 @@ fun MediaViewerScreen(
                         isMuted = muteSession.isMuted,
                         controlsVisible = controlsVisible,
                         onToggleControls = { controlsVisible = !controlsVisible },
+                        onZoomChanged = { zoomed ->
+                            if (page == currentPage) currentPageZoomed = zoomed
+                        },
                         controlsState = videoControlsState,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -257,7 +296,11 @@ fun MediaViewerScreen(
                     else -> MediaImagePage(
                         item = item,
                         isActive = isActive,
+                        isSharedTarget = page == currentPage,
                         onTap = { controlsVisible = !controlsVisible },
+                        onZoomChanged = { zoomed ->
+                            if (page == currentPage) currentPageZoomed = zoomed
+                        },
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -275,14 +318,19 @@ fun MediaViewerScreen(
                     targetOffsetY = { -it / 3 },
                     animationSpec = motion.emphasized(),
                 ),
-                modifier = Modifier.align(Alignment.TopCenter),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .graphicsLayer {
+                        alpha = 1f - backProgress
+                        translationY = -chromeShiftPx * backProgress
+                    },
             ) {
                 MediaViewerTopBar(
                     item = currentItem,
                     index = currentPage,
                     total = items.size,
                     singleState = singleState,
-                    onClose = onDismiss,
+                    onClose = dismissWithSync,
                     onSave = { downloadViewModel.downloadSingle(currentItem.toDownloadRequest()) },
                 )
             }
@@ -299,7 +347,12 @@ fun MediaViewerScreen(
                     targetOffsetY = { it / 3 },
                     animationSpec = motion.emphasized(),
                 ),
-                modifier = Modifier.align(Alignment.BottomCenter),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .graphicsLayer {
+                        alpha = 1f - backProgress
+                        translationY = chromeShiftPx * backProgress
+                    },
             ) {
                 MediaVideoControlsOverlay(
                     state = videoControlsState,

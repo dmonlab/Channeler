@@ -2,10 +2,8 @@ package com.dmonlab.channeler.ui.navigation
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.ui.unit.LayoutDirection
 import com.dmonlab.channeler.ui.theme.MotionSpecs
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,82 +13,45 @@ class NavigationTransitionsTest {
     @Test
     fun disabledAnimationsResolveImmediately() {
         val off = MotionSpecs(enabled = false, speed = 2f)
-        assertEquals(0, NavigationTransitions.durationMillis(off))
-        assertEquals(0, NavigationTransitions.topLevelExitMillis(off))
-        assertEquals(0, NavigationTransitions.topLevelEnterMillis(off))
-        assertEquals(0, NavigationTransitions.topLevelEnterDelayMillis(off))
-        assertEquals(0, NavigationTransitions.predictiveBackExitFadeMillis(off))
-        assertEquals(0, NavigationTransitions.predictiveBackEnterFadeMillis(off))
-        assertEquals(EnterTransition.None, NavigationTransitions.topLevelEnter(off))
-        assertEquals(ExitTransition.None, NavigationTransitions.topLevelExit(off))
-        assertEquals(EnterTransition.None, NavigationTransitions.enter(1f, off))
-        assertEquals(ExitTransition.None, NavigationTransitions.exit(1f, off))
+        assertEquals(0, NavigationTransitions.exitMillis(off))
+        assertEquals(0, NavigationTransitions.enterMillis(off))
+        assertEquals(0, NavigationTransitions.enterDelayMillis(off))
+        assertEquals(EnterTransition.None, NavigationTransitions.enter(off))
+        assertEquals(ExitTransition.None, NavigationTransitions.exit(off))
         assertEquals(EnterTransition.None, NavigationTransitions.popEnter(off))
         assertEquals(ExitTransition.None, NavigationTransitions.popExit(off))
     }
 
     @Test
-    fun enabledTransitionsUseTemplateDurationsAndAreSpeedScaled() {
+    fun allNavigationUsesFadeThroughAndIsSpeedScaled() {
         val normal = MotionSpecs(enabled = true, speed = 1f)
-        assertNotEquals(EnterTransition.None, NavigationTransitions.topLevelEnter(normal))
-        assertNotEquals(ExitTransition.None, NavigationTransitions.topLevelExit(normal))
-        assertNotEquals(EnterTransition.None, NavigationTransitions.enter(1f, normal))
-        assertNotEquals(ExitTransition.None, NavigationTransitions.exit(1f, normal))
+        assertNotEquals(EnterTransition.None, NavigationTransitions.enter(normal))
+        assertNotEquals(ExitTransition.None, NavigationTransitions.exit(normal))
         assertNotEquals(EnterTransition.None, NavigationTransitions.popEnter(normal))
         assertNotEquals(ExitTransition.None, NavigationTransitions.popExit(normal))
 
-        assertEquals(280, NavigationTransitions.durationMillis(normal))
-        assertEquals(90, NavigationTransitions.topLevelExitMillis(normal))
-        assertEquals(210, NavigationTransitions.topLevelEnterMillis(normal))
-        assertEquals(90, NavigationTransitions.topLevelEnterDelayMillis(normal))
-        assertEquals(105, NavigationTransitions.predictiveBackExitFadeMillis(normal))
-        assertEquals(195, NavigationTransitions.predictiveBackEnterFadeMillis(normal))
+        assertEquals(90, NavigationTransitions.exitMillis(normal))
+        assertEquals(210, NavigationTransitions.enterMillis(normal))
+        assertEquals(90, NavigationTransitions.enterDelayMillis(normal))
 
         val fast = MotionSpecs(enabled = true, speed = 2f)
-        assertEquals(140, NavigationTransitions.durationMillis(fast))
-        assertEquals(45, NavigationTransitions.topLevelExitMillis(fast))
-        assertEquals(105, NavigationTransitions.topLevelEnterMillis(fast))
-        assertEquals(45, NavigationTransitions.topLevelEnterDelayMillis(fast))
-        assertEquals(52, NavigationTransitions.predictiveBackExitFadeMillis(fast))
-        assertEquals(98, NavigationTransitions.predictiveBackEnterFadeMillis(fast))
+        assertEquals(45, NavigationTransitions.exitMillis(fast))
+        assertEquals(105, NavigationTransitions.enterMillis(fast))
+        assertEquals(45, NavigationTransitions.enterDelayMillis(fast))
 
         val slow = MotionSpecs(enabled = true, speed = 0.5f)
-        assertEquals(560, NavigationTransitions.durationMillis(slow))
-        assertEquals(180, NavigationTransitions.topLevelExitMillis(slow))
-        assertEquals(420, NavigationTransitions.topLevelEnterMillis(slow))
-        assertEquals(180, NavigationTransitions.topLevelEnterDelayMillis(slow))
-        assertEquals(210, NavigationTransitions.predictiveBackExitFadeMillis(slow))
-        assertEquals(390, NavigationTransitions.predictiveBackEnterFadeMillis(slow))
+        assertEquals(180, NavigationTransitions.exitMillis(slow))
+        assertEquals(420, NavigationTransitions.enterMillis(slow))
+        assertEquals(180, NavigationTransitions.enterDelayMillis(slow))
     }
 
     @Test
-    fun forwardSlideDirectionIsRtlAware() {
-        assertEquals(1f, NavigationTransitions.direction(LayoutDirection.Ltr), 0f)
-        assertEquals(-1f, NavigationTransitions.direction(LayoutDirection.Rtl), 0f)
-    }
-
-    @Test
-    fun topLevelFadeThroughMatchesMaterial3Spec() {
-        assertEquals(0.8f, NavigationTransitions.TOP_LEVEL_ENTER_START_SCALE, 0f)
-        assertEquals(1.05f, NavigationTransitions.TOP_LEVEL_EXIT_TARGET_SCALE, 0f)
-        assertEquals(90, NavigationTransitions.TOP_LEVEL_EXIT_DURATION_MILLIS)
-        assertEquals(210, NavigationTransitions.TOP_LEVEL_ENTER_DURATION_MILLIS)
-        assertEquals(90, NavigationTransitions.TOP_LEVEL_ENTER_DELAY_MILLIS)
-    }
-
-    @Test
-    fun onlyDistinctTopLevelDestinationsAreTopLevelSwitches() {
-        assertTrue(NavigationTransitions.isTopLevelSwitch(AppRoutes.BOARDS, AppRoutes.ARCHIVES))
-        assertTrue(NavigationTransitions.isTopLevelSwitch(AppRoutes.ARCHIVES, AppRoutes.FILTERS))
-        assertTrue(NavigationTransitions.isTopLevelSwitch(AppRoutes.SETTINGS, AppRoutes.BOARDS))
-        assertFalse(NavigationTransitions.isTopLevelSwitch(AppRoutes.BOARDS, AppRoutes.BOARDS))
-        assertFalse(NavigationTransitions.isTopLevelSwitch(AppRoutes.BOARDS, AppRoutes.THREAD_LIST))
-        assertFalse(NavigationTransitions.isTopLevelSwitch(AppRoutes.THREAD_LIST, AppRoutes.BOARDS))
-        assertFalse(
-            NavigationTransitions.isTopLevelSwitch(AppRoutes.SETTINGS, AppRoutes.SETTINGS_SECTION),
-        )
-        assertFalse(NavigationTransitions.isTopLevelSwitch(null, AppRoutes.BOARDS))
-        assertFalse(NavigationTransitions.isTopLevelSwitch(AppRoutes.BOARDS, null))
+    fun fadeThroughMatchesMaterial3Spec() {
+        assertEquals(0.8f, NavigationTransitions.ENTER_START_SCALE, 0f)
+        assertEquals(1.05f, NavigationTransitions.EXIT_TARGET_SCALE, 0f)
+        assertEquals(90, NavigationTransitions.EXIT_DURATION_MILLIS)
+        assertEquals(210, NavigationTransitions.ENTER_DURATION_MILLIS)
+        assertEquals(90, NavigationTransitions.ENTER_DELAY_MILLIS)
     }
 
     @Test

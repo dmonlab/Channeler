@@ -24,10 +24,17 @@ class SharedPreferencesAppSettingsRepositoryTest {
         repository.setThemePalette(ThemePalette.DYNAMIC)
         repository.setUiScale(1.15f)
         repository.setCardLayout(CardLayout.LIST)
+        repository.setReplyLayout(ReplyLayout.FLAT)
+        repository.setBoardCardLayout("/G/", CardLayout.GALLERY)
+        repository.setBoardReplyLayout("g", ReplyLayout.MINIMAL)
+        repository.setBoardCardLayout("pol", CardLayout.COMPACT)
+        repository.setThumbnailAspectMode(ThumbnailAspectMode.FULL_ASPECT)
         repository.setFontScale(1.2f)
         repository.setAnimationsEnabled(false)
         repository.setAnimationSpeed(2f)
         repository.setVideoMutedByDefault(false)
+        repository.setHighQualityImagePreviews(true)
+        repository.setSyncThreadWithMediaViewer(false)
         repository.setShowNsfwToggleOnHome(false)
         repository.setShowNsfwBoards(false)
         repository.setBlurNsfwMediaPreviews(false)
@@ -46,10 +53,20 @@ class SharedPreferencesAppSettingsRepositoryTest {
         assertEquals(ThemePalette.DYNAMIC, live.themePalette)
         assertEquals(1.15f, live.uiScale, 0.0001f)
         assertEquals(CardLayout.LIST, live.cardLayout)
+        assertEquals(ReplyLayout.FLAT, live.replyLayout)
+        assertEquals(CardLayout.GALLERY, live.cardLayoutFor("g"))
+        assertEquals(ReplyLayout.MINIMAL, live.replyLayoutFor("G"))
+        assertEquals(CardLayout.COMPACT, live.cardLayoutFor("pol"))
+        assertEquals(ReplyLayout.FLAT, live.replyLayoutFor("pol"))
+        assertTrue(live.hasBoardLayoutOverride("g"))
+        assertFalse(live.hasBoardLayoutOverride("a"))
+        assertEquals(ThumbnailAspectMode.FULL_ASPECT, live.thumbnailAspectMode)
         assertEquals(1.2f, live.fontSizeScale, 0.0001f)
         assertFalse(live.animationsEnabled)
         assertEquals(2f, live.animationSpeed, 0.0001f)
         assertFalse(live.videoMutedByDefault)
+        assertTrue(live.highQualityImagePreviews)
+        assertFalse(live.syncThreadWithMediaViewer)
         assertFalse(live.showNsfwToggleOnHome)
         assertFalse(live.showNsfwBoards)
         assertFalse(live.blurNsfwMediaPreviews)
@@ -299,16 +316,48 @@ class SharedPreferencesAppSettingsRepositoryTest {
     }
 
     @Test
+    fun clearingBothBoardOverridesRemovesTheEntry() {
+        val store = InMemorySettingsKeyValueStore()
+        val repository = SharedPreferencesAppSettingsRepository(store)
+        repository.setBoardCardLayout("g", CardLayout.GALLERY)
+        repository.setBoardReplyLayout("g", ReplyLayout.FLAT)
+        assertEquals(CardLayout.GALLERY, repository.settings.value.boardLayoutOverrides["g"]?.cardLayout)
+        assertEquals(ReplyLayout.FLAT, repository.settings.value.boardLayoutOverrides["g"]?.replyLayout)
+
+        repository.setBoardCardLayout("g", null)
+        assertEquals(
+            BoardLayoutOverride(replyLayout = ReplyLayout.FLAT),
+            repository.settings.value.boardLayoutOverrides["g"],
+        )
+
+        repository.setBoardReplyLayout("g", null)
+        assertFalse(repository.settings.value.hasBoardLayoutOverride("g"))
+        assertFalse(repository.settings.value.boardLayoutOverrides.containsKey("g"))
+
+        // Explicit reset clears both fields regardless of current values.
+        repository.setBoardCardLayout("a", CardLayout.LIST)
+        repository.setBoardReplyLayout("a", ReplyLayout.MINIMAL)
+        repository.resetBoardLayoutOverride("a")
+        assertTrue(repository.settings.value.boardLayoutOverrides.isEmpty())
+        assertTrue(
+            SharedPreferencesAppSettingsRepository(store)
+                .settings.value.boardLayoutOverrides.isEmpty(),
+        )
+    }
+
+    @Test
     fun resetAppearanceRestoresAppearanceDefaultsOnly() {
         val repository = SharedPreferencesAppSettingsRepository(InMemorySettingsKeyValueStore())
         repository.setThemeMode(ThemeMode.DARK)
         repository.setThemePalette(ThemePalette.DYNAMIC)
         repository.setUiScale(1.25f)
         repository.setCardLayout(CardLayout.LIST)
+        repository.setReplyLayout(ReplyLayout.COMPACT)
         repository.setFontScale(1.4f)
         repository.setAnimationsEnabled(false)
         repository.setAnimationSpeed(0.5f)
         repository.setVideoMutedByDefault(false)
+        repository.setSyncThreadWithMediaViewer(false)
         repository.setDownloadSubfolder("Pics")
 
         repository.resetAppearance()
@@ -318,11 +367,13 @@ class SharedPreferencesAppSettingsRepositoryTest {
         assertEquals(ThemePalette.DYNAMIC, settings.themePalette)
         assertEquals(AppSettings.DEFAULT_UI_SCALE, settings.uiScale, 0.0001f)
         assertEquals(CardLayout.CLASSIC, settings.cardLayout)
+        assertEquals(ReplyLayout.CARDS, settings.replyLayout)
         assertEquals(AppSettings.DEFAULT_FONT_SCALE, settings.fontSizeScale, 0.0001f)
         assertTrue(settings.animationsEnabled)
         assertEquals(AppSettings.DEFAULT_ANIMATION_SPEED, settings.animationSpeed, 0.0001f)
         // Non-appearance preferences stay untouched.
         assertFalse(settings.videoMutedByDefault)
+        assertFalse(settings.syncThreadWithMediaViewer)
         assertEquals("Pics", settings.downloadSubfolder)
     }
 }

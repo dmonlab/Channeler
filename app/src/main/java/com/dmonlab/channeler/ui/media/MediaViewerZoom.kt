@@ -1,5 +1,7 @@
 package com.dmonlab.channeler.ui.media
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -60,6 +62,24 @@ internal class MediaZoomState {
     fun reset() {
         scale = MediaMinZoom
         offset = Offset.Zero
+    }
+
+    /** Smoothly returns to 1x while the viewer collapses back to its thumbnail. */
+    suspend fun animateReset(spec: FiniteAnimationSpec<Float>) {
+        val startScale = scale
+        val startOffset = offset
+        if (startScale == MediaMinZoom && startOffset == Offset.Zero) return
+        Animatable(0f).animateTo(
+            targetValue = 1f,
+            animationSpec = spec,
+        ) {
+            val remaining = 1f - value
+            scale = MediaMinZoom + (startScale - MediaMinZoom) * remaining
+            offset = Offset(
+                x = startOffset.x * remaining,
+                y = startOffset.y * remaining,
+            )
+        }
     }
 
     fun applyGesture(centroid: Offset, pan: Offset, zoom: Float) {
